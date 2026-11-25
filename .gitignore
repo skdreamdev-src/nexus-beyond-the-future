@@ -1,0 +1,21 @@
+# Unreal generated
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Packaged/
+# IDE
+.vs/
+.idea/
+.vscode/
+*.sln
+*.suo
+*.user
+*.VC.db
+*.VC.VC.opendb
+*.code-workspace
+# OS / tools
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

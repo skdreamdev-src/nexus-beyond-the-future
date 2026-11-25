@@ -1,0 +1,3 @@
+Implement only the next unchecked CORE milestone in `docs/IMPLEMENTATION_STATUS.md`.
+
+Before edits: state the goal, acceptance criteria, files/settings to change and backup/Git state. Preserve existing work. Implement the smallest complete change. Use APIs for the detected UE version. Do not add plugins/assets/dependencies or make destructive changes without approval. Build/compile where possible and test the milestone. Report exact commands and real results; clearly identify tests not run. Update implementation status, test plan and architecture/asset docs. Stop before starting the next milestone.
