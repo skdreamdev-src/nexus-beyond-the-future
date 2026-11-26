@@ -584,9 +584,9 @@ def build_materials():
     m["warning"] = material_instance(mi + "MI_Env_Warning", S, {"BaseColor": color(0.651, 0.451, 0.087)}, {"Metallic": 0.1, "Roughness": 0.5, "PanelSize": 1000, "LineDarken": 0.0, "Variation": 0.05})
     C = m["character"]
     m["hero_suit"] = material_instance(mi + "MI_Char_HeroSuit", C, {"BaseColor": color(0.008, 0.012, 0.03), "RimColor": color(0.06, 0.32, 1.0)}, {"Metallic": 0.3, "Roughness": 0.6, "RimStrength": 0.05})
-    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", C, {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.12, 0.40, 1.0)}, {"Metallic": 1.0, "Roughness": 0.26, "RimStrength": 0.04})
+    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", C, {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.12, 0.40, 1.0)}, {"Metallic": 1.0, "Roughness": 0.34, "RimStrength": 0.04})
     m["hero_armor_dark"] = material_instance(mi + "MI_Char_HeroArmorDark", C, {"BaseColor": color(0.02, 0.04, 0.10)}, {"Metallic": 0.85, "Roughness": 0.32, "RimStrength": 0.05})
-    m["robot_shell"] = material_instance(mi + "MI_Char_RobotShell", C, {"BaseColor": color(0.55, 0.56, 0.58), "RimColor": color(1.0, 0.2, 0.1)}, {"Metallic": 0.35, "Roughness": 0.38, "RimStrength": 0.03})
+    m["robot_shell"] = material_instance(mi + "MI_Char_RobotShell", C, {"BaseColor": color(0.651, 0.604, 0.730), "RimColor": color(1.0, 0.2, 0.1)}, {"Metallic": 0.35, "Roughness": 0.38, "RimStrength": 0.03})
     m["robot_frame"] = material_instance(mi + "MI_Char_RobotFrame", C, {"BaseColor": color(0.03, 0.03, 0.035)}, {"Metallic": 0.8, "Roughness": 0.5, "RimStrength": 0.05})
     m["dark_metal"] = material_instance(mi + "MI_Char_DarkMetal", C, {"BaseColor": color(0.035, 0.04, 0.05)}, {"Metallic": 0.85, "Roughness": 0.36, "RimStrength": 0.1})
     m["char_steel"] = material_instance(mi + "MI_Char_Steel", C, {"BaseColor": color(0.42, 0.45, 0.5)}, {"Metallic": 1.0, "Roughness": 0.28, "RimStrength": 0.05})
@@ -1037,28 +1037,39 @@ def build_gameplay_meshes(m):
     add(pr, part_torus(26, 1.2, 32, 6, 0))
     mesh["pickup_ring"] = save_mesh(pr, gp + "SM_Pickup_Ring", [m["energy_white"]], 0, "none")
 
-    # Drone parts (pivot at body center; +X forward)
+    # Security drone v2 (spec EN-01). Pivot at the body center, +X forward. Rotor rings are separate components
+    # at y +/-110 (span 220). Body slots: 0 graphite frame, 1 white shell, 2 red emissive, 3 steel
     dr = ROOT + "/Characters/Enemies/Drone/"
     body = dm()
-    add(body, part_sphere(36, 12, 20, 0), scale=(1.25, 1.0, 0.7))
-    add(body, part_box(70, 36, 14, 1, 3), (-6, 0, 22))
-    for y in (-46, 46):
-        add(body, part_box(16, 46, 8, 1, 2), (0, y, 6))
-    add(body, part_wedge(40, 22, 6, 0), (-18, 0, 26))
-    add(body, part_cyl(4, 30, 8, 1, 0), (-10, 0, -30))
-    add(body, part_box(18, 30, 26, 0, 3), (30, 0, -4))
-    mesh["drone_body"] = save_mesh(body, dr + "SM_Drone_Body", [m["dark_metal"], m["char_steel"]], 0, "none")
+    add(body, part_sphere(30, 14, 24, 0), scale=(0.92, 1.0, 0.75))                 # core ellipsoid 55 L x 60 W x 45 H
+    add(body, part_torus(30.3, 1.2, 40, 6, 3), scale=(0.92, 1.0, 1.0))              # equator seam
+    add(body, part_sphere(28, 12, 24, 1), (0, 0, 9), scale=(0.92, 1.0, 0.55))      # white top shell (upper third)
+    for sy in (-1, 1):
+        add(body, part_box(16, 72, 10, 0, 2), (0, sy * 66, 4))                       # arms to the rotor rings
+        add(body, part_box(20, 18, 12, 1, 2.5), (0, sy * 34, 6))                     # white arm-root caps
+        add(body, part_cyl(7, 12, 16, 0, 1), (0, sy * 102, 4))                       # rotor hub socket
+        add(body, part_cyl(4.5, 10, 12, 0, 0), (-27, sy * 12, 0), (90, 0, 0))        # rear vents
+    add(body, part_cyl(11, 8, 28, 0, 1), (29, 0, -2), (90, 0, 0))                    # sensor housing (axis X)
+    add(body, part_torus(9.5, 1.4, 28, 6, 3), (33, 0, -2), (90, 0, 0))               # housing lip
+    add(body, part_box(14, 10, 8, 0, 1.5), (22, 0, -18))                             # emitter pod (laser origin)
+    add(body, part_sphere(2.5, 8, 10, 2), (29.5, 0, -18))                            # emitter tip
+    add(body, part_cyl(1.0, 16, 8, 3, 0, BASE), (-10, 0, 20))                        # antenna
+    mesh["drone_body"] = save_mesh(body, dr + "SM_Drone_Body", [m["robot_frame"], m["robot_shell"], m["energy_red"], m["char_steel"]], 0, "none")
 
-    eye = dm()
-    add(eye, part_sphere(9, 10, 16, 0))
+    eye = dm()   # red lens Ø14 (runtime-driven); sits in the housing, front cap visible
+    add(eye, part_sphere(7, 12, 18, 0))
     mesh["drone_eye"] = save_mesh(eye, dr + "SM_Drone_Eye", [m["energy_red"]], 0, "none")
 
-    rot = dm()
-    add(rot, part_torus(30, 3.5, 32, 6, 0))
-    add(rot, part_cyl(5, 6, 8, 0, 0))
-    add(rot, part_box(56, 5, 1.5, 0))
-    add(rot, part_box(5, 56, 1.5, 0))
-    mesh["drone_rotor"] = save_mesh(rot, dr + "SM_Drone_Rotor", [m["char_steel"]], 0, "none")
+    rot = dm()   # ring rotor Ø80: white outer ring, graphite inner ring, 3 spokes, hub, 2 red running lights
+    add(rot, part_torus(40, 4, 48, 8, 0))
+    add(rot, part_torus(35, 1.8, 48, 6, 1))
+    add(rot, part_cyl(6, 8, 16, 1, 1))
+    for k in range(3):
+        a = k * 120.0
+        add(rot, part_box(34, 3.5, 1.5, 1), (math.cos(math.radians(a)) * 19, math.sin(math.radians(a)) * 19, 0), (0, a, 0))
+    for a in (90.0, 270.0):
+        add(rot, part_box(5, 3, 3, 2), (math.cos(math.radians(a)) * 40, math.sin(math.radians(a)) * 40, 4.5), (0, a, 0))
+    mesh["drone_rotor"] = save_mesh(rot, dr + "SM_Drone_Rotor", [m["robot_shell"], m["robot_frame"], m["energy_red"]], 0, "none")
 
     beam = dm()
     add(beam, part_cyl(50, 100, 8, 0, 0, BASE))
@@ -1072,6 +1083,9 @@ def build_gameplay_meshes(m):
     shell = dm()
     add(shell, part_sphere(50, 12, 20, 0))
     mesh["armor_shell"] = save_mesh(shell, ar + "SM_Armor_Shell", [m["hero_armor"]], 0, "none")
+    shell_hi = dm()   # smoother sphere for large, close-up pieces (helmet dome and faceplate: clean seam)
+    add(shell_hi, part_sphere(50, 20, 32, 0))
+    mesh["armor_shell_hi"] = save_mesh(shell_hi, ar + "SM_Armor_ShellHi", [m["hero_armor"]], 0, "none")
     tube = dm()
     add(tube, part_cyl(50, 100, 12, 0, 6), rot=(90, 0, 0))
     mesh["armor_tube"] = save_mesh(tube, ar + "SM_Armor_Tube", [m["hero_armor"]], 0, "none")
@@ -1175,67 +1189,113 @@ def piece(mesh, socket, loc, scale, mat, align="", length_scale=0.0, rot=(0, 0, 
 
 
 def hero_armor(mesh, m):
-    """Armor layout in skeleton-independent frames (see FNexusAttachedPiece). cm, X fwd / Z up (or X along limb, Z front)."""
+    """Hero armor v2 (spec CH-01). Frames (see FNexusAttachedPiece / NexusVisuals::AttachPieces):
+    - no align bone: origin at the bone, X = actor forward, Z = up
+    - align bone: origin at the limb midpoint, X along the limb, Z toward the actor's front
+    Mannequin reference (mesh space): spine_04 z 122 (upper abdomen), spine_05 z 141 (chest), head z 163."""
     A, D, E = m["hero_armor"], m["hero_armor_dark"], m["energy_cyan"]
     plate, shell, tube, fin = mesh["armor_plate"], mesh["armor_shell"], mesh["armor_tube"], mesh["armor_fin"]
+    shell_hi = mesh["armor_shell_hi"]
     out = [
-        # Helmet, visor and crest
-        piece(shell, "head", (2.5, 0, 10), (0.27, 0.235, 0.30), D),
-        piece(plate, "head", (13.2, 0, 11), (0.05, 0.19, 0.03), E),
-        piece(fin, "head", (-3, 0, 24.5), (0.22, 0.025, 0.08), A),
+        # Helmet: navy dome, silver jaw and cheek guards, azure V visor (two slits meeting at the nose bridge)
+        piece(shell_hi, "head", (2.5, 0, 10.5), (0.27, 0.235, 0.29), D),
+        # Jaw/cheek guard: a silver shell set lower and slightly forward inside the dome; only its lower front and
+        # sides emerge, giving one continuous cheek-to-cheek guard with a clean seam against the navy dome
+        piece(shell_hi, "head", (4, 0, 6), (0.27, 0.245, 0.22), A),
+        piece(plate, "head", (15.0, -4.3, 12.3), (0.03, 0.085, 0.017), E, rot=(0, 0, roll_to(1.0, -0.28))),
+        piece(plate, "head", (15.0, 4.3, 12.3), (0.03, 0.085, 0.017), E, rot=(0, 0, roll_to(1.0, 0.28))),
+        # Swept dual crest: two low blades from the temples, splayed outward toward the back
+        piece(fin, "head", (-1, -6.5, 24), (0.20, 0.02, 0.09), A, rot=(0, 10, 0)),
+        piece(fin, "head", (-1, 6.5, 24), (0.20, 0.02, 0.09), A, rot=(0, -10, 0)),
+        # Collar ring
+        piece(tube, "neck_01", (1.5, 0, 0), (0.07, 0.18, 0.17), D, rot=(90, 0, 0)),
 
-        # Chest, core and back
-        piece(shell, "spine_04", (4, 0, 9), (0.19, 0.36, 0.25), A),
-        piece(shell, "spine_04", (12.5, 0, 10), (0.03, 0.07, 0.07), E),
+        # Segmented chest (upper on spine_05, lower on spine_04), sternum core and two seams to the abdomen
+        piece(shell, "spine_05", (13.5, 0, -3), (0.055, 0.34, 0.17), A),
+        piece(plate, "spine_05", (15.8, 0, -4), (0.035, 0.045, 0.16), A),
+        piece(shell, "spine_05", (17.6, 0, -6), (0.02, 0.07, 0.07), E),
+        piece(shell, "spine_04", (13, 0, 7), (0.06, 0.27, 0.085), A),
+        piece(plate, "spine_04", (16.2, -4.5, 4), (0.008, 0.006, 0.12), E),
+        piece(plate, "spine_04", (16.2, 4.5, 4), (0.008, 0.006, 0.12), E),
+        # Abdomen plates
+        piece(plate, "spine_02", (9.5, 0, 2), (0.04, 0.16, 0.06), D),
+        piece(plate, "spine_02", (9, 0, -5.5), (0.04, 0.14, 0.05), D),
+        # Back: spine plate, power pack and vertical azure slot
         piece(plate, "spine_04", (-11, 0, 0), (0.07, 0.32, 0.30), D),
         piece(plate, "spine_04", (-16, 0, -3), (0.08, 0.15, 0.20), D),
         piece(plate, "spine_04", (-20.5, 0, -3), (0.01, 0.02, 0.16), E),
-        piece(plate, "spine_02", (9, 0, 2), (0.05, 0.20, 0.10), D),
-        # Shoulders
-        piece(shell, "upperarm_l", (-9, 0, 0), (0.21, 0.18, 0.17), A, "lowerarm_l"),
-        piece(shell, "upperarm_r", (-9, 0, 0), (0.21, 0.18, 0.17), A, "lowerarm_r"),
-        piece(plate, "upperarm_l", (2, 0, 0), (1.0, 0.085, 0.085), D, "lowerarm_l", 0.5),
-        piece(plate, "upperarm_r", (2, 0, 0), (1.0, 0.085, 0.085), D, "lowerarm_r", 0.5),
-        # Energy gauntlets
-        piece(tube, "lowerarm_l", (2, 0, 0), (1.0, 0.105, 0.105), A, "hand_l", 0.75),
-        piece(tube, "lowerarm_r", (2, 0, 0), (1.0, 0.105, 0.105), A, "hand_r", 0.75),
-        piece(plate, "lowerarm_l", (2, 0, 5.4), (1.0, 0.012, 0.012), E, "hand_l", 0.6),
-        piece(plate, "lowerarm_r", (2, 0, 5.4), (1.0, 0.012, 0.012), E, "hand_r", 0.6),
-        # Legs
-        piece(plate, "thigh_l", (0, 0, 7.5), (1.0, 0.13, 0.05), D, "calf_l", 0.55),
-        piece(plate, "thigh_r", (0, 0, 7.5), (1.0, 0.13, 0.05), D, "calf_r", 0.55),
-        piece(plate, "calf_l", (2, 0, 6), (1.0, 0.11, 0.05), A, "foot_l", 0.7),
-        piece(plate, "calf_r", (2, 0, 6), (1.0, 0.11, 0.05), A, "foot_r", 0.7),
-        piece(shell, "calf_l", (-19, 0, 6.5), (0.10, 0.10, 0.08), A, "foot_l"),
-        piece(shell, "calf_r", (-19, 0, 6.5), (0.10, 0.10, 0.08), A, "foot_r"),
-        piece(plate, "calf_l", (6, 0, 6.6), (1.0, 0.01, 0.01), E, "foot_l", 0.4),
-        piece(plate, "calf_r", (6, 0, 6.6), (1.0, 0.01, 0.01), E, "foot_r", 0.4),
-        # Hips
+        # Hips / tassets
         piece(plate, "pelvis", (0, -17, -6), (0.15, 0.04, 0.15), D),
         piece(plate, "pelvis", (0, 17, -6), (0.15, 0.04, 0.15), D),
     ]
+    for s in ("l", "r"):
+        o = -1.0 if s == "l" else 1.0   # outward side in the limb frame (Y = Z x X): -Y on the left arm, +Y on the right
+        out += [
+            # Three stacked pauldron plates (silver, silver, navy) on the outer shoulder; the top one rises above it
+            piece(shell, "upperarm_" + s, (-15.5, o * 6.5, 0), (0.16, 0.05, 0.22), A, "lowerarm_" + s),
+            piece(shell, "upperarm_" + s, (-8, o * 7.0, 0), (0.13, 0.045, 0.19), A, "lowerarm_" + s),
+            piece(shell, "upperarm_" + s, (-3, o * 7.0, 0), (0.11, 0.04, 0.16), D, "lowerarm_" + s),
+            piece(plate, "upperarm_" + s, (4, 0, 0), (1.0, 0.085, 0.085), D, "lowerarm_" + s, 0.4),
+            # Gauntlet: silver sleeve, azure top strip, elbow cap, navy hand plate
+            piece(tube, "lowerarm_" + s, (2, 0, 0), (1.0, 0.11, 0.11), A, "hand_" + s, 0.85),
+            piece(plate, "lowerarm_" + s, (2, 0, 5.7), (1.0, 0.012, 0.012), E, "hand_" + s, 0.65),
+            piece(shell, "lowerarm_" + s, (-13, 0, 0), (0.08, 0.10, 0.10), A, "hand_" + s),
+            piece(plate, "hand_" + s, (0, 0, 0), (0.10, 0.045, 0.085), D, "middle_01_" + s),
+            # Legs: silver thigh plate, knee cap, shin guard with azure strip, navy boot with silver toe cap
+            piece(plate, "thigh_" + s, (0, 0, 7.5), (1.0, 0.13, 0.05), A, "calf_" + s, 0.55),
+            piece(shell, "calf_" + s, (-19, 0, 6.5), (0.10, 0.11, 0.09), A, "foot_" + s),
+            piece(plate, "calf_" + s, (2, 0, 6), (1.0, 0.11, 0.05), A, "foot_" + s, 0.7),
+            piece(plate, "calf_" + s, (6, 0, 8.7), (1.0, 0.01, 0.01), E, "foot_" + s, 0.4),
+            piece(plate, "foot_" + s, (5.5, 0, -3.5), (0.25, 0.11, 0.09), D),
+            piece(plate, "foot_" + s, (16, 0, -5), (0.06, 0.10, 0.05), A),
+        ]
     return out
 
 
 def robot_armor(mesh, m):
-    W, F, R = m["robot_shell"], m["robot_frame"], m["energy_red"]
+    """Combat robot v2 (spec EN-02), same frames as the hero. The actor scales the mesh by 1.1.
+    Energy pieces (eye slit, chest core) get runtime instances that follow the AI state."""
+    W, F, R, P = m["robot_shell"], m["robot_frame"], m["energy_red"], m["red_paint"]
     plate, shell, tube = mesh["armor_plate"], mesh["armor_shell"], mesh["armor_tube"]
-    return [
-        piece(plate, "head", (3, 0, 10), (0.24, 0.21, 0.25), W),
-        piece(plate, "head", (14.5, 0, 11), (0.03, 0.12, 0.03), R),
-        piece(shell, "spine_04", (4, 0, 0), (0.26, 0.44, 0.34), W),
-        piece(shell, "spine_04", (14.5, 0, 0), (0.035, 0.09, 0.09), R),
-        piece(plate, "spine_04", (-12, 0, 0), (0.10, 0.36, 0.34), F),
-        piece(plate, "spine_02", (8, 0, 0), (0.10, 0.28, 0.16), F),
-        piece(shell, "upperarm_l", (-8, 0, 0), (0.26, 0.22, 0.22), W, "lowerarm_l"),
-        piece(shell, "upperarm_r", (-8, 0, 0), (0.26, 0.22, 0.22), W, "lowerarm_r"),
-        piece(tube, "lowerarm_l", (2, 0, 0), (1.0, 0.13, 0.13), W, "hand_l", 0.8),
-        piece(tube, "lowerarm_r", (2, 0, 0), (1.0, 0.13, 0.13), W, "hand_r", 0.8),
-        piece(plate, "thigh_l", (0, 0, 7), (1.0, 0.15, 0.08), W, "calf_l", 0.6),
-        piece(plate, "thigh_r", (0, 0, 7), (1.0, 0.15, 0.08), W, "calf_r", 0.6),
-        piece(plate, "calf_l", (2, 0, 6), (1.0, 0.13, 0.07), W, "foot_l", 0.75),
-        piece(plate, "calf_r", (2, 0, 6), (1.0, 0.13, 0.07), W, "foot_r", 0.75),
+    out = [
+        # Angular head: main block, brow, forward chin, ear discs, horizontal red eye slit
+        # (sized for the 1.1-scaled head: the mannequin face must stay inside the block)
+        piece(plate, "head", (4, 0, 11.5), (0.27, 0.245, 0.26), W),
+        piece(plate, "head", (16, 0, 16.5), (0.06, 0.25, 0.05), W),
+        piece(plate, "head", (12, 0, 2), (0.10, 0.16, 0.07), W),
+        piece(shell, "head", (2.5, -12.7, 10.5), (0.08, 0.05, 0.09), F),
+        piece(shell, "head", (2.5, 12.7, 10.5), (0.08, 0.05, 0.09), F),
+        piece(plate, "head", (17.8, 0, 12), (0.02, 0.17, 0.016), R),
+        # Two-layer chest with a ringed red core; back plate
+        piece(shell, "spine_05", (11, 0, -5), (0.16, 0.44, 0.24), W),
+        piece(plate, "spine_05", (16, 0, 3), (0.08, 0.38, 0.10), W),
+        piece(shell, "spine_05", (18.5, 0, -6), (0.03, 0.14, 0.14), F),
+        piece(shell, "spine_05", (19.6, 0, -6), (0.035, 0.10, 0.10), R),
+        piece(plate, "spine_04", (-12, 0, 6), (0.10, 0.36, 0.34), F),
+        # Exposed abdomen ribs
+        piece(plate, "spine_02", (9, 0, -5), (0.08, 0.24, 0.035), F),
+        piece(plate, "spine_02", (10, 0, 0), (0.08, 0.26, 0.035), F),
+        piece(plate, "spine_04", (10, 0, -6), (0.08, 0.28, 0.035), F),
     ]
+    for s in ("l", "r"):
+        o = -1.0 if s == "l" else 1.0   # outward side in the limb frame
+        out += [
+            # Massive layered shoulder guards: graphite base, two white outer plates, red paint stripe on top
+            piece(shell, "upperarm_" + s, (-9, o * 4, 0), (0.20, 0.12, 0.25), F, "lowerarm_" + s),
+            piece(shell, "upperarm_" + s, (-14.5, o * 8.5, 0), (0.18, 0.07, 0.27), W, "lowerarm_" + s),
+            piece(shell, "upperarm_" + s, (-6, o * 9.5, 0), (0.15, 0.06, 0.24), W, "lowerarm_" + s),
+            piece(plate, "upperarm_" + s, (-17.5, o * 11.8, 0), (0.025, 0.012, 0.20), P, "lowerarm_" + s),
+            piece(tube, "upperarm_" + s, (3, 0, 0), (1.0, 0.09, 0.09), F, "lowerarm_" + s, 0.5),
+            # Forearm armor, elbow joint
+            piece(plate, "lowerarm_" + s, (2, 0, 0), (1.0, 0.12, 0.13), W, "hand_" + s, 0.8),
+            piece(shell, "lowerarm_" + s, (-13, 0, 0), (0.09, 0.10, 0.10), F, "hand_" + s),
+            # Thigh plate, knee joint, shin armor, heavy foot shell
+            piece(plate, "thigh_" + s, (0, 0, 7), (1.0, 0.15, 0.08), W, "calf_" + s, 0.6),
+            piece(shell, "calf_" + s, (-19, 0, 5), (0.11, 0.11, 0.10), F, "foot_" + s),
+            piece(plate, "calf_" + s, (2, 0, 6), (1.0, 0.13, 0.07), W, "foot_" + s, 0.75),
+            piece(plate, "foot_" + s, (6, 0, -3.5), (0.27, 0.13, 0.09), W),
+        ]
+    return out
 
 
 def build_data_asset(m, env, gp, sounds, att):

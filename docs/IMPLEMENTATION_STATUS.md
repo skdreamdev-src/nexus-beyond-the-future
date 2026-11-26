@@ -32,7 +32,7 @@ Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/A
 |---|---|---|
 | 0 | Done | Inventory (61 entries), style guide with measured palette, individual specs, missing-reference list |
 | A | Done (2026-11-26) | Azure palette, kit version 2, power station version 2, kiosk terminal version 2, props, health pickup, gateway version 2 |
-| B | Planned | Hero, drone and robot version 2, followed by a design-lock review with the user |
+| B | Built (2026-11-26); **design lock waiting on the user** | Hero, drone and robot version 2. Turnarounds: [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 | C | Planned | Skyline and architecture version 2, street props, reactor version 2 |
 | D | Needs approval | Blender install (cape, mech rig), licensed NPCs and vehicles |
 
@@ -52,6 +52,8 @@ Phase A evidence:
 - [ ] Lumen tier for discrete GPUs
 
 ## Known limitations
+- **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
+- **Robot attack poses** have not been captured yet, so combat clipping is only partly checked.
 - **Intermittent GPU hang:** 1 of 4 rendered autopilot runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`.
   - It happened in the TAA pass, right after a screenshot capture.
   - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.

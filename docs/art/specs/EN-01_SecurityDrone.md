@@ -75,3 +75,18 @@ Patrolling ranged enemy. It hovers about 1.7 m above the floor, scans with a red
 | Bulbous navy body | White top cap, proper sensor housing |
 | Eye too large and blown out | Smaller lens in a housing; tier 2 at rest |
 | — | Missing running lights |
+
+## Status (2026-11-26): version 2 built
+
+All section 9 gaps are closed.
+
+| Part | As built |
+|---|---|
+| Body | Ellipsoid 55 × 60 × 45 with an equator seam and a white top shell (upper third) |
+| Arms and rotors | Arms out to Ø80 ring rotors at ±110 (span 220). Each rotor has a white outer ring, a graphite inner ring, 3 spokes, a hub and 2 red running lights |
+| Sensor | Housing with a Ø14 lens |
+| Underside and rear | Emitter pod with a red tip, rear vents, antenna |
+
+The lane patrol's lateral offsets were reduced (±420 → ±280) so the wider rotors clear the lamp posts.
+
+Turnarounds: `Drone_*.png` in [captures/2026-11-26_phaseB](../captures/2026-11-26_phaseB/README.md).

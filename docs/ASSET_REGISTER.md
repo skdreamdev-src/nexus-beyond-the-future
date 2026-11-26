@@ -21,8 +21,8 @@ Created for NEXUS by project scripts or code; owned by the project.
 | Skyline (4 towers, NEXUS spire, sky dome, planet) | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
 | Gateway, version 2: threshold base, front stairs, block ring, inner ring, portal, beacon | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
 | Power station version 2 (base, core, glass, ring, console, screen), kiosk terminal version 2, health pack, pickup ring, light fixture | Geometry Script | `Content/NEXUS/Interactables/` |
-| Drone parts and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |
-| Armor unit shapes (plate, shell, tube, fin) | Geometry Script | `Content/NEXUS/Characters/Armor/` |
+| Drone parts, version 2 (body, Ø80 ring rotor, lens) and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |
+| Armor unit shapes: plate, shell, smooth shell, tube, fin. Hero and robot version 2 layouts are in `DA_NexusGame` | Geometry Script | `Content/NEXUS/Characters/Armor/` |
 | 22 sound effects, ambience and menu music, including the health pickup | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
 | `DA_NexusGame` (asset wiring, armor layouts) | `build_content.py` | `Content/NEXUS/Data/` |
 | `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |

@@ -13,18 +13,21 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Animation/AnimInstance.h"
 #include "TimerManager.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ANexusCombatRobot::ANexusCombatRobot()
 {
 	OnAttackMontageEnded.BindUObject(this, &ANexusCombatRobot::AttackMontageEnded);
 
-	GetCapsuleComponent()->SetCapsuleSize(38.0f, 92.0f);
+	GetCapsuleComponent()->SetCapsuleSize(40.0f, 100.0f);
 
 	EyeLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("EyeLight"));
 	EyeLight->SetupAttachment(GetMesh(), TEXT("head"));
-	EyeLight->SetRelativeLocation(FVector(10.0f, 18.0f, 0.0f));
+	EyeLight->SetRelativeLocation(FVector(10.0f, 30.0f, 0.0f));
 	EyeLight->SetMobility(EComponentMobility::Movable);
 	EyeLight->SetCastShadows(false);
+	EyeLight->SetSpecularScale(0.0f);   // no hotspot on the glossy faceplate; the light only tints the surroundings
 	EyeLight->SetAttenuationRadius(260.0f);
 	EyeLight->SetIntensityUnits(ELightUnits::Candelas);
 	EyeLight->SetIntensity(8.0f);
@@ -39,7 +42,7 @@ ANexusCombatRobot::ANexusCombatRobot()
 	SightRadius = 1600.0f;
 	LoseSightRadius = 2100.0f;
 	LeashRadius = 3200.0f;
-	LifeBar->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
+	LifeBar->SetRelativeLocation(FVector(0.0f, 0.0f, 132.0f));
 }
 
 void ANexusCombatRobot::BeginPlay()
@@ -53,7 +56,30 @@ void ANexusCombatRobot::BeginPlay()
 			GetMesh()->SetSkeletalMeshAsset(Data->RobotMesh);
 		}
 		NexusVisuals::ApplyBodyMaterials(GetMesh(), Data->RobotBodyMaterials);
+		// Scale before attaching armor so the pieces are placed on the final pose (feet on the capsule bottom)
+		GetMesh()->SetRelativeScale3D(FVector(MeshScale));
+		GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
 		NexusVisuals::AttachPieces(GetMesh(), Data->RobotArmor, ArmorPieces);
+
+		const UMaterial* EnergyBase = Data->EnergyMaterial ? Data->EnergyMaterial->GetMaterial() : nullptr;
+		UStaticMeshComponent* EyePiece = nullptr;
+		for (UStaticMeshComponent* Piece : ArmorPieces)
+		{
+			UMaterialInterface* PieceMaterial = Piece ? Piece->GetMaterial(0) : nullptr;
+			if (PieceMaterial && EnergyBase && PieceMaterial->GetMaterial() == EnergyBase)
+			{
+				GlowMaterials.Add(Piece->CreateDynamicMaterialInstance(0, PieceMaterial));
+				if (!EyePiece || Piece->GetComponentLocation().Z > EyePiece->GetComponentLocation().Z)
+				{
+					EyePiece = Piece;   // the highest energy piece is the eye slit
+				}
+			}
+		}
+		// Place the eye light just in front of the slit (bone-space axes differ from the actor's forward)
+		if (EyePiece && EyeLight)
+		{
+			EyeLight->SetWorldLocation(EyePiece->GetComponentLocation() + GetActorForwardVector() * 35.0f);
+		}
 		if (!AlertSound)
 		{
 			AlertSound = Data->RobotAlert;
@@ -64,10 +90,16 @@ void ANexusCombatRobot::BeginPlay()
 
 void ANexusCombatRobot::ApplyStateColor(const FLinearColor& Color, float Intensity)
 {
+	// Eye slit and chest core: tier 2 at patrol (about 4), brightest during the attack telegraph, off when destroyed
+	const float Glow = Intensity > 0.0f ? 3.0f + Intensity * 0.15f : 0.0f;
+	for (UMaterialInstanceDynamic* GlowMaterial : GlowMaterials)
+	{
+		NexusVisuals::SetEnergy(GlowMaterial, Color, Glow);
+	}
 	if (EyeLight)
 	{
 		EyeLight->SetLightColor(Color);
-		EyeLight->SetIntensity(Intensity);
+		EyeLight->SetIntensity(Intensity * 0.4f);   // the white head shell sits right next to the light
 	}
 }
 

@@ -27,8 +27,8 @@ Tests are marked only after they have actually been run.
 | Compile | `Nexus.ps1 compile` | **Pass:** 0 errors (2026-11-26) |
 | Asset load | `Nexus.ps1 verify` | **Pass:** template project 197/197 (2026-11-25); NEXUS content: see the latest run |
 | Unit/integration | `Nexus.ps1 tests` | **6/6 pass** (2026-11-26, after Phase A) |
-| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 94.4 s (2026-11-26, after Phase A): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown |
-| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 91.4 s (2026-11-26, baked lighting). 1 earlier run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
+| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 91.9 s (2026-11-26, characters version 2; robots at 1.1 scale): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown |
+| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 89.4 s (2026-11-26, characters version 2, baked lighting). Earlier on the same day: PASS in 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
 
 Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.NodeActivationCountsOnce`: Pass
@@ -72,6 +72,7 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | Hero, robot, drone, node, terminal turnarounds, version 1 | Pass (visual) | Inspected from `Saved/Screenshots` (not committed) |
 | Kit, props, station, terminal and gateway, version 2 | Pass (visual) | [captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md) |
 | District zones, baked | Pass (visual) | Same folder (`Shot_*`, `InGame_*`) |
+| Hero, robot and drone, version 2 turnarounds | Pass (visual); design lock pending | [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 
 ## Performance (measured on the dev PC)
 
@@ -79,3 +80,4 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 |---|---|---|---|
 | 2026-11-26 | Before Phase A, unbaked lighting | 1280×720, Epic, over RDP | 16.86 FPS average; GPU 54.6 ms |
 | 2026-11-26 | After Phase A, baked lighting | 1280×720, Epic, over RDP | **19.55 FPS** average; GPU 46.5 ms; game thread ~8 ms |
+| 2026-11-26 | After Phase B (characters version 2) | 1280×720, Epic, over RDP | **19.53 FPS** average; GPU 46.2 ms |

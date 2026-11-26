@@ -11,6 +11,7 @@
 
 class UPointLightComponent;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 /**
  *  Humanoid security robot with melee attacks (UE5 mannequin skeleton, robot shell and materials).
@@ -104,4 +105,12 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmorPieces;
+
+	/** Runtime instances of the energy pieces (eye slit, chest core); they follow the AI state color */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> GlowMaterials;
+
+	/** Spec EN-02: 1.08-1.12 x the mannequin (about 2 m); the capsule matches it */
+	UPROPERTY(EditAnywhere, Category="Robot", meta=(ClampMin=0.8, ClampMax=1.3))
+	float MeshScale = 1.1f;
 };

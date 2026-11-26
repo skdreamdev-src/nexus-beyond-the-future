@@ -72,3 +72,23 @@ The boards are **consistent**: white/grey armor over a dark frame, a red eye on 
 | Shoulders single | Layered shoulders |
 | — | Missing: abdomen ribs, foot shells |
 | Same scale as the hero | Scale 1.1 |
+
+## Status (2026-11-26): version 2 built
+
+All section 9 gaps are closed.
+
+| Part | As built |
+|---|---|
+| Head | Angular block, sized for the 1.1 scale, with brow, chin, ear discs and a horizontal red eye slit |
+| Chest | Two layers with a ringed red core |
+| Waist | 3 exposed abdomen ribs |
+| Shoulders | Layered guards: graphite base, 2 white outer plates, red paint stripe |
+| Arms | Upper-arm cylinders, white forearm armor, elbow joints |
+| Legs | Thigh plates, knee joints, shin armor, heavy foot shells |
+
+Code changes in `ANexusCombatRobot`:
+- Mesh scale is 1.1, with a capsule of 40 × 100.
+- The eye slit and core get runtime material instances, so they follow the AI state color (amber telegraph, red attack, off when destroyed).
+- The eye light now sits in front of the slit. Its specular is set to 0, so it no longer leaves a hotspot on the faceplate.
+
+Not yet verified: clipping in attack poses (no capture yet).

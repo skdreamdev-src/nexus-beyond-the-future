@@ -37,9 +37,10 @@ ANexusSecurityDrone::ANexusSecurityDrone()
 	};
 
 	BodyMesh   = MakePart(TEXT("BodyMesh"), HoverRoot, FVector::ZeroVector);
-	EyeMesh    = MakePart(TEXT("EyeMesh"), HoverRoot, FVector(34.0f, 0.0f, -2.0f));
-	RotorLeft  = MakePart(TEXT("RotorLeft"), HoverRoot, FVector(0.0f, -68.0f, 8.0f));
-	RotorRight = MakePart(TEXT("RotorRight"), HoverRoot, FVector(0.0f, 68.0f, 8.0f));
+	// Layout from spec EN-01: lens in the front sensor housing, ring rotors on arms at +/-110 (span 220)
+	EyeMesh    = MakePart(TEXT("EyeMesh"), HoverRoot, FVector(31.0f, 0.0f, -2.0f));
+	RotorLeft  = MakePart(TEXT("RotorLeft"), HoverRoot, FVector(0.0f, -110.0f, 4.0f));
+	RotorRight = MakePart(TEXT("RotorRight"), HoverRoot, FVector(0.0f, 110.0f, 4.0f));
 	BeamMesh   = MakePart(TEXT("BeamMesh"), RootComponent, FVector::ZeroVector);
 	BeamMesh->SetUsingAbsoluteLocation(true);
 	BeamMesh->SetUsingAbsoluteRotation(true);

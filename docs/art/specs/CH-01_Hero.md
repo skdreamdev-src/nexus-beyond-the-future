@@ -127,3 +127,26 @@ The player character. Seen from behind at 3.8 m in gameplay, in close-up in the 
 | Navy thighs | Silver thighs |
 | — | Missing: hand plates, boot shells, collar |
 | Teal energy | Azure energy |
+
+## Status (2026-11-26): version 2 built; design lock pending (B4)
+
+Every section 5 feature is present in `hero_armor()` (`build_content.py`).
+
+| Part | As built |
+|---|---|
+| Helmet | Two-tone: a navy dome over a silver lower shell, which forms one cheek-to-cheek jaw guard. Smooth `SM_Armor_ShellHi` keeps the seam clean |
+| Visor | Azure V: two angled slits meeting at the nose bridge |
+| Crest | Two swept blades |
+| Collar | Navy collar |
+| Chest | Silver breastplate on `spine_05` (the bone dump showed `spine_04` sits at upper-abdomen height). Sternum ridge, azure core, and a lower segment with two azure seams |
+| Abdomen | 2 navy plates |
+| Back | Spine plate and power pack with a vertical azure slot |
+| Pauldrons | 3 stacked plates on the outer shoulder: silver, silver, navy |
+| Gauntlets | Silver sleeves with an azure strip, elbow caps, navy hand plates |
+| Legs | Silver thigh plates, knee caps, shin guards with azure strips, navy boots with silver toe caps |
+
+Material change: `MI_Char_HeroArmor` roughness 0.34. At 0.26 the silver mirrored the dark set and read black.
+
+Not done: cloth cape (D1), panel normal detail.
+
+Turnarounds: [captures/2026-11-26_phaseB](../captures/2026-11-26_phaseB/README.md).

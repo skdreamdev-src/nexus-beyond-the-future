@@ -453,7 +453,8 @@ def build_district():
         L.mesh("SM_Barrier_300", (x, y, 0), rot=(0, yaw, 0), folder=D + "/Cover")
     for (x, y) in ((6950, -3300), (7880, -4700), (6950, -6200), (7020, -6300)):
         L.mesh("SM_Crate_120", (x, y, 0), rot=(0, x % 37, 0), folder=D + "/Cover")
-    drone_route = patrol(L, (7400, -4400, 0), [(0, 2300, 0), (420, 800, 0), (0, -2400, 0), (-420, -800, 0)], "Route_LaneDrone", 2.0)
+    # Lateral offsets keep the 220 cm rotor span clear of the lamp posts at x 6900 / 7900
+    drone_route = patrol(L, (7400, -4400, 0), [(0, 2300, 0), (280, 800, 0), (0, -2400, 0), (-280, -800, 0)], "Route_LaneDrone", 2.0)
     d1 = L.actor(unreal.NexusSecurityDrone, (7400, -2300, 120), (0, -90, 0), folder="Gameplay/AI", label="Drone_Lane")
     d1.set_editor_property("patrol_route", drone_route)
     checkpoint(L, (7400, -2000, 200), -90, "CP_Lane")
@@ -581,7 +582,7 @@ def build_showcase():
     world = new_map(path)
     L = Level("Showcase")
     world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusShowcaseGameMode.static_class())
-    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 10, 1), mobility=MOVABLE, folder="Stage")
+    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 11, 1), mobility=MOVABLE, folder="Stage")
     L.mesh("SM_Wall_400", (-1100, 0, 0), scale=(1, 6, 2), mobility=MOVABLE, folder="Stage")
     sun = L.actor(unreal.DirectionalLight, (0, 0, 800), (-45, 35, 0), folder="Stage")
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
@@ -610,21 +611,22 @@ def build_showcase():
     robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
     hero = L.actor(hero_class, (0, -250, 95), (0, 0, 0), folder="Subjects", label="Hero")
     hero.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.DISABLED)
-    robot = L.actor(robot_class, (0, 250, 100), (0, 0, 0), folder="Subjects", label="Robot")
+    # Subjects are spaced so each side camera (520 cm) stays clear of the neighbouring subject
+    robot = L.actor(robot_class, (0, 450, 100), (0, 0, 0), folder="Subjects", label="Robot")
     robot.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.DISABLED)
-    drone = L.actor(unreal.NexusSecurityDrone, (0, 750, 95), (0, 0, 0), folder="Subjects", label="Drone")
+    drone = L.actor(unreal.NexusSecurityDrone, (0, 1250, 95), (0, 0, 0), folder="Subjects", label="Drone")
     drone.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.DISABLED)
     L.actor(unreal.NexusPowerNode, (0, -900, 0), (0, 0, 0), folder="Subjects", label="Node", node_name=text("Power Station"))
     L.actor(unreal.NexusInfoTerminal, (0, -1400, 0), (0, 0, 0), folder="Subjects", label="Terminal")
 
-    # Kit row (y 1700): v2 wall modules facing -Y, corridor rib, railing, floor edge, stairs
+    # Kit row (y 1900): v2 wall modules facing -Y, corridor rib, railing, floor edge, stairs
     KIT = "Subjects/Kit"
-    L.mesh("SM_Wall_400", (-800, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
-    L.mesh("SM_Wall_Window_400", (-400, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
-    L.mesh("SM_Railing_400", (-600, 1300, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
-    L.mesh("SM_Floor_Edge_400", (-600, 1180, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
-    L.mesh("SM_Corridor_Rib", (500, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
-    L.mesh("SM_Stairs_300", (1300, 1450, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
+    L.mesh("SM_Wall_400", (-800, 1900, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Wall_Window_400", (-400, 1900, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Railing_400", (-600, 1500, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Floor_Edge_400", (-600, 1380, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
+    L.mesh("SM_Corridor_Rib", (500, 1900, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Stairs_300", (1300, 1650, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
 
     # Props row (x 1300): each prop faces +X
     PROPS = "Subjects/Props"
@@ -644,15 +646,15 @@ def build_showcase():
     orbit("Hero_Head", (0, -250, 165), 170, 175, 20)
     orbit("Hero_Upper", (0, -250, 135), 260, 150, 25)
     for name, yaw in (("Front", 0), ("Side", 90), ("ThreeQuarter", 35)):
-        orbit("Robot_" + name, (0, 250, 100), 520, 140, yaw)
-        orbit("Drone_" + name, (0, 750, 170), 320, 190, yaw)
+        orbit("Robot_" + name, (0, 450, 105), 540, 145, yaw)
+        orbit("Drone_" + name, (0, 1250, 170), 520, 210, yaw)
     orbit("Node_ThreeQuarter", (0, -900, 130), 780, 230, 30)
     orbit("Terminal_ThreeQuarter", (0, -1400, 110), 300, 170, 30)
     orbit("Terminal_Front", (0, -1400, 125), 330, 150, 0)
     orbit("Node_Front", (0, -900, 135), 820, 175, 0)
     orbit("Node_Console", (115, -900, 100), 230, 165, 25)
-    orbit("Kit_Walls", (-600, 1700, 250), 1550, 300, -75)
-    orbit("Kit_RibStairs", (900, 1650, 220), 1750, 360, -62)
+    orbit("Kit_Walls", (-600, 1900, 250), 1550, 300, -100)
+    orbit("Kit_RibStairs", (900, 1850, 220), 1750, 360, -62)
     orbit("Props_Row", (1300, -25, 70), 2700, 520, 8)
     orbit("Props_PanelCrates", (1300, -550, 70), 820, 260, 30)
     orbit("Props_HealthBarrier", (1300, 780, 60), 560, 180, 25)
