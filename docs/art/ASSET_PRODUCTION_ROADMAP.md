@@ -66,7 +66,7 @@ Evidence is in [captures/2026-11-26_phaseA](captures/2026-11-26_phaseA/README.md
 
 **Exit criteria:**
 - Turnarounds pass G3.
-- Combat screenshots show no clipping (G4).
+- Combat screenshots show no clipping (G4). **Checked 2026-11-26:** [captures/2026-11-26_poses](captures/2026-11-26_poses/README.md).
 
 ## Phase C: Architecture and dressing (R1)
 

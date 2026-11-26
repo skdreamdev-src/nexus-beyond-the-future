@@ -15,4 +15,4 @@ All three are procedural (route R1). Rigid armor pieces made with Geometry Scrip
 ## Known limits (honest)
 - **Material and form.** Plates are scaled primitives: beveled boxes, ellipsoids, cylinders and wedges. Nothing is sculpted, there are no textures, and there is no cape.
 - **What a higher-fidelity hero needs.** Blender (R2) or a licensed character (R3). Both need approval.
-- **Robot attack poses** have not been captured, so combat clipping is only partly checked.
+- **Attack poses** were checked later the same day: robot clean in 5 strike frames, hero clean in 4 with layering at the ankle in the charged strike. See [2026-11-26_poses](../2026-11-26_poses/README.md).

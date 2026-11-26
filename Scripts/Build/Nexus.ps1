@@ -9,7 +9,7 @@
     .\Scripts\Build\Nexus.ps1 tests              # run automation tests (Nexus.*)
     .\Scripts\Build\Nexus.ps1 autopilot          # play the mission end-to-end headless (PASS/FAIL)
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
-    .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase)
+    .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
 

@@ -67,7 +67,7 @@ Performance pass (ADR-018), evidence:
 
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
-- **Robot attack poses** have not been captured yet, so combat clipping is only partly checked.
+- **Combat clipping (checked 2026-11-26):** the robot is clean in all 5 strike frames. In the hero's charged strike, the right shin plate tucks into the boot plate, which reads as a greave over a boot. A 4 cm shorter shin plate is an optional tweak for the design-lock review ([captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md)).
 - **Performance headroom:** the rendered run is 21.31 FPS at 720p Epic on the UHD 630. SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
 - **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.

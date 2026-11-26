@@ -655,13 +655,8 @@ def build_menu():
 
 # =================================================================== showcase / turnaround stage
 
-def build_showcase():
-    path = MAPS + "/L_Showcase"
-    world = new_map(path)
-    L = Level("Showcase")
-    world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusShowcaseGameMode.static_class())
-    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 11, 1), mobility=MOVABLE, folder="Stage")
-    L.mesh("SM_Wall_400", (-1100, 0, 0), scale=(1, 6, 2), mobility=MOVABLE, folder="Stage")
+def stage_lighting(L, fill_points):
+    """Neutral movable studio lighting shared by the showcase and pose stages."""
     sun = L.actor(unreal.DirectionalLight, (0, 0, 800), (-45, 35, 0), folder="Stage")
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     sc.set_mobility(MOVABLE)
@@ -682,8 +677,18 @@ def build_showcase():
     s.set_editor_property("override_auto_exposure_bias", True)
     s.set_editor_property("auto_exposure_bias", 0.8)
     ppv.set_editor_property("settings", s)
-    for p in ((300, -400, 300), (300, 400, 300), (-300, 0, 400)):
+    for p in fill_points:
         L.point_light(p, (0.6, 0.8, 1.0), 40, 1500, mobility=MOVABLE, folder="Stage")
+
+
+def build_showcase():
+    path = MAPS + "/L_Showcase"
+    world = new_map(path)
+    L = Level("Showcase")
+    world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusShowcaseGameMode.static_class())
+    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 11, 1), mobility=MOVABLE, folder="Stage")
+    L.mesh("SM_Wall_400", (-1100, 0, 0), scale=(1, 6, 2), mobility=MOVABLE, folder="Stage")
+    stage_lighting(L, ((300, -400, 300), (300, 400, 300), (-300, 0, 400)))
 
     hero_class = EAL.load_blueprint_class(ROOT + "/Characters/Player/BP_NexusHero")
     robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
@@ -721,8 +726,10 @@ def build_showcase():
                     ("SM_InfoPillar", 900), ("SM_HoloBoard", 1230), ("SM_LampPost", 1600)):
         L.mesh(name, (x, -2000, 0), rot=(0, -90, 0), mobility=MOVABLE, folder=STREET, label="Street_" + name[3:])
 
-    # Hub reactor v2 at full power (display override; the district one follows the power network)
-    L.actor(unreal.NexusHubReactor, (-1800, 1700, 0), folder="Subjects", label="Reactor", display_level_override=1.0)
+    # Hub reactor v2 at full power (display override; the district one follows the power network). It stands 60 m
+    # behind the stage wall on its own floor, so the wall hides it from the hero, robot and drone turnaround cameras.
+    L.mesh("SM_Floor_400", (-6000, 0, 0), scale=(6, 6, 1), mobility=MOVABLE, folder="Stage")
+    L.actor(unreal.NexusHubReactor, (-6000, 0, 0), folder="Subjects", label="Reactor", display_level_override=1.0)
 
     def orbit(tag, target, dist, height, yaw):
         src = (target[0] + math.cos(math.radians(yaw)) * dist, target[1] + math.sin(math.radians(yaw)) * dist, height)
@@ -749,18 +756,69 @@ def build_showcase():
     orbit("Street_BenchTrees", (-350, -2000, 210), 1450, 260, -65)
     orbit("Street_KioskPillar", (730, -2000, 140), 720, 170, -60)
     orbit("Street_BoardLamp", (1420, -2000, 250), 1500, 260, -70)
-    orbit("Reactor_ThreeQuarter", (-1800, 1700, 620), 3600, 650, 215)
-    orbit("Reactor_Base", (-1800, 1700, 250), 1100, 230, 240)
+    orbit("Reactor_ThreeQuarter", (-6000, 0, 620), 3600, 650, 215)
+    orbit("Reactor_Base", (-6000, 0, 250), 1100, 230, 240)
     L.actor(unreal.NexusShowcaseDirector, (0, 0, 300), folder="Dev", label="ShowcaseDirector", settle_time=1.5)
     L.actor(unreal.PlayerStart, (2100, 0, 120), folder="Stage")
     save_map(world, path)
     log("showcase actors: {}".format(L.count))
 
 
+# =================================================================== combat pose stage (visual QA)
+
+POSES = [
+    # (name, montage, DoAttackTrace notify index, seconds from that strike)
+    ("Combo1", "AM_ComboAttack", 0, 0.0),
+    ("Combo2", "AM_ComboAttack", 1, 0.0),
+    ("Combo3", "AM_ComboAttack", 2, 0.0),
+    ("ChargedWindup", "AM_ChargedAttack", 0, -0.35),
+    ("ChargedStrike", "AM_ChargedAttack", 0, 0.0),
+]
+
+
+def build_pose_stage():
+    """Hero and combat robot frozen at the strike frames of their attack montages, for armour clipping checks.
+    One subject every 9 m along Y, so each 40-degree camera sees only its own subject."""
+    path = MAPS + "/L_PoseStage"
+    world = new_map(path)
+    L = Level("PoseStage")
+    world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusShowcaseGameMode.static_class())
+    L.mesh("SM_Floor_400", (0, 0, 0), scale=(6, 25, 1), mobility=MOVABLE, folder="Stage")
+    stage_lighting(L, [(300, y, 320) for y in range(-4500, 4501, 1800)])
+
+    hero_class = EAL.load_blueprint_class(ROOT + "/Characters/Player/BP_NexusHero")
+    robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
+    montages = {n: unreal.load_asset("/Game/Variant_Combat/Anims/" + n) for n in ("AM_ComboAttack", "AM_ChargedAttack")}
+
+    def orbit(tag, target, dist, height, yaw):
+        src = (target[0] + math.cos(math.radians(yaw)) * dist, target[1] + math.sin(math.radians(yaw)) * dist, height)
+        L.camera(src, look_at(src, target), ["ShowcaseCam", tag], 40.0, folder="Cameras")
+
+    y = -4050.0
+    for who, cls in (("Robot", robot_class), ("Hero", hero_class)):
+        for name, montage, strike, offset in POSES:
+            label = "{}_{}".format(who, name)
+            subject = L.actor(cls, (0, y, 100), (0, 0, 0), folder="Subjects", label=label)
+            if who == "Hero":
+                subject.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.DISABLED)
+            else:
+                subject.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.DISABLED)
+            L.actor(unreal.NexusPoseDriver, (0, y, 0), folder="Subjects/Drivers", label="Pose_" + label, subject=subject,
+                    montage=montages[montage], strike_index=strike, time_offset=offset, pose_label=label)
+            orbit("Pose_{}_Front".format(label), (0, y, 110), 560, 150, 35)
+            orbit("Pose_{}_Back".format(label), (0, y, 130), 360, 175, 215)
+            y += 900.0
+    L.actor(unreal.NexusShowcaseDirector, (0, 0, 300), folder="Dev", label="ShowcaseDirector", settle_time=1.5)
+    L.actor(unreal.PlayerStart, (2000, 0, 120), folder="Stage")
+    save_map(world, path)
+    log("pose stage actors: {}".format(L.count))
+
+
 def main():
     if not EAL.does_directory_exist(MAPS):
         EAL.make_directory(MAPS)
     build_showcase()
+    build_pose_stage()
     build_menu()
     build_district()
     log("DONE")

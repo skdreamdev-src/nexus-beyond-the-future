@@ -78,6 +78,7 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | District zones, baked | Pass (visual) | Same folder (`Shot_*`, `InGame_*`) |
 | Hero, robot and drone, version 2 turnarounds | Pass (visual); design lock pending | [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 | Skyline v2, spire halo, backdrop, street props, hub reactor v2 | Pass (visual) | [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
+| Combat poses, hero and robot: combo strikes 1–3, charged wind-up and strike (G4) | Pass: robot 0 overlap candidates in 5 poses; hero 0 in 4 poses, 6 joint-area candidates in the charged strike, which read as layering on screen | [captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md) |
 
 ## Performance (measured on the dev PC)
 
