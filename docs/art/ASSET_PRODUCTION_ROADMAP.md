@@ -1,0 +1,101 @@
+# NEXUS Asset Production Roadmap
+
+**Principle (from the brief):** quality and consistency over quantity.
+
+**Rules:**
+- Every asset is built from its spec in `docs/art/specs/`.
+- Every asset is checked in-engine through showcase turnarounds and gameplay screenshots before it counts as done.
+- Every asset is recorded in `docs/ASSET_REGISTER.md`.
+
+## Production routes
+
+| Route | Tooling | Approval | Used for |
+|---|---|---|---|
+| **R1 Procedural** | Geometry Script via `Scripts/Editor/build_content.py` (headless, reproducible) | None | Kit, props, architecture, rigid enemies, armor plates |
+| **R2 Blender** | Blender scripted modeling, sculpting, skinning; FBX import | **Install approval** | Hero sculpted armor and skinned cloth cape; heavy mech rig |
+| **R3 Licensed** | Fab / marketplace assets compatible with the UE5 skeleton | **Purchase/license approval** | Optional: NPCs, vehicles, higher-fidelity hero |
+
+## Quality gates (every asset)
+
+| Gate | Check |
+|---|---|
+| **G1 Spec** | Spec exists, references cropped, conflicts resolved |
+| **G2 Build** | Asset generated; correct pivot, scale and collision; materials from the style guide |
+| **G3 Turnaround** | Showcase renders (front, side, back, 3/4) match the spec features and palette |
+| **G4 In-game** | Seen in gameplay screenshots at the gameplay camera; readable; no clipping |
+| **G5 Performance** | Triangle and material budget met; FPS chart not regressed (baseline 16.9 FPS @ 720p, unbaked, Epic; to be re-measured baked at Medium) |
+| **G6 Register** | Source and license recorded |
+
+---
+
+## Phase 0: Done (version 1, 2026-11-26)
+
+- Procedural version 1 of hero, drone, robot, node, terminal, gateway, kit and skyline.
+- Gameplay verified by the rendered autopilot: **PASS**.
+- Gaps against the new library are listed in each spec's last section.
+
+## Phase A: Consistency foundation (R1, no approvals)
+
+| # | Item | Spec | Effort | Depends | Status |
+|---|---|---|---|---|---|
+| A1 | Palette correction: azure energy everywhere; new `MAT-ENV-PANEL`, `MAT-GLASS`, `MAT-STONE`; warning yellow; brighter twilight sky | STYLE_GUIDE | S | — | Planned |
+| A2 | Kit v2: wall solid/window/door modules, corridor arch module, railing v2, stairs v2 (ramp collision rule), floor edge stripes, chevron barrier | ENV_ModularKit | L | A1 | Planned |
+| A3 | Power station v2: glass tube on a stepped base with cap, plus separate angled console with a round screen. C++ component layout update | PR-01 | M | A1 | Planned |
+| A4 | Info terminal v2: tall portrait kiosk | PR-02 | S | A1 | Planned |
+| A5 | Props: crate v2, supply box, health pack (+ heal pickup feature), control panel | PR-03 | M | A1 | Planned |
+| A6 | Gateway v2: irregular block ring, raised threshold with front stairs, amber energy barrier while locked | FX-01 | M | A1, A2 (stairs rule) | Planned |
+
+**Exit criteria:**
+- Showcase sheet for the kit and props.
+- District screenshots show white panels in graphite frames with azure strips.
+- Autopilot PASS.
+
+## Phase B: Characters v2 (R1)
+
+| # | Item | Spec | Effort | Status |
+|---|---|---|---|---|
+| B1 | Hero armor v2: jaw guard, V visor, dual crest, segmented chest, 3-layer pauldrons, silver thighs, hand plates, boots, collar | CH-01 | M | Planned |
+| B2 | Drone v2: 220 span, Ø 80 rings with spokes, white top cap, sensor housing, running lights | EN-01 | S | Planned |
+| B3 | Combat robot v2: angular head with slit, 2-layer chest with core, layered shoulders, abdomen ribs, foot shells, scale 1.1 | EN-02 | M | Planned |
+| B4 | **Design lock review:** turnarounds of B1–B3 (docs/turnarounds) presented for user approval (C1/C2 decisions) | MISSING_REFERENCES §4 | S | Planned |
+
+**Exit criteria:**
+- Turnarounds pass G3.
+- Combat screenshots show no clipping (G4).
+
+## Phase C: Architecture and dressing (R1)
+
+| # | Item | Spec | Effort | Status |
+|---|---|---|---|---|
+| C1 | Spire towers v2: white facades, fins, full-height azure strips, needle tops | ARC-01 | M | Planned |
+| C2 | NEXUS spire with halo ring and beam | ARC-02 | S | Planned |
+| C3 | Research facility and modular blocks backdrop | ARC-03/05 | M | Planned |
+| C4 | Street props: bench, planters with trees (pink/green), kiosks, portrait holo boards, lamp v2 | ST-01–06 | M | Planned |
+| C5 | Hub reactor v2 with power-state hook | ENV-06 | S | Planned |
+
+## Phase D: Approval-gated upgrades (stretch)
+
+| # | Item | Route | Needs |
+|---|---|---|---|
+| D1 | Hero sculpted armor and **cloth cape** | R2 | Blender install |
+| D2 | Guardian heavy mech: rig, 6–8 animations, boss encounter | R2 or R3 | Blender install or purchase |
+| D3 | NPC scientists (idle props in the lab alcove) | R3 | Purchase/license |
+| D4 | Static vehicles (hover bike, dropship on the landing pad) | R1 (simplified) or R3 | — / purchase |
+| D5 | Energy sword moveset | R3 (animations) | Purchase/license |
+
+## Phase E: Verification (after each phase)
+
+1. `Nexus.ps1 content` → `levels` → `bake` → `tests` → `autopilot` (headless) and `autopilot-visual`.
+2. `Nexus.ps1 showcase` (turnarounds) and `Nexus.ps1 showcase L_ResearchDistrict` (district shots).
+3. FPS chart compared with the previous phase.
+4. Update the asset register, the gaps in each spec, and this roadmap.
+
+## Out of scope
+
+Listed in [ASSET_INVENTORY.md](ASSET_INVENTORY.md):
+- alien beast, spider robot, demon boss
+- cars, firearms, bow, shield
+- inventory, skills, equipment UI
+- officer, civilian and hooded NPCs
+- maintenance tunnel tone variant
+- snow and day variants

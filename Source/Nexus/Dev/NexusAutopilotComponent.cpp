@@ -8,10 +8,17 @@
 #include "NexusInfoTerminal.h"
 #include "NexusGateway.h"
 #include "NexusObjectiveSubsystem.h"
+#include "NexusEnemyCharacter.h"
 #include "Nexus.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -111,6 +118,16 @@ void UNexusAutopilotComponent::StartNextTarget()
 		if (INexusInteractable* Target = Cast<INexusInteractable>(Plan[PlanIndex]))
 		{
 			UAIBlueprintHelperLibrary::SimpleMoveToLocation(PC, Target->GetApproachLocation());
+			// Diagnostics: is the target reachable on the NavMesh?
+			if (const APawn* Pawn = PC ? PC->GetPawn() : nullptr)
+			{
+				if (UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Pawn->GetActorLocation(), Target->GetApproachLocation()))
+				{
+					const FVector End = Path->PathPoints.Num() > 0 ? Path->PathPoints.Last() : FVector::ZeroVector;
+					UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: path to %s: valid=%d partial=%d points=%d end=%s"), *GetNameSafe(Plan[PlanIndex]),
+						Path->IsValid() ? 1 : 0, Path->IsPartial() ? 1 : 0, Path->PathPoints.Num(), *End.ToCompactString());
+				}
+			}
 		}
 		UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: [%.1fs] heading to %s"), TotalTime, *GetNameSafe(Plan[PlanIndex]));
 	}
@@ -156,6 +173,50 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	APlayerController* PC = Cast<APlayerController>(GetOwner());
 	ANexusCharacter* Hero = GetHero();
 
+	// Fight back like a player: security units in melee reach are engaged with the real combo attack
+	if (Hero && !Hero->IsDead() && (Step == EStep::MovingToTarget || Step == EStep::MovingToGateway || Step == EStep::Interacting))
+	{
+		ANexusEnemyCharacter* Threat = nullptr;
+		float BestDist = 260.0f;
+		for (TActorIterator<ANexusEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (It->IsDead())
+			{
+				continue;
+			}
+			const FVector Delta = It->GetActorLocation() - Hero->GetActorLocation();
+			const float Dist = Delta.Size2D();
+			if (Dist < BestDist && FMath::Abs(Delta.Z) < 200.0f)
+			{
+				BestDist = Dist;
+				Threat = *It;
+			}
+		}
+		if (Threat)
+		{
+			if (!bFighting)
+			{
+				UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: [%.1fs] engaging %s"), TotalTime, *Threat->GetName());
+			}
+			bFighting = true;
+			PC->StopMovement();
+			const FRotator Face = (Threat->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D().Rotation();
+			Hero->SetActorRotation(Face);
+			PC->SetControlRotation(Face);
+			Hero->DoComboAttackStart();
+			return;
+		}
+		if (bFighting)
+		{
+			bFighting = false;
+			RepathTimer = 10.0f; // resume the route immediately
+			if (Step == EStep::Interacting)
+			{
+				StepTime = 0.0f;
+			}
+		}
+	}
+
 	switch (Step)
 	{
 	case EStep::Starting:
@@ -163,6 +224,11 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		{
 			Hero->SetGodMode(true);
 			BuildPlan();
+			// Frame-time evidence for the whole run (summary is written by stopfpschart in Finish)
+			if (PC)
+			{
+				PC->ConsoleCommand(TEXT("startfpschart"), false);
+			}
 			StartNextTarget();
 		}
 		break;
@@ -192,10 +258,22 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		{
 			RepathTimer = 0.0f;
 			UAIBlueprintHelperLibrary::SimpleMoveToLocation(PC, Target->GetApproachLocation());
+			if (StepTime > 20.0f)
+			{
+				// Stuck diagnostics
+				const UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
+				const UAnimInstance* Anim = Hero->GetMesh() ? Hero->GetMesh()->GetAnimInstance() : nullptr;
+				const UPathFollowingComponent* Follow = PC->FindComponentByClass<UPathFollowingComponent>();
+				UE_LOG(LogNexus, Warning, TEXT("NEXUS_AUTOPILOT: slow progress to %s: hero %s vel %s mode %d montage %d rootmotion %d follow %d"),
+					*TargetActor->GetName(), *Hero->GetActorLocation().ToCompactString(), *Hero->GetVelocity().ToCompactString(),
+					Move ? static_cast<int32>(Move->MovementMode.GetValue()) : -1, Anim && Anim->IsAnyMontagePlaying() ? 1 : 0,
+					Hero->IsPlayingRootMotion() ? 1 : 0, Follow ? static_cast<int32>(Follow->GetStatus()) : -1);
+			}
 		}
 		if (StepTime > 150.0f)
 		{
-			Finish(false, FString::Printf(TEXT("could not reach %s (%.0f cm away)"), *TargetActor->GetName(), Dist));
+			Finish(false, FString::Printf(TEXT("could not reach %s (%.0f cm away; hero at %s, approach %s)"), *TargetActor->GetName(), Dist,
+				*Hero->GetActorLocation().ToCompactString(), *Target->GetApproachLocation().ToCompactString()));
 		}
 		break;
 	}
@@ -229,7 +307,10 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		}
 		if (StepTime > 8.0f)
 		{
-			Finish(false, FString::Printf(TEXT("could not interact with %s (focus: %s)"), *TargetActor->GetName(), *GetNameSafe(Hero->GetInteraction()->GetFocusedActor())));
+			Finish(false, FString::Printf(TEXT("could not interact with %s (focus: %s, hero at %s, approach %s, focus point %s)"),
+				*TargetActor->GetName(), *GetNameSafe(Hero->GetInteraction()->GetFocusedActor()),
+				*Hero->GetActorLocation().ToCompactString(), *Target->GetApproachLocation().ToCompactString(),
+				*Target->GetInteractionFocusPoint().ToCompactString()));
 		}
 		break;
 	}
@@ -294,6 +375,10 @@ void UNexusAutopilotComponent::NotifyEndScreenShown(const FNexusMissionStats& St
 void UNexusAutopilotComponent::Finish(bool bPass, const FString& Reason)
 {
 	Step = EStep::Done;
+	if (APlayerController* PC = Cast<APlayerController>(GetOwner()))
+	{
+		PC->ConsoleCommand(TEXT("stopfpschart"), false);
+	}
 	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT RESULT: %s after %.1fs - %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), TotalTime, *Reason);
 	if (bQuitWhenDone)
 	{

@@ -251,6 +251,38 @@ return Color * v * Intensity;
     return mat
 
 
+def build_holo_material():
+    """Animated hologram panel: frame, scanlines and shifting glyph blocks (additive, unlit)."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_Holo")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("two_sided", True)
+    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
+    t = expr(mat, unreal.MaterialExpressionTime, -900, 150)
+    c = vparam(mat, "Color", color(0.1, 0.6, 1.0), -900, 300)
+    i = sparam(mat, "Intensity", 2.0, -900, 450)
+    code = r"""
+float2 uv = float2(LP.y / 300.0 + 0.5, LP.z / 160.0 + 0.5);
+float border = (uv.x < 0.015 || uv.x > 0.985 || uv.y < 0.03 || uv.y > 0.97) ? 1.0 : 0.0;
+float scan = 0.65 + 0.35 * sin(uv.y * 160.0 - T * 6.0);
+float2 grid = uv * float2(18.0, 9.0);
+float2 cell = floor(grid);
+float h = frac(sin(dot(cell + floor(T * 0.7), float2(12.9898, 78.233))) * 43758.5453);
+float2 f = frac(grid);
+float glyph = step(0.55, h) * step(0.12, uv.y) * step(uv.y, 0.72) * step(0.06, uv.x) * step(uv.x, 0.94);
+glyph *= step(0.15, f.x) * step(f.x, 0.85) * step(0.3, f.y) * step(f.y, 0.7);
+float title = step(0.8, uv.y) * step(uv.y, 0.9) * step(0.06, uv.x) * step(uv.x, 0.55);
+float v = border * 1.6 + glyph * 0.7 + title * 1.3 + 0.06;
+return Color * v * scan * Intensity;
+"""
+    out = custom(mat, code, ["LP", "T", "Color", "Intensity"], F3, -450, 150, "Hologram")
+    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity")):
+        link(src, out, name)
+    to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
 def build_sky_material():
     mat = new_material(ROOT + "/Materials/M_Nexus_Sky")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
@@ -506,7 +538,9 @@ def build_materials():
     m["energy_red"] = material_instance(mi + "MI_Energy_Red", E, {"Color": color(1.0, 0.05, 0.02)}, {"Intensity": 10.0})
     m["energy_amber"] = material_instance(mi + "MI_Energy_Amber", E, {"Color": color(1.0, 0.45, 0.04)}, {"Intensity": 6.0})
     m["energy_magenta"] = material_instance(mi + "MI_Energy_Magenta", E, {"Color": color(0.9, 0.1, 0.6)}, {"Intensity": 4.0})
-    m["holo"] = material_instance(mi + "MI_Energy_Holo", E, {"Color": color(0.1, 0.5, 1.0)}, {"Intensity": 2.5})
+    m["holo_src"] = build_holo_material()
+    m["holo"] = material_instance(mi + "MI_Holo_Cyan", m["holo_src"], {"Color": color(0.1, 0.6, 1.0)}, {"Intensity": 2.0})
+    m["holo_magenta"] = material_instance(mi + "MI_Holo_Magenta", m["holo_src"], {"Color": color(0.9, 0.15, 0.65)}, {"Intensity": 1.6})
     return m
 
 
@@ -556,9 +590,18 @@ def build_environment_meshes(m):
     s = dm()
     for i in range(12):
         add(s, part_box(40, 400, (i + 1) * 25, 0, 1), (i * 40 + 20, 0, (i + 1) * 25 * 0.5))
-    for y in (-205, 205):
-        add(s, part_box(480, 10, 20, 1), (240, y, 150), (-32, 0, 0))
-    mesh["stairs"] = save_mesh(s, env + "SM_Stairs_300", [m["graphite"], m["energy_cyan"]], 64)
+    for y in (-196, 196):
+        add(s, part_box(560, 4, 4, 1), (240, y, 190), (-32, 0, 0))
+    mesh["stairs"] = save_mesh(s, env + "SM_Stairs_300", [m["graphite"], m["energy_cyan"]], 64, "none")
+
+    # Invisible ramp collision for the stairs (smooth 32 deg slope; reliable step-up for characters and NavMesh)
+    # A 20 cm slab tilted up 32 deg whose top face runs from (0,0,0) to (480,0,300) (stairs foot to deck edge)
+    rp = dm()
+    angle = math.degrees(math.atan2(300.0, 480.0))
+    slope_len = math.hypot(480.0, 300.0) + 40.0
+    nx, nz = -math.sin(math.radians(angle)), math.cos(math.radians(angle))
+    add(rp, part_box(slope_len, 400, 20, 0), (240.0 - nx * 10.0, 0.0, 150.0 - nz * 10.0), (angle, 0, 0))
+    mesh["stairs_ramp"] = save_mesh(rp, env + "SM_Stairs_300_Ramp", [m["energy_amber"]], 16)
 
     # Round platform r=1200, top at z=0, with an energy rim
     d = dm()

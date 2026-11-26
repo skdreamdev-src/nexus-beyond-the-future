@@ -24,6 +24,12 @@ public class Nexus : ModuleRules
 			"Niagara"
 		});
 
+		// Editor-only helpers used by the headless level builder (Dev/NexusEditorScriptLibrary)
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
+
 		PublicIncludePaths.AddRange(new string[] {
 			"Nexus",
 			"Nexus/AI",

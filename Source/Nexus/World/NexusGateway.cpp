@@ -55,6 +55,8 @@ ANexusGateway::ANexusGateway()
 	Barrier->SetupAttachment(Root);
 	Barrier->SetBoxExtent(FVector(40.0f, 560.0f, 560.0f));
 	Barrier->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	// The baked NavMesh must include the portal floor so agents can path in once the barrier drops
+	Barrier->SetCanEverAffectNavigation(false);
 
 	EntryTrigger = CreateDefaultSubobject<UBoxComponent>(TEXT("EntryTrigger"));
 	EntryTrigger->SetupAttachment(Root);
@@ -64,6 +66,7 @@ ANexusGateway::ANexusGateway()
 	EntryTrigger->SetCollisionResponseToAllChannels(ECR_Ignore);
 	EntryTrigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	EntryTrigger->SetGenerateOverlapEvents(true);
+	EntryTrigger->SetCanEverAffectNavigation(false);
 
 	ApproachVolume = CreateDefaultSubobject<USphereComponent>(TEXT("ApproachVolume"));
 	ApproachVolume->SetupAttachment(Root);
@@ -72,6 +75,7 @@ ANexusGateway::ANexusGateway()
 	ApproachVolume->SetCollisionResponseToAllChannels(ECR_Ignore);
 	ApproachVolume->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	ApproachVolume->SetGenerateOverlapEvents(true);
+	ApproachVolume->SetCanEverAffectNavigation(false);
 
 	CinematicCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CinematicCamera"));
 	CinematicCamera->SetupAttachment(Root);
@@ -232,7 +236,7 @@ void ANexusGateway::ApplyPower(float Alpha, float Boost)
 	if (PortalMaterial)
 	{
 		PortalMaterial->SetVectorParameterValue(TEXT("Color"), Color);
-		PortalMaterial->SetScalarParameterValue(TEXT("Intensity"), FMath::Lerp(0.25f, 9.0f, Alpha) * Boost);
+		PortalMaterial->SetScalarParameterValue(TEXT("Intensity"), FMath::Lerp(0.2f, 3.2f, Alpha) * Boost);
 		PortalMaterial->SetScalarParameterValue(TEXT("Speed"), FMath::Lerp(0.05f, 0.6f, Alpha));
 	}
 	NexusVisuals::SetEnergy(BeaconMaterial, Color, FMath::Lerp(1.5f, 25.0f, Alpha) * Boost);
@@ -318,7 +322,7 @@ void ANexusGateway::TickEnding(float DeltaSeconds)
 	CinematicCamera->SetRelativeRotation((Center - CamLocation).Rotation());
 
 	InnerRingSpeed = FMath::Lerp(40.0f, 220.0f, Alpha);
-	ApplyPower(1.0f, 1.0f + Alpha * 2.5f);
+	ApplyPower(1.0f, 1.0f + Alpha * 1.2f);
 
 	ACharacter* Character = EndingCharacter.Get();
 	if (Character && !bPlayerVanished)

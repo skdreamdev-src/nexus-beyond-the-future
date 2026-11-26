@@ -1,0 +1,416 @@
+{
+  "hero": {
+    "clusters": [
+      {
+        "hex": "#161A2B",
+        "share": 0.219
+      },
+      {
+        "hex": "#262D48",
+        "share": 0.211
+      },
+      {
+        "hex": "#05070E",
+        "share": 0.201
+      },
+      {
+        "hex": "#394261",
+        "share": 0.18
+      },
+      {
+        "hex": "#576085",
+        "share": 0.078
+      },
+      {
+        "hex": "#859ECA",
+        "share": 0.051
+      },
+      {
+        "hex": "#D1DDEE",
+        "share": 0.04
+      },
+      {
+        "hex": "#2261BA",
+        "share": 0.021
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#4597E2",
+        "pixels": 1110
+      }
+    }
+  },
+  "security_drone": {
+    "clusters": [
+      {
+        "hex": "#242430",
+        "share": 0.302
+      },
+      {
+        "hex": "#2D2C3A",
+        "share": 0.301
+      },
+      {
+        "hex": "#3D3545",
+        "share": 0.218
+      },
+      {
+        "hex": "#150A14",
+        "share": 0.067
+      },
+      {
+        "hex": "#515787",
+        "share": 0.039
+      },
+      {
+        "hex": "#CB2A2C",
+        "share": 0.027
+      },
+      {
+        "hex": "#808FC1",
+        "share": 0.026
+      },
+      {
+        "hex": "#E1DAE7",
+        "share": 0.022
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#488AE0",
+        "pixels": 80
+      },
+      "red_orange": {
+        "hex": "#E73532",
+        "pixels": 243
+      },
+      "purple_magenta": {
+        "hex": "#E01224",
+        "pixels": 81
+      }
+    }
+  },
+  "combat_robot": {
+    "clusters": [
+      {
+        "hex": "#2B2B34",
+        "share": 0.335
+      },
+      {
+        "hex": "#1F1D24",
+        "share": 0.242
+      },
+      {
+        "hex": "#3F3B4B",
+        "share": 0.157
+      },
+      {
+        "hex": "#0C080E",
+        "share": 0.08
+      },
+      {
+        "hex": "#9A8DA7",
+        "share": 0.058
+      },
+      {
+        "hex": "#6A5F78",
+        "share": 0.058
+      },
+      {
+        "hex": "#D3CCDE",
+        "share": 0.054
+      },
+      {
+        "hex": "#B13433",
+        "share": 0.015
+      }
+    ],
+    "emissive": {
+      "red_orange": {
+        "hex": "#DE473B",
+        "pixels": 112
+      }
+    }
+  },
+  "heavy_mech": {
+    "clusters": [
+      {
+        "hex": "#35303B",
+        "share": 0.344
+      },
+      {
+        "hex": "#242028",
+        "share": 0.27
+      },
+      {
+        "hex": "#0C080C",
+        "share": 0.116
+      },
+      {
+        "hex": "#53465B",
+        "share": 0.085
+      },
+      {
+        "hex": "#A698B3",
+        "share": 0.058
+      },
+      {
+        "hex": "#766983",
+        "share": 0.056
+      },
+      {
+        "hex": "#D4C9DC",
+        "share": 0.048
+      },
+      {
+        "hex": "#C12B28",
+        "share": 0.023
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#4EA0E4",
+        "pixels": 40
+      },
+      "red_orange": {
+        "hex": "#E33E32",
+        "pixels": 195
+      }
+    }
+  },
+  "power_station": {
+    "clusters": [
+      {
+        "hex": "#1C2A4F",
+        "share": 0.252
+      },
+      {
+        "hex": "#0E1428",
+        "share": 0.174
+      },
+      {
+        "hex": "#103C90",
+        "share": 0.144
+      },
+      {
+        "hex": "#444B68",
+        "share": 0.126
+      },
+      {
+        "hex": "#1868CE",
+        "share": 0.107
+      },
+      {
+        "hex": "#C6E3EE",
+        "share": 0.081
+      },
+      {
+        "hex": "#5DB2EB",
+        "share": 0.06
+      },
+      {
+        "hex": "#81859B",
+        "share": 0.056
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#3089E1",
+        "pixels": 2385
+      },
+      "yellow_amber": {
+        "hex": "#D89E55",
+        "pixels": 31
+      }
+    }
+  },
+  "gateway": {
+    "clusters": [
+      {
+        "hex": "#232E56",
+        "share": 0.17
+      },
+      {
+        "hex": "#3A4577",
+        "share": 0.146
+      },
+      {
+        "hex": "#81A6E5",
+        "share": 0.137
+      },
+      {
+        "hex": "#5C6EB5",
+        "share": 0.136
+      },
+      {
+        "hex": "#12182F",
+        "share": 0.126
+      },
+      {
+        "hex": "#CCDEF3",
+        "share": 0.1
+      },
+      {
+        "hex": "#1B40B0",
+        "share": 0.092
+      },
+      {
+        "hex": "#2074F3",
+        "share": 0.092
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#3F7EE7",
+        "pixels": 14280
+      },
+      "yellow_amber": {
+        "hex": "#E5B367",
+        "pixels": 54
+      }
+    }
+  },
+  "modular_kit": {
+    "clusters": [
+      {
+        "hex": "#1B212E",
+        "share": 0.293
+      },
+      {
+        "hex": "#0F141E",
+        "share": 0.212
+      },
+      {
+        "hex": "#293247",
+        "share": 0.141
+      },
+      {
+        "hex": "#9998AA",
+        "share": 0.124
+      },
+      {
+        "hex": "#474D63",
+        "share": 0.085
+      },
+      {
+        "hex": "#767689",
+        "share": 0.077
+      },
+      {
+        "hex": "#CDD2DF",
+        "share": 0.043
+      },
+      {
+        "hex": "#3065AB",
+        "share": 0.025
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#4C90DA",
+        "pixels": 532
+      }
+    }
+  },
+  "architecture_skyline": {
+    "clusters": [
+      {
+        "hex": "#0B0F19",
+        "share": 0.182
+      },
+      {
+        "hex": "#19253E",
+        "share": 0.166
+      },
+      {
+        "hex": "#3F73BE",
+        "share": 0.157
+      },
+      {
+        "hex": "#3D4152",
+        "share": 0.122
+      },
+      {
+        "hex": "#214E8B",
+        "share": 0.111
+      },
+      {
+        "hex": "#869DC7",
+        "share": 0.109
+      },
+      {
+        "hex": "#CFD1DD",
+        "share": 0.087
+      },
+      {
+        "hex": "#757277",
+        "share": 0.065
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#4E83CD",
+        "pixels": 4015
+      },
+      "yellow_amber": {
+        "hex": "#D3B353",
+        "pixels": 32
+      }
+    }
+  },
+  "ui": {
+    "clusters": [
+      {
+        "hex": "#171E2A",
+        "share": 0.373
+      },
+      {
+        "hex": "#0D121C",
+        "share": 0.337
+      },
+      {
+        "hex": "#1B3053",
+        "share": 0.113
+      },
+      {
+        "hex": "#596071",
+        "share": 0.055
+      },
+      {
+        "hex": "#CCDDE8",
+        "share": 0.038
+      },
+      {
+        "hex": "#103BC3",
+        "share": 0.031
+      },
+      {
+        "hex": "#28B3F0",
+        "share": 0.029
+      },
+      {
+        "hex": "#D06920",
+        "share": 0.023
+      }
+    ],
+    "emissive": {
+      "cyan_blue": {
+        "hex": "#258CED",
+        "pixels": 1391
+      },
+      "red_orange": {
+        "hex": "#F02624",
+        "pixels": 256
+      },
+      "yellow_amber": {
+        "hex": "#EED417",
+        "pixels": 177
+      },
+      "purple_magenta": {
+        "hex": "#982091",
+        "pixels": 141
+      }
+    }
+  }
+}

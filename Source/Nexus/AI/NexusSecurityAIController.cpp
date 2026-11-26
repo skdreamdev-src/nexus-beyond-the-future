@@ -64,14 +64,11 @@ void ANexusSecurityAIController::OnPossess(APawn* InPawn)
 	if (const ANexusPatrolRoute* Route = Enemy->GetPatrolRoute(); Route && Route->NumPoints() > 0)
 	{
 		PatrolIndex = FMath::Max(0, Route->FindNearestIndex(HomeLocation));
-		EnterState(ENexusAIState::Patrol);
-	}
-	else
-	{
-		EnterState(ENexusAIState::Idle);
 	}
 
-	GetWorldTimerManager().SetTimer(UpdateTimer, this, &ANexusSecurityAIController::UpdateAI, UpdateInterval, true, FMath::FRandRange(0.0f, UpdateInterval));
+	// Start idle; the first update (after the NavMesh is registered) moves calm units into Patrol
+	EnterState(ENexusAIState::Idle);
+	GetWorldTimerManager().SetTimer(UpdateTimer, this, &ANexusSecurityAIController::UpdateAI, UpdateInterval, true, 0.5f + FMath::FRandRange(0.0f, UpdateInterval));
 }
 
 void ANexusSecurityAIController::OnUnPossess()

@@ -61,11 +61,13 @@ class Level:
         return actor
 
     def mesh(self, m, loc, rot=(0, 0, 0), scale=(1, 1, 1), folder="", label="", mobility=STATIC,
-             collide=True, hidden=False, shadow=True, lightmap=0):
+             collide=True, hidden=False, shadow=True, lightmap=0, material=None):
         a = ACTORS.spawn_actor_from_class(unreal.StaticMeshActor, V(*loc), R(*rot))
         c = a.static_mesh_component
         c.set_mobility(mobility)
         c.set_static_mesh(mesh(m) if isinstance(m, str) else m)
+        if material is not None:
+            c.set_material(0, material)
         a.set_actor_scale3d(V(*scale))
         if not collide:
             c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
@@ -105,10 +107,12 @@ class Level:
         return self._finish(a, folder, label)
 
     def volume(self, cls, center, extent, folder="Volumes", label=""):
+        """Script-spawned volumes have no brush; NexusEditorScriptLibrary gives them a real box brush."""
         a = ACTORS.spawn_actor_from_class(cls, V(*center), R())
+        if not unreal.NexusEditorScriptLibrary.make_box_volume(a, V(*extent)):
+            unreal.log_error("NEXUS_LEVEL could not create brush for " + str(cls))
         origin, ext = a.get_actor_bounds(False)
-        base = [max(1.0, ext.x), max(1.0, ext.y), max(1.0, ext.z)]
-        a.set_actor_scale3d(V(extent[0] / base[0], extent[1] / base[1], extent[2] / base[2]))
+        log("volume {} extent {:.0f} x {:.0f} x {:.0f}".format(label, ext.x, ext.y, ext.z))
         return self._finish(a, folder, label)
 
 
@@ -317,7 +321,7 @@ def build_district():
     for p in ((-300, 700), (-300, -700), (500, 800), (500, -800)):
         L.mesh("SM_LampPost", (p[0], p[1], 0), rot=(0, 180 if p[1] > 0 else 0, 0), folder=A)
         L.point_light((p[0], p[1], 420), (0.35, 0.75, 1.0), 18, 900, folder=A + "/Lights")
-    L.mesh("SM_HoloSign", (-900, 0, 420), rot=(0, 0, 0), scale=(1, 1.4, 1.2), folder=A, label="HoloSign_Welcome", collide=False)
+    L.mesh("SM_HoloSign", (-900, 0, 420), rot=(0, 0, 0), scale=(1, 1.4, 1.2), folder=A, label="HoloSign_Welcome", collide=False, mobility=MOVABLE, shadow=False)
     L.mesh("SM_Crate_120", (-600, 650, 0), rot=(0, 20, 0), folder=A)
     L.mesh("SM_Crate_120", (-470, 760, 0), rot=(0, 5, 0), folder=A)
     L.mesh("SM_Barrier_300", (-200, -800, 0), rot=(0, 30, 0), folder=A)
@@ -345,7 +349,7 @@ def build_district():
         L.mesh("SM_LightStrip_400", (x, -395, 30), rot=(0, 90, 0), scale=(1, 0.9, 1), folder=B, collide=False)
         powered_light(L, (x, 0, 500), 1, emergency=True, intensity=26, radius=950, rot=(0, 90, 0))
         L.point_light((x, 300, 120), (1.0, 0.4, 0.08), 2.5, 500, folder=B + "/Lights")
-    L.mesh("SM_HoloSign", (3200, 400, 300), rot=(0, 90, 0), scale=(1, 0.8, 0.8), folder=B, collide=False)
+    L.mesh("SM_HoloSign", (3200, 395, 300), rot=(0, 90, 0), scale=(1, 0.8, 0.8), folder=B, collide=False, mobility=MOVABLE, shadow=False)
     L.mesh("SM_Crate_120", (5200, -300, 0), rot=(0, 12, 0), folder=B)
     L.mesh("SM_Crate_120", (5250, -300, 120), rot=(0, -8, 0), scale=(0.8, 0.8, 0.8), folder=B)
     terminal(L, (2450, -365, 0), 90, *BRIEFING, briefing=True, label="Terminal_Briefing")
@@ -377,16 +381,19 @@ def build_district():
         if mid > 345 or mid < 15 or 165 < mid < 195 or 255 < mid < 285:
             continue  # exits: east (plaza), west (corridor), south (lane)
         rail_line(L, HX + math.cos(a0) * 1650, math.sin(a0) * 1650, HX + math.cos(a1) * 1650, math.sin(a1) * 1650, 0, C)
-    # Mezzanine with Station BETA (stairs ascend +X from x=6320 to 6800, y 1000..1400)
-    L.mesh("SM_Stairs_300", (6320, 1200, 0), folder=C + "/Mezzanine", label="Stairs_Mezzanine")
-    floor_rect(L, 6800, 8000, 1000, 1400, 300, C + "/Mezzanine", tile=400, lightmap=128)
+    # Mezzanine with Station BETA (x 6800..8000, y 1100..1500, deck at z=300).
+    # Stairs stay fully inside the hub ring: they climb +Y from y=620 to the deck edge at y=1100 (x 6800..7200).
+    L.mesh("SM_Stairs_300", (7000, 620, 0), rot=(0, 90, 0), folder=C + "/Mezzanine", label="Stairs_Mezzanine", collide=False)
+    L.mesh("SM_Stairs_300_Ramp", (7000, 620, 0), rot=(0, 90, 0), folder=C + "/Mezzanine", label="Stairs_Mezzanine_RampCollision", hidden=True)
+    floor_rect(L, 6800, 8000, 1100, 1500, 300, C + "/Mezzanine", tile=400, lightmap=128)
     for x in (6900, 7300, 7700):
-        L.mesh("SM_Pillar_600", (x, 1200, -300), scale=(0.8, 0.8, 1.0), folder=C + "/Mezzanine")
-    rail_line(L, 6800, 1400, 8000, 1400, 300, C + "/Mezzanine")
-    rail_line(L, 6800, 1000, 8000, 1000, 300, C + "/Mezzanine")
-    rail_line(L, 8000, 1000, 8000, 1400, 300, C + "/Mezzanine")
-    L.actor(unreal.NexusPowerNode, (7800, 1200, 300), (0, 180, 0), folder="Gameplay/PowerNodes", label="PowerNode_Beta", node_name=text("Power Station BETA"))
-    terminal(L, (7050, 1330, 300), -90, *LOG_2, label="Terminal_Log2")
+        L.mesh("SM_Pillar_600", (x, 1300, -300), scale=(0.8, 0.8, 1.0), folder=C + "/Mezzanine")
+    rail_line(L, 6800, 1500, 8000, 1500, 300, C + "/Mezzanine")
+    rail_line(L, 6800, 1100, 8000, 1100, 300, C + "/Mezzanine", gaps=((7000, 1100),))
+    rail_line(L, 8000, 1100, 8000, 1500, 300, C + "/Mezzanine")
+    rail_line(L, 6800, 1100, 6800, 1500, 300, C + "/Mezzanine")
+    L.actor(unreal.NexusPowerNode, (7800, 1300, 300), (0, 180, 0), folder="Gameplay/PowerNodes", label="PowerNode_Beta", node_name=text("Power Station BETA"))
+    terminal(L, (7350, 1430, 300), -90, *LOG_2, label="Terminal_Log2")
     for i in range(6):
         a = math.radians(i * 60)
         powered_light(L, (HX + math.cos(a) * 1250, math.sin(a) * 1250, 650), 2, intensity=45, radius=1400, fixture=False)
@@ -395,8 +402,8 @@ def build_district():
         L.point_light((HX + math.cos(a) * 700, math.sin(a) * 700, 300), (0.2, 0.75, 1.0), 14, 1300, folder=C + "/Lights")
     checkpoint(L, (6000, 0, 200), 0, "CP_Hub")
     robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
-    hub_route = patrol(L, (HX, 0, 0), [(950, 0, 0), (475, 820, 0), (-475, 820, 0), (-950, 0, 0), (-475, -820, 0), (475, -820, 0)], "Route_HubRobot", 1.0)
-    r1 = L.actor(robot_class, (HX + 950, 0, 100), (0, 90, 0), folder="Gameplay/AI", label="Robot_Hub")
+    hub_route = patrol(L, (HX, 0, 0), [(650, 0, 0), (325, 560, 0), (-325, 560, 0), (-650, 0, 0), (-325, -560, 0), (325, -560, 0)], "Route_HubRobot", 1.0)
+    r1 = L.actor(robot_class, (HX + 650, 0, 100), (0, 90, 0), folder="Gameplay/AI", label="Robot_Hub")
     r1.set_editor_property("patrol_route", hub_route)
 
     # ---------------- Zone D: security lane (x 6800..8000, y -1700..-7200) + Station GAMMA bay ----------------
@@ -452,7 +459,7 @@ def build_district():
     for (x, y), yaw in (((11200, -1900), 0), ((11200, 1900), 0), ((12800, -1900), 90), ((12800, 1900), 90)):
         L.mesh("SM_Barrier_300", (x, y, 0), rot=(0, yaw, 0), folder=E)
     for (x, y) in ((10900, 2050), (13300, -2050)):
-        L.mesh("SM_HoloSign", (x, y, 350), rot=(0, -90 if y > 0 else 90, 0), folder=E, collide=False)
+        L.mesh("SM_HoloSign", (x, y, 350), rot=(0, -90 if y > 0 else 90, 0), folder=E, collide=False, mobility=MOVABLE, shadow=False, material=unreal.load_asset(ROOT + "/Materials/Instances/MI_Holo_Magenta"))
     plaza_route = patrol(L, (12300, 0, 0), [(-1700, -1500, 0), (1300, -1500, 0), (1300, 1500, 0), (-1700, 1500, 0)], "Route_PlazaDrone", 1.5)
     d2 = L.actor(unreal.NexusSecurityDrone, (10600, -1500, 120), (0, 0, 0), folder="Gameplay/AI", label="Drone_Plaza")
     d2.set_editor_property("patrol_route", plaza_route)
@@ -470,7 +477,7 @@ def build_district():
         ("Shot_02_Corridor", (2150, 250, 220), (5000, -100, 180)),
         ("Shot_03_StationAlpha", (3800, 520, 260), (4000, 1050, 150)),
         ("Shot_04_Hub", (5900, -900, 600), (7400, 300, 400)),
-        ("Shot_05_Mezzanine", (6950, 1250, 520), (7850, 1200, 400)),
+        ("Shot_05_Mezzanine", (6950, 1350, 520), (7850, 1300, 400)),
         ("Shot_06_Lane", (7400, -1900, 450), (7400, -5500, 150)),
         ("Shot_07_Bay", (7400, -7350, 300), (7400, -8300, 180)),
         ("Shot_08_Plaza", (10300, -1300, 450), (14400, 0, 650)),
@@ -481,6 +488,8 @@ def build_district():
         L.camera(src, look_at(src, dst), ["ShowcaseCam", tag], 75.0, folder="Cameras/Showcase", label=tag)
     L.actor(unreal.NexusShowcaseDirector, (0, 0, 500), folder="Dev", label="ShowcaseDirector")
 
+    built = unreal.NexusEditorScriptLibrary.build_navigation_now(world)
+    log("navigation data built: {}".format(built))
     save_map(world, path)
     log("district actors: {}".format(L.count))
 
@@ -509,6 +518,8 @@ def build_menu():
     L.point_light((700, 400, 150), (1.0, 0.45, 0.1), 6, 700, mobility=MOVABLE, folder="Menu")
     cam_src = (-330, -60, 175)
     L.camera(cam_src, look_at(cam_src, (1600, 520, 230)), ["MenuCamera"], 62.0, folder="Menu", label="MenuCamera")
+    L.camera(cam_src, look_at(cam_src, (1600, 520, 230)), ["ShowcaseCam", "Shot_00_MainMenu"], 62.0, folder="Menu", label="Shot_00_MainMenu")
+    L.actor(unreal.NexusShowcaseDirector, (0, 0, 300), folder="Dev", label="ShowcaseDirector", capture_ui=True, settle_time=3.0)
     L.actor(unreal.PlayerStart, (-330, -60, 120), folder="Menu")
     save_map(world, path)
     log("menu actors: {}".format(L.count))

@@ -1,0 +1,67 @@
+# NEXUS: Beyond the Future
+
+A third-person sci-fi vertical slice built in **Unreal Engine 5.8** (C++).
+
+You arrive in an abandoned research district whose power grid has failed. A security AI called AEGIS still patrols it. To finish the mission:
+
+1. Restore three power stations.
+2. Survive security drones and combat robots.
+3. Walk through the reawakened NEXUS gateway.
+
+![Arrival vista](docs/screenshots/Showcase_Shot_10_Vista.png)
+
+## Features
+
+- **Hero:** third-person movement and orbit camera, sprint, and a dodge with brief invulnerability. Combat is energy-gauntlet melee: a 3-hit combo and a charged strike. The hero has hit reactions, regenerates health out of combat, and respawns at the last checkpoint.
+- **Interaction:** a component scans for interactables on a timer, not every frame, and checks facing direction and line of sight. A context prompt shows what you can use.
+- **Objectives:** one world subsystem owns all mission progress. Reports are idempotent, so a node can never be counted twice. Progress moves through three stages: briefing, then 0/3 → 3/3 stations, then the gateway. The HUD and the gateway only listen to events and never poll.
+- **Security AI:** drones and robots share one state machine with patrol, alert (a visible telegraph), pursue, attack, search and return. It recovers from path failures and stuck movement, and a leash keeps units near their area. The decision function is pure, so it is unit-tested.
+  - **Drone:** hovers above its ground navigation path and fires a telegraphed laser. The aim tracks you, then locks for 0.4 s before firing, which gives you a fair window to dodge.
+  - **Combat robot:** telegraphs each melee attack, then swings using the template's montages.
+- **Gateway:** stays locked until 3/3. It then plays an unlock sequence: rings spin up, the portal ignites, the beacon turns cyan and the barrier drops. Walking in starts a scripted ending cinematic and the end screen with mission stats.
+- **UI:** main menu, pause, settings, controls, HUD and end screen, all built in C++. Settings for volume, look sensitivity, invert Y, graphics quality and window mode apply immediately and are saved.
+- **Input:** Enhanced Input, keyboard/mouse and gamepad. See [docs/CONTROLS.md](docs/CONTROLS.md).
+- **Tooling:**
+  - automation tests
+  - an end-to-end **autopilot** that plays the mission and reports PASS/FAIL
+  - a **showcase director** that captures turnaround and portfolio screenshots
+  - fully scripted content and level generation
+
+## Requirements
+
+- Windows 10/11, Unreal Engine **5.8**, Visual Studio 2022 Build Tools (MSVC 14.44.35211 or newer).
+- Tuned for and tested on an Intel UHD 630 integrated GPU (Shader Model 5) with baked lighting. On this hardware Nanite, Lumen and Virtual Shadow Maps are not used ([ADR-003](docs/ARCHITECTURE_DECISIONS.md)).
+
+## Build and run
+
+```powershell
+.\Scripts\Build\Nexus.ps1 compile     # build the editor target
+.\Scripts\Build\Nexus.ps1 content     # (re)generate materials, meshes, audio, data asset
+.\Scripts\Build\Nexus.ps1 levels      # (re)generate maps
+.\Scripts\Build\Nexus.ps1 bake        # lightmaps + reflection captures + navmesh
+.\Scripts\Build\Nexus.ps1 tests       # automation tests
+.\Scripts\Build\Nexus.ps1 autopilot   # headless end-to-end playthrough
+.\Scripts\Build\Nexus.ps1 package     # Win64 Shipping build into Packaged/
+```
+
+Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `L_ResearchDistrict` is the mission.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `Source/Nexus/Core` | Game mode, controllers, game instance (settings, flow), input, data asset, types |
+| `Source/Nexus/Player` | `ANexusCharacter` |
+| `Source/Nexus/Interaction` | Interactable interface and interaction component |
+| `Source/Nexus/Objectives` | `UNexusObjectiveSubsystem` |
+| `Source/Nexus/World` | Power node, gateway, terminals, checkpoints, patrol routes, powered lights |
+| `Source/Nexus/AI` | AI state logic, security AI controller, drone, combat robot, encounter subsystem |
+| `Source/Nexus/UI` | HUD and menus (UMG built in C++) |
+| `Source/Nexus/Combat` | Combat interfaces and anim notifies (from the Epic template) |
+| `Source/Nexus/Dev`, `Tests` | Autopilot, showcase director, automation tests |
+| `Scripts/` | Editor Python (content/levels), audio synthesis, build commands |
+| `docs/` | Design docs, architecture decisions, status, test plan, asset register, model briefs |
+
+## Credits and licensing
+
+The UE5 mannequins, animations, the combat template code and its montages, the Niagara hit effect and the life bar widget come from Epic Games' UE 5.8 templates and are used under the Unreal Engine EULA. Everything else is original to this project: meshes, materials, audio, levels, UI and gameplay code. See [docs/ASSET_REGISTER.md](docs/ASSET_REGISTER.md).

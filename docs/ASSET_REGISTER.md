@@ -16,4 +16,17 @@ Created for NEXUS by project scripts or code; owned by the project.
 
 | Asset group | How it was made | Path |
 |---|---|---|
-| (filled in as assets are generated) | | |
+| Master materials (surface, character, energy, portal, sky, windows, planet) and 17 instances | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
+| Environment kit (floor, wall, pillar, beam, railing, stairs, platform, crate, barrier, light strip, door frame, lamp post, reactor, holo sign, blocker) | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
+| Skyline (4 towers, NEXUS spire, sky dome, planet) | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
+| Gateway (base, frame, inner ring, portal, beacon) | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
+| Power node, terminal, light fixture meshes | Geometry Script | `Content/NEXUS/Interactables/` |
+| Drone parts and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |
+| Armor unit shapes (plate, shell, tube, fin) | Geometry Script | `Content/NEXUS/Characters/Armor/` |
+| 21 sound effects, ambience and menu music | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
+| `DA_NexusGame` (asset wiring, armor layouts) | `build_content.py` | `Content/NEXUS/Data/` |
+| `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |
+| Maps `L_ResearchDistrict`, `L_MainMenu`, `L_Showcase` | `Scripts/Editor/build_levels.py` | `Content/NEXUS/Maps/` |
+| Story text (briefing, data logs) | Written for this project | `build_levels.py` |
+
+No third-party marketplace, Fab, Megascans or downloaded assets are used.

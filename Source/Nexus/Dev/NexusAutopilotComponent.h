@@ -56,6 +56,7 @@ private:
 	float StepTime = 0.0f;
 	float TotalTime = 0.0f;
 	float RepathTimer = 0.0f;
+	bool bFighting = false;
 	float InteractAttemptTimer = 0.0f;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<AActor>> Plan;

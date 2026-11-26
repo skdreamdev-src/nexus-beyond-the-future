@@ -23,6 +23,7 @@ ANexusCheckpointVolume::ANexusCheckpointVolume()
 	Box->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	Box->SetGenerateOverlapEvents(true);
+	Box->SetCanEverAffectNavigation(false);
 
 	SpawnDirection = CreateDefaultSubobject<UArrowComponent>(TEXT("SpawnDirection"));
 	SpawnDirection->SetupAttachment(Box);

@@ -4,7 +4,7 @@
     .\Scripts\Build\Nexus.ps1 compile            # build NexusEditor (Development)
     .\Scripts\Build\Nexus.ps1 content            # regenerate materials/meshes/audio/data asset
     .\Scripts\Build\Nexus.ps1 levels             # regenerate maps
-    .\Scripts\Build\Nexus.ps1 bake               # lightmaps + reflection captures + navmesh for the district
+    .\Scripts\Build\Nexus.ps1 bake               # lightmaps + reflection captures for the district (navmesh is built by "levels")
     .\Scripts\Build\Nexus.ps1 verify             # load every asset, report failures
     .\Scripts\Build\Nexus.ps1 tests              # run automation tests (Nexus.*)
     .\Scripts\Build\Nexus.ps1 autopilot          # play the mission end-to-end headless (PASS/FAIL)
@@ -55,7 +55,7 @@ switch ($Step) {
     exit $code
   }
   "bake" {
-    $code = Invoke-Editor @("-run=ResavePackages", "-MAP=/Game/NEXUS/Maps/L_ResearchDistrict", "-BuildLighting", "-BuildReflectionCaptures", "-BuildNavigationData", "-AllowCommandletRendering", "-IgnoreChangelist", "-ProjectOnly")
+    $code = Invoke-Editor @("-run=ResavePackages", "-MAP=/Game/NEXUS/Maps/L_ResearchDistrict", "-BuildLighting", "-BuildReflectionCaptures", "-AllowCommandletRendering", "-IgnoreChangelist", "-ProjectOnly")
     Show-Log "Lighting|Lightmass|Navigation|Error"
     exit $code
   }
@@ -70,7 +70,7 @@ switch ($Step) {
     exit $code
   }
   "autopilot" {
-    $code = Invoke-Editor @("/Game/NEXUS/Maps/L_ResearchDistrict", "-game", "-nullrhi", "-NoSound", "-NexusAutopilot", "-NexusAutopilotQuit") $Editor
+    $code = Invoke-Editor @("/Game/NEXUS/Maps/L_ResearchDistrict", "-game", "-nullrhi", "-NoSound", "-NexusAutopilot", "-NexusAutopilotQuit", "-ExecCmds=`"t.MaxFPS 60`"") $Editor
     Show-Log "NEXUS_AUTOPILOT|MISSION COMPLETE|Objective:|Error"
     exit $code
   }
