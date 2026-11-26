@@ -15,6 +15,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/SizeBox.h"
 #include "Input/Reply.h"
+#include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
 #define LOCTEXT_NAMESPACE "NexusMenus"
@@ -47,6 +48,20 @@ void UNexusMenuWidgetBase::FocusDefault()
 	}
 }
 
+void UNexusMenuWidgetBase::EnterMenuInput()
+{
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC)
+	{
+		return;
+	}
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(DefaultFocusWidget ? DefaultFocusWidget->TakeWidget() : TakeWidget());
+	PC->SetInputMode(Mode);
+	PC->SetShowMouseCursor(true);
+	FocusDefault();
+}
+
 FReply UNexusMenuWidgetBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey Key = InKeyEvent.GetKey();
@@ -62,7 +77,67 @@ UButton* UNexusMenuWidgetBase::MakeMenuButton(const FText& Label, UTextBlock** O
 {
 	UButton* Btn = Button(WidgetTree, Label, OutLabel);
 	Btn->OnHovered.AddDynamic(this, &UNexusMenuWidgetBase::PlayHoverSound);
+	RegisterFocusable(Btn);
 	return Btn;
+}
+
+void UNexusMenuWidgetBase::RegisterFocusable(UWidget* Widget)
+{
+	if (Widget)
+	{
+		Focusables.AddUnique(Widget);
+	}
+}
+
+void UNexusMenuWidgetBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// Keyboard and gamepad players need to see the selected control; Slate draws no visible focus for these
+	// styles (found by the UI flow QA, ADR-021). Only a change of focus touches the styles.
+	UWidget* Focused = nullptr;
+	for (UWidget* Widget : Focusables)
+	{
+		if (Widget && Widget->HasKeyboardFocus())
+		{
+			Focused = Widget;
+			break;
+		}
+	}
+	if (Focused != Highlighted.Get())
+	{
+		SetHighlighted(Highlighted.Get(), false);
+		SetHighlighted(Focused, true);
+		Highlighted = Focused;
+	}
+}
+
+void UNexusMenuWidgetBase::SetHighlighted(UWidget* Widget, bool bOn)
+{
+	if (UButton* Btn = Cast<UButton>(Widget))
+	{
+		Btn->SetStyle(ButtonStyle(bOn));
+	}
+	else if (USlider* Slider = Cast<USlider>(Widget))
+	{
+		Slider->SetSliderBarColor(bOn ? Color::Cyan : Color::CyanDim);
+		Slider->SetSliderHandleColor(bOn ? FLinearColor::White : Color::Cyan);
+	}
+	else if (UCheckBox* Box = Cast<UCheckBox>(Widget))
+	{
+		if (!CheckBoxStyle.IsSet())
+		{
+			CheckBoxStyle = Box->GetWidgetStyle();
+		}
+		FCheckBoxStyle Style = CheckBoxStyle.GetValue();
+		if (bOn)
+		{
+			Style.UncheckedImage = Style.UncheckedHoveredImage;
+			Style.CheckedImage = Style.CheckedHoveredImage;
+			Style.UndeterminedImage = Style.UndeterminedHoveredImage;
+		}
+		Box->SetWidgetStyle(Style);
+	}
 }
 
 void UNexusMenuWidgetBase::PlayHoverSound()
@@ -133,6 +208,7 @@ void UNexusSettingsPanel::Build()
 	VolumeSlider->SetSliderBarColor(Color::CyanDim);
 	VolumeSlider->SetSliderHandleColor(Color::Cyan);
 	VolumeSlider->OnValueChanged.AddDynamic(this, &UNexusSettingsPanel::HandleVolumeChanged);
+	RegisterFocusable(VolumeSlider);
 	VolumeValue = Text(WidgetTree, FText::GetEmpty(), 15, Color::TextDim);
 	AddRow(LOCTEXT("Volume", "Master volume"), VolumeSlider, VolumeValue);
 
@@ -143,11 +219,13 @@ void UNexusSettingsPanel::Build()
 	SensitivitySlider->SetSliderBarColor(Color::CyanDim);
 	SensitivitySlider->SetSliderHandleColor(Color::Cyan);
 	SensitivitySlider->OnValueChanged.AddDynamic(this, &UNexusSettingsPanel::HandleSensitivityChanged);
+	RegisterFocusable(SensitivitySlider);
 	SensitivityValue = Text(WidgetTree, FText::GetEmpty(), 15, Color::TextDim);
 	AddRow(LOCTEXT("Sensitivity", "Look sensitivity"), SensitivitySlider, SensitivityValue);
 
 	InvertCheck = WidgetTree->ConstructWidget<UCheckBox>();
 	InvertCheck->OnCheckStateChanged.AddDynamic(this, &UNexusSettingsPanel::HandleInvertChanged);
+	RegisterFocusable(InvertCheck);
 	AddRow(LOCTEXT("Invert", "Invert look Y"), InvertCheck, nullptr);
 
 	UTextBlock* QualityText = nullptr;
@@ -303,7 +381,8 @@ void UNexusControlsPanel::Build()
 
 	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
 	AddH(Header, MakeCell(LOCTEXT("ColAction", "ACTION"), 230, Color::TextDim, TEXT("Bold")));
-	AddH(Header, MakeCell(LOCTEXT("ColKeyboard", "KEYBOARD / MOUSE"), 190, Color::TextDim, TEXT("Bold")));
+	// 220: at 190 the bold "KEYBOARD / MOUSE" filled its column and ran into "GAMEPAD" (ADR-021)
+	AddH(Header, MakeCell(LOCTEXT("ColKeyboard", "KEYBOARD / MOUSE"), 220, Color::TextDim, TEXT("Bold")));
 	AddH(Header, MakeCell(LOCTEXT("ColPad", "GAMEPAD"), 140, Color::TextDim, TEXT("Bold")));
 	AddV(Box, Header, FMargin(0, 0, 0, 6));
 
@@ -311,7 +390,7 @@ void UNexusControlsPanel::Build()
 	{
 		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
 		AddH(Line, MakeCell(FText::FromString(Row.Action), 230, Color::Text, TEXT("Regular")));
-		AddH(Line, MakeCell(FText::FromString(Row.Keyboard), 190, Color::Cyan, TEXT("Bold")));
+		AddH(Line, MakeCell(FText::FromString(Row.Keyboard), 220, Color::Cyan, TEXT("Bold")));
 		AddH(Line, MakeCell(FText::FromString(Row.Pad), 140, Color::Cyan, TEXT("Bold")));
 		AddV(Box, Line, FMargin(0, 3));
 	}

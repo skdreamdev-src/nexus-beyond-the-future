@@ -27,6 +27,9 @@ public class Nexus : ModuleRules
 		// GPU frame timings for the showcase director's perf probe (Dev/NexusShowcaseDirector)
 		PrivateDependencyModuleNames.Add("RHI");
 
+		// Input device mapping for the UI flow QA driver's synthetic gamepad presses (Dev/NexusUIFlowSubsystem)
+		PrivateDependencyModuleNames.Add("ApplicationCore");
+
 		// Editor-only helpers used by the headless level builder (Dev/NexusEditorScriptLibrary)
 		if (Target.bBuildEditor)
 		{

@@ -18,7 +18,7 @@ _Last updated: 2026-11-26 (Phase A art pass). Verified results are in [TEST_PLAN
 | M1 Project opens; startup flow; third-person player | Done | 0 compile errors; asset load check passes |
 | M2 District and navigation | Done | Generated level with 5 zones; navmesh baked |
 | M3 Interaction and three power nodes | Done | Automation tests pass |
-| M4 Objectives, HUD, menu, pause | Done | Settings persist |
+| M4 Objectives, HUD, menu, pause | Done | Settings persist. Every menu button tested by mouse, keyboard and gamepad in Shipping; 9 UI bugs fixed (ADR-021) |
 | M5 Security drone and combat robot AI | Done | State-logic tests pass; autopilot exercises live AI |
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
 | M7 Art, lighting, VFX, audio pass | Version 2 in progress | Library Phase A done (kit, props, stations, terminal, gateway); characters are Phase B |
@@ -63,6 +63,21 @@ Packaged build (ADR-020), evidence:
 - Found and fixed through this test: the packaged world stayed empty for about 10 s after each map load (pipeline compilation), and Shipping ignores a map on the command line.
 - Editor regression after the change: tests 7/7; headless autopilot PASS in 88.0 s; rendered autopilot PASS in 90.9 s at 21.34 FPS.
 
+Menu and flow QA (ADR-021), evidence ([captures/2026-11-26_uiflow](art/captures/2026-11-26_uiflow/README.md)):
+- `Nexus.ps1 uitest menus|replay` (editor) and `package-test menus|replay [fullscreen]` (Shipping) press every button: mouse clicks with a hit test, keyboard, gamepad. Each effect is checked against game state, and a layout audit runs on every screen.
+- Final build: `menus` 62/62 and `replay` 18/18 in the editor and in Shipping, in a 1280×720 window and in fullscreen at 1536×864.
+- Fixed:
+  - the quality label showed LOW at Epic;
+  - changing quality made a windowed game fullscreen;
+  - the display-mode label and the restored window size were wrong;
+  - RESUME, PLAY AGAIN and START had no keyboard/gamepad focus after pausing or a map load;
+  - the focused control was invisible;
+  - 7 texts were under 12 px at 720p (now 14 pt minimum);
+  - the controls header columns ran together;
+  - the terminal text spilled out of its panel when it opened;
+  - the main menu shade had a hard edge.
+- Regression after the fixes: tests 7/7; headless autopilot PASS in 87.9 s; rendered autopilot PASS in 91.0 s at 21.68 FPS; Shipping autopilot PASS at 22.89 FPS; Shipping package 714 packages, 0 errors, 0 warnings.
+
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
 - [ ] Q/R energy abilities
@@ -83,5 +98,7 @@ Packaged build (ADR-020), evidence:
 - **Art fidelity:** hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin. They are clean and consistent but not at concept-art detail. They can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
 - **Combat style:** energy-gauntlet melee instead of the concept's sword, because no sword animation set is available.
 - **Integrated GPU:** this GPU rules out Nanite, Lumen and Virtual Shadow Maps. Lighting is baked with Lightmass.
+- **High-DPI displays (decision for the user):** the game is not DPI-aware (engine default). On this 1920×1080 display at 125 %, fullscreen renders at 1536×864 and Windows scales it up, which softens the picture. `bAllowHighDPIInGameMode=True` would render at native 1920×1080, about 1.6× the pixels, which would cost frame rate on the UHD 630.
+- **Menu QA uses synthetic input:** it enters Slate where Windows input enters, but no physical mouse or gamepad was used, and no gamepad is connected to this PC.
 - **Control feel:** cannot be judged by an automated agent. A human playtest at the PC (not over Remote Desktop) is still needed for camera, dodge timing and difficulty.
 - **Mission length:** a first-time player is estimated at roughly 6–10 minutes. This has not been measured with real players.

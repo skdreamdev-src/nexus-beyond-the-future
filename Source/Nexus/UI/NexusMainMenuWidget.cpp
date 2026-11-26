@@ -4,6 +4,7 @@
 #include "NexusUI.h"
 #include "NexusGameInstance.h"
 #include "NexusPlayerController.h"
+#include "NexusGradient.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -42,9 +43,12 @@ void UNexusMainMenuWidget::Build()
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>();
 	WidgetTree->RootWidget = Root;
 
-	// Left-side readability gradient
-	UImage* Shade = ColorRect(WidgetTree, FLinearColor(0.0f, 0.005f, 0.015f, 0.55f), FVector2D(8, 8));
-	Place(Root, Shade, FAnchors(0, 0, 0, 1), FVector2D(0, 0), FVector2D(0, 0), false, FVector2D(720, 0))->SetOffsets(FMargin(0, 0, 720, 0));
+	// Left-side readability gradient: dark behind the title and buttons, fading out over the gateway instead of the
+	// hard edge the former flat band drew through the portal
+	const FLinearColor ShadeColor(0.0f, 0.005f, 0.015f, 1.0f);
+	UNexusGradient* Shade = WidgetTree->ConstructWidget<UNexusGradient>();
+	Shade->SetStops({ { 0.0f, ShadeColor.CopyWithNewOpacity(0.62f) }, { 0.55f, ShadeColor.CopyWithNewOpacity(0.55f) }, { 1.0f, ShadeColor.CopyWithNewOpacity(0.0f) } });
+	Place(Root, Shade, FAnchors(0, 0, 0, 1), FVector2D(0, 0), FVector2D(0, 0), false, FVector2D(900, 0))->SetOffsets(FMargin(0, 0, 900, 0));
 
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	Place(Root, Column, FAnchors(0.0f, 0.5f), FVector2D(0.0f, 0.5f), FVector2D(110, 0));

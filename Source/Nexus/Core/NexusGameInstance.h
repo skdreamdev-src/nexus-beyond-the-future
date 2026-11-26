@@ -52,6 +52,9 @@ public:
 	/** Applies volume to the active audio device (called on Init and on every map load) */
 	void ApplyAudioSettings() const;
 
+	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
+	static const FString& GetSettingsSlot() { return SettingsSlot; }
+
 private:
 
 	void LoadPlayerSettings();
@@ -62,7 +65,7 @@ private:
 
 public:
 	/**
-	 *  Boot trace for packaged-build QA (-NexusTrace, or -NexusAutopilot): timestamped lines in
+	 *  Boot trace for packaged-build QA (-NexusTrace, -NexusAutopilot or -NexusUIFlow=): timestamped lines in
 	 *  Saved/Autopilot/BootTrace.txt, because Shipping builds write no log. Records the command line, every map
 	 *  load and travel failure, and who asked for a map change.
 	 */

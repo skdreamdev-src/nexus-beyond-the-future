@@ -7,6 +7,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Scalability.h"
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "Widgets/SWindow.h"
 #include "AudioDevice.h"
 #include "Engine/Engine.h"
 #include "HAL/PlatformTime.h"
@@ -29,7 +33,8 @@ void UNexusGameInstance::Init()
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UNexusGameInstance::HandlePostLoadMap);
 
 	const TCHAR* Cmd = FCommandLine::Get();
-	bTrace = FParse::Param(Cmd, TEXT("NexusTrace")) || FParse::Param(Cmd, TEXT("NexusAutopilot"));
+	FString UIFlow;
+	bTrace = FParse::Param(Cmd, TEXT("NexusTrace")) || FParse::Param(Cmd, TEXT("NexusAutopilot")) || FParse::Value(Cmd, TEXT("NexusUIFlow="), UIFlow);
 	if (bTrace)
 	{
 		TracePath = FPaths::ProjectSavedDir() / TEXT("Autopilot/BootTrace.txt");
@@ -110,8 +115,10 @@ void UNexusGameInstance::SetPlayerSettings(const FNexusPlayerSettings& NewSettin
 
 int32 UNexusGameInstance::GetGraphicsQuality() const
 {
-	const UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings();
-	return GUS ? FMath::Clamp(GUS->GetOverallScalabilityLevel(), 0, 3) : 1;
+	// Read the live scalability groups. The engine's "overall level" also requires the resolution scale to equal
+	// the preset's, and a fresh settings file stores 0 there ("project default screen percentage"), so it reported
+	// -1 and the menu showed LOW while every group ran at Epic (found by the UI flow QA, ADR-021).
+	return FMath::Clamp(Scalability::GetQualityLevels().GetMinQualityLevel(), 0, 3);
 }
 
 void UNexusGameInstance::SetGraphicsQuality(int32 Level)
@@ -119,13 +126,23 @@ void UNexusGameInstance::SetGraphicsQuality(int32 Level)
 	if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
 	{
 		GUS->SetOverallScalabilityLevel(FMath::Clamp(Level, 0, 3));
-		GUS->ApplySettings(false);
+		// Quality only: ApplySettings would also re-apply the saved window mode and size, and the window jumped to
+		// fullscreen when it differed from the saved one (a -windowed launch, or after Alt+Enter). ADR-021.
+		GUS->ApplyNonResolutionSettings();
 		GUS->SaveSettings();
 	}
 }
 
 bool UNexusGameInstance::IsFullscreen() const
 {
+	// What the player sees: the live window. The saved mode can differ (-windowed launch, Alt+Enter).
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow())
+		{
+			return Window->GetWindowMode() != EWindowMode::Windowed;
+		}
+	}
 	const UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings();
 	return GUS && GUS->GetFullscreenMode() != EWindowMode::Windowed;
 }
@@ -134,8 +151,13 @@ void UNexusGameInstance::SetFullscreen(bool bFullscreen)
 {
 	if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
 	{
+		// Leaving a window: remember its size, so switching back restores the window the player had
+		if (bFullscreen && !IsFullscreen() && GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+		{
+			GUS->SetScreenResolution(GEngine->GameViewport->Viewport->GetSizeXY());
+		}
 		GUS->SetFullscreenMode(bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-		GUS->ApplySettings(false);
+		GUS->ApplyResolutionSettings(false);
 		GUS->SaveSettings();
 	}
 }

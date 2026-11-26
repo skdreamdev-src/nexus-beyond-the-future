@@ -61,11 +61,7 @@ void ANexusMenuPlayerController::BeginPlay()
 	if (MenuWidget)
 	{
 		MenuWidget->AddToViewport(10);
-		FInputModeUIOnly Mode;
-		Mode.SetWidgetToFocus(MenuWidget->TakeWidget());
-		SetInputMode(Mode);
-		SetShowMouseCursor(true);
-		MenuWidget->FocusDefault();
+		MenuWidget->EnterMenuInput();
 	}
 
 	// Autopilot from the main menu. Shipping builds ignore a map on the command line (engine rule, see ADR-020),

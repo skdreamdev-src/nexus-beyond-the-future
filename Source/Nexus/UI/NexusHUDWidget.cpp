@@ -100,7 +100,9 @@ void UNexusHUDWidget::Build()
 		AddV(Box, Header, FMargin(0, 0, 0, 8));
 
 		ObjectiveText = Text(WidgetTree, FText::GetEmpty(), 17, Color::Text, TEXT("Regular"));
-		ObjectiveText->SetAutoWrapText(true);
+		// Explicit wrap width (the size box below): auto-wrap measures with the previous frame's width, so a panel
+		// sized itself too short on the frame its text changed and the text spilled out (ADR-021)
+		ObjectiveText->SetWrapTextAt(360.0f);
 		USizeBox* TextSize = WidgetTree->ConstructWidget<USizeBox>();
 		TextSize->SetWidthOverride(360.0f);
 		TextSize->SetContent(ObjectiveText);
@@ -154,7 +156,7 @@ void UNexusHUDWidget::Build()
 		TerminalTitle = Text(WidgetTree, FText::GetEmpty(), 22, Color::Cyan, TEXT("Bold"), 60);
 		AddV(Box, TerminalTitle, FMargin(0, 0, 0, 10));
 		TerminalBody = Text(WidgetTree, FText::GetEmpty(), 16, Color::Text, TEXT("Regular"));
-		TerminalBody->SetAutoWrapText(true);
+		TerminalBody->SetWrapTextAt(520.0f);   // explicit, see ObjectiveText
 		USizeBox* BodySize = WidgetTree->ConstructWidget<USizeBox>();
 		BodySize->SetWidthOverride(520.0f);
 		BodySize->SetContent(TerminalBody);

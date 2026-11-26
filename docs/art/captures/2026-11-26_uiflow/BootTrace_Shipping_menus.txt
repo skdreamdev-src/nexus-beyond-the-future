@@ -1,0 +1,81 @@
+[    3.5 s] boot: build Shipping, command line: -windowed -ResX=1280 -ResY=720 -unattended -NexusUIFlow=menus
+[    3.5 s] loading map /Game/NEXUS/Maps/L_MainMenu
+[    3.6 s] loaded map L_MainMenu (URL /Game/NEXUS/Maps/L_MainMenu?Name=Player)
+[   13.5 s] warm-up gate open on L_MainMenu after 10.0 s (peak 3157 requests)
+[   13.5 s] uiflow: PASS  boot: main menu up, backdrop warmed up, START MISSION focused | L_MainMenu, warm-up 10.0 s, 75 of 127 visible primitives drawn in the last 0.5 s
+[   14.0 s] uiflow: PASS  snapshot the player's settings (restored before the mission) | volume 0.80, sensitivity 1.00, invert 0, quality EPIC, window windowed 1280x720 at (128, 48)
+[   14.8 s] uiflow: PASS  screenshot UI_01_MainMenu.png | 75 of 127 visible primitives drawn in the last 0.5 s
+[   15.4 s] uiflow: PASS  layout: main menu | 1280x720, UI scale 0.666: 7 texts; smallest 12.4 px ("Restore three power stations. Evade distri.."); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   15.8 s] uiflow: PASS  main menu: click SETTINGS opens the settings panel | clicked at (314, 463) | "Master volume" shown; START MISSION hidden
+[   16.6 s] uiflow: PASS  screenshot UI_02_Settings.png | 75 of 127 visible primitives drawn in the last 0.5 s
+[   17.2 s] uiflow: PASS  layout: settings (main menu) | 1280x720, UI scale 0.666: 15 texts; smallest 12.4 px ("Changes apply immediately and are saved."); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   17.7 s] uiflow: PASS  settings: click the volume slider at 25% | clicked at (410, 407) | volume 0.24, label "24%" shown, saved 0.24
+[   18.1 s] uiflow: PASS  settings: click the volume slider at 75% | clicked at (496, 407) | volume 0.76, label "76%" shown, saved 0.76
+[   18.6 s] uiflow: PASS  settings: click the sensitivity slider at 50% (range 0.2-3.0) | clicked at (453, 431) | sensitivity 1.60, label "1.60x" shown
+[   19.0 s] uiflow: PASS  settings: click Invert look Y | clicked at (453, 455) | invert 1, checkbox 1
+[   19.4 s] uiflow: PASS  settings: click Invert look Y again | clicked at (453, 455) | invert 0, checkbox 0
+[   19.9 s] uiflow: PASS  settings: click Graphics quality (1 of 4, cycles back to the start) | clicked at (453, 489) | setting 0, live shadows 0 textures 0, label LOW
+[   21.9 s] uiflow: PASS  settings: the menu backdrop still draws after a quality change | 63 of 127 visible primitives drawn in the last 0.5 s
+[   22.7 s] uiflow: PASS  screenshot UI_03_QualityChanged.png | 62 of 127 visible primitives drawn in the last 0.5 s
+[   23.1 s] uiflow: PASS  settings: click Graphics quality (2 of 4, cycles back to the start) | clicked at (453, 489) | setting 1, live shadows 1 textures 1, label MEDIUM
+[   23.6 s] uiflow: PASS  settings: click Graphics quality (3 of 4, cycles back to the start) | clicked at (453, 489) | setting 2, live shadows 2 textures 2, label HIGH
+[   24.1 s] uiflow: PASS  settings: click Graphics quality (4 of 4, cycles back to the start) | clicked at (453, 489) | setting 3, live shadows 3 textures 3, label EPIC
+[   24.5 s] uiflow: PASS  settings: the Display mode label matches the window | window windowed 1280x720, label WINDOWED
+[   25.1 s] uiflow: PASS  settings: click Display mode switches the window mode | clicked at (453, 532) | window fullscreen 1536x864, label FULLSCREEN
+[   26.8 s] uiflow: PASS  settings: click Display mode again restores the window and its size | clicked at (390, 581) | window windowed 1280x720, label WINDOWED
+[   28.0 s] uiflow: PASS  keyboard: Escape leaves settings, focus back on START MISSION | START MISSION shown (opacity 1.00); focus on START MISSION
+[   28.5 s] uiflow: PASS  main menu: click CONTROLS opens the controls list | clicked at (314, 505) | "KEYBOARD / MOUSE" shown
+[   29.3 s] uiflow: PASS  screenshot UI_04_Controls.png | 75 of 127 visible primitives drawn in the last 0.5 s
+[   29.9 s] uiflow: PASS  layout: controls (main menu) | 1280x720, UI scale 0.666: 36 texts; smallest 12.4 px ("Tip: security units telegraph their attack.."); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   30.3 s] uiflow: PASS  controls: click BACK returns to the main buttons | clicked at (492, 617) | START MISSION shown (opacity 1.00); focus on START MISSION
+[   30.9 s] uiflow: PASS  gamepad: D-pad down moves focus to SETTINGS | focus on SETTINGS
+[   31.7 s] uiflow: PASS  screenshot UI_05_GamepadFocus.png | 75 of 127 visible primitives drawn in the last 0.5 s
+[   32.3 s] uiflow: PASS  gamepad: D-pad down moves focus to CONTROLS | focus on CONTROLS
+[   32.9 s] uiflow: PASS  gamepad: D-pad up moves focus back to SETTINGS | focus on SETTINGS
+[   33.5 s] uiflow: PASS  gamepad: A opens settings with the volume slider focused | "Master volume" shown; focus on the volume slider
+[   34.8 s] uiflow: PASS  gamepad: A (grab slider), D-pad right, A (release) raises the volume one step | volume 0.76 -> 0.81
+[   35.4 s] uiflow: PASS  gamepad: B leaves settings, focus back on START MISSION | START MISSION shown (opacity 1.00); focus on START MISSION
+[   36.7 s] uiflow: PASS  keyboard: Down, Down, Enter opens the controls list | "KEYBOARD / MOUSE" shown
+[   37.3 s] uiflow: PASS  keyboard: Escape returns to the main buttons | START MISSION shown (opacity 1.00)
+[   37.8 s] uiflow: PASS  restore the player's settings from the snapshot | volume 0.80, sensitivity 1.00, invert 0, quality EPIC, saved window mode 1 1280x720
+[   38.9 s] StartMission requested
+[   38.9 s] loading map /Game/NEXUS/Maps/L_ResearchDistrict
+[   39.1 s] loaded map L_ResearchDistrict (URL /Game/NEXUS/Maps/L_ResearchDistrict)
+[   39.6 s] warm-up gate open on L_ResearchDistrict after 0.5 s (peak 2 requests)
+[   39.6 s] uiflow: PASS  main menu: click START MISSION loads the district | clicked at (314, 421) | L_ResearchDistrict, warm-up 0.5 s
+[   40.7 s] uiflow: PASS  district: fresh start state | stations 0/3 (3 nodes inactive), 1 gateway locked, briefing unread, time 1.0 s, no units/reboots/logs counted, hero 8 cm from the start, HUD POWER 0/3, game input
+[   41.5 s] uiflow: PASS  screenshot UI_06_Arrival.png | 213 of 580 visible primitives drawn in the last 0.5 s
+[   42.1 s] uiflow: PASS  layout: HUD at the arrival platform | 1280x720, UI scale 0.666: 8 texts; smallest 12.4 px ("VITALS"); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   42.5 s] autopilot started by the UI flow on L_ResearchDistrict (stop after 1 stations)
+[   51.8 s] uiflow: PASS  district: autopilot reads the briefing terminal; its panel opens | terminal panel open
+[   52.1 s] uiflow: PASS  layout: briefing terminal (measured while it was open) | 1280x720, UI scale 0.666: 8 texts; smallest 12.4 px ("VITALS"); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   57.9 s] autopilot holding after 1 stations
+[   57.9 s] uiflow: PASS  district: autopilot restores the first power station | stations online 1/3
+[   59.1 s] uiflow: PASS  keyboard: Escape pauses the game | paused, pause menu shown, RESUME focused, cursor shown
+[   60.0 s] uiflow: PASS  screenshot UI_07_Pause.png | 72 of 580 visible primitives drawn in the last 0.5 s
+[   60.6 s] uiflow: PASS  layout: pause menu | 1280x720, UI scale 0.666: 15 texts; smallest 12.4 px ("VITALS"); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   61.0 s] uiflow: PASS  pause: click SETTINGS opens settings, the game stays paused | clicked at (768, 413) | "Master volume" shown; still paused
+[   61.6 s] uiflow: PASS  layout: settings (pause menu) | 1280x720, UI scale 0.666: 19 texts; smallest 12.4 px ("VITALS"); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[   62.3 s] uiflow: PASS  pause settings: Escape returns to the pause buttons, still paused | paused, pause menu shown, RESUME focused, cursor shown
+[   62.7 s] uiflow: PASS  pause: click CONTROLS opens the controls list | clicked at (768, 454) | "KEYBOARD / MOUSE" shown
+[   63.3 s] uiflow: PASS  pause controls: gamepad B returns to the pause buttons, still paused | paused, pause menu shown, RESUME focused, cursor shown
+[   63.9 s] uiflow: PASS  pause: Escape resumes the game | running, menu gone, cursor hidden, game has input focus
+[   65.1 s] uiflow: PASS  keyboard: P pauses the game | paused, pause menu shown, RESUME focused, cursor shown
+[   65.6 s] uiflow: PASS  pause: click RESUME resumes the game | clicked at (768, 330) | running, menu gone, cursor hidden, game has input focus
+[   66.8 s] uiflow: PASS  gamepad: Menu button pauses the game | paused, pause menu shown, RESUME focused, cursor shown
+[   67.2 s] StartMission requested
+[   67.2 s] loading map /Game/NEXUS/Maps/L_ResearchDistrict
+[   67.4 s] loaded map L_ResearchDistrict (URL /Game/NEXUS/Maps/L_ResearchDistrict)
+[   67.9 s] warm-up gate open on L_ResearchDistrict after 0.5 s (peak 0 requests)
+[   67.9 s] uiflow: PASS  pause: click RESTART MISSION reloads the district | clicked at (768, 371) | L_ResearchDistrict, warm-up 0.5 s
+[   68.9 s] uiflow: PASS  district after restart: fresh run state | stations 0/3 (3 nodes inactive), 1 gateway locked, briefing unread, time 1.0 s, no units/reboots/logs counted, hero 8 cm from the start, HUD POWER 0/3, game input
+[   69.7 s] uiflow: PASS  screenshot UI_08_AfterRestart.png | 214 of 580 visible primitives drawn in the last 0.5 s
+[   71.0 s] uiflow: PASS  keyboard: Escape pauses the game | paused, pause menu shown, RESUME focused, cursor shown
+[   71.4 s] ReturnToMainMenu requested
+[   71.4 s] loading map /Game/NEXUS/Maps/L_MainMenu
+[   71.5 s] loaded map L_MainMenu (URL /Game/NEXUS/Maps/L_MainMenu)
+[   72.1 s] warm-up gate open on L_MainMenu after 0.5 s (peak 0 requests)
+[   72.1 s] uiflow: PASS  pause: click MAIN MENU returns to the main menu | clicked at (768, 496) | L_MainMenu, warm-up 0.5 s, 73 of 127 visible primitives drawn in the last 0.5 s
+[   72.9 s] uiflow: PASS  screenshot UI_09_BackToMenu.png | 73 of 127 visible primitives drawn in the last 0.5 s
+[   73.3 s] uiflow: ACT   clicking QUIT; the game should close now
+[   73.4 s] uiflow: PASS  the game shut down cleanly after the Quit click

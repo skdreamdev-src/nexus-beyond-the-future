@@ -176,11 +176,7 @@ void ANexusPlayerController::ShowEndScreen(const FNexusMissionStats& Stats)
 	{
 		EndWidget->SetStats(Stats);
 		EndWidget->AddToViewport(50);
-		FInputModeUIOnly Mode;
-		Mode.SetWidgetToFocus(EndWidget->TakeWidget());
-		SetInputMode(Mode);
-		SetShowMouseCursor(true);
-		EndWidget->FocusDefault();
+		EndWidget->EnterMenuInput();
 	}
 	if (PlayerCameraManager)
 	{
@@ -216,11 +212,7 @@ void ANexusPlayerController::TogglePause()
 	if (PauseWidget && SetPause(true))
 	{
 		PauseWidget->AddToViewport(40);
-		FInputModeUIOnly Mode;
-		Mode.SetWidgetToFocus(PauseWidget->TakeWidget());
-		SetInputMode(Mode);
-		SetShowMouseCursor(true);
-		PauseWidget->FocusDefault();
+		PauseWidget->EnterMenuInput();
 	}
 }
 

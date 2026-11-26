@@ -11,8 +11,9 @@
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
     .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
+    .\Scripts\Build\Nexus.ps1 uitest [menus|replay] [WxH|fullscreen]  # press every menu button (mouse, keyboard, gamepad), check each result
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
-    .\Scripts\Build\Nexus.ps1 package-test [menu] # Shipping end to end: boot, menu, Start Mission, autopilot, end screen
+    .\Scripts\Build\Nexus.ps1 package-test [mode] [WxH|fullscreen] # Shipping build; mode: autopilot (default), menus, replay, showcase
 
   Logs go to Saved/Logs/Nexus_<step>.log. Exit code 0 = success.
 #>
@@ -40,6 +41,28 @@ function Invoke-Editor([string[]]$Arguments, [string]$Exe = $EditorCmd) {
 
 function Show-Log([string]$Pattern) {
   if (Test-Path $Log) { Select-String -Path $Log -Pattern $Pattern | ForEach-Object { $_.Line } }
+}
+
+# UI flow verdict (ADR-021): the final step clicks a Quit button, so a pass needs exit code 0 from that click,
+# "result=PASS" in UIFlowResult.txt (soft failures make it FAIL) and the clean-shutdown line the game writes last.
+function Get-UIFlowVerdict([string]$SavedDir, [int]$ExitCode) {
+  $file = Join-Path $SavedDir "Autopilot\UIFlowResult.txt"
+  if (-not (Test-Path $file)) { Write-Host "[uiflow] no UIFlowResult.txt"; return 2 }
+  $text = Get-Content $file -Raw
+  Write-Host $text
+  $pass = ($ExitCode -eq 0) -and ($text -match "(?m)^result=PASS") -and ($text -match "shut down cleanly after the Quit click")
+  Write-Host ("[uiflow] verdict: {0} (exit code {1})" -f $(if ($pass) { "PASS" } else { "FAIL" }), $ExitCode)
+  if ($pass) { return 0 } elseif ($ExitCode -ne 0) { return $ExitCode } else { return 1 }
+}
+
+# Window arguments: "WxH" (default 1280x720) opens a window of that size; "fullscreen" passes none, so the game
+# starts in its saved display mode like a player's launch (windowed fullscreen by default).
+function Get-WindowArgs([string]$Value) {
+  if ($Value -eq "fullscreen") { return @() }
+  $res = if ($Value) { $Value } else { "1280x720" }
+  $parts = $res -split "x"
+  # (parentheses matter: PowerShell's comma binds tighter than +)
+  return @("-windowed", ("-ResX=" + $parts[0]), ("-ResY=" + $parts[1]))
 }
 
 switch ($Step) {
@@ -103,6 +126,16 @@ switch ($Step) {
     Show-Log "NEXUS_PERF"
     exit $code
   }
+  "uitest" {
+    # Menu and flow QA (ADR-021) in the editor's game mode, starting at the main menu like a player:
+    # real presses through Slate (mouse clicks, keys, gamepad buttons), each checked against the game state.
+    #   uitest [menus|replay] [WxH|fullscreen]     defaults: menus, 1280x720 window
+    $flow = if ($Arg) { $Arg } else { "menus" }
+    $saved = Join-Path $Project "Saved"
+    Remove-Item (Join-Path $saved "Autopilot\UIFlowResult.txt") -ErrorAction SilentlyContinue
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/L_MainMenu", "-game") + (Get-WindowArgs $Extra) + @("-NexusUIFlow=$flow")) $Editor
+    exit (Get-UIFlowVerdict $saved $code)
+  }
   "package" {
     $out = Join-Path $Project "Packaged"
     & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output
@@ -113,16 +146,23 @@ switch ($Step) {
     # line (engine rule, ADR-020), so it boots into the main menu and the autopilot presses Start Mission there.
     # Shipping writes no log. The verdict is the exit code (0 only after the end screen, 15 min watchdog otherwise)
     # plus two files the game writes for this: Saved/Autopilot/BootTrace.txt and AutopilotResult.txt.
-    # "package-test menu" captures the main menu (ShowcaseCam) instead. Output goes to %LOCALAPPDATA%\Nexus\Saved\.
+    # Modes: "menus" / "replay" run the UI flow QA (ADR-021); "showcase" captures the main menu (ShowcaseCam).
+    # Optional window as the second argument: WxH (default 1280x720) or fullscreen. Output: %LOCALAPPDATA%\Nexus\Saved\.
     $exe = Join-Path $Project "Packaged\Windows\Nexus.exe"
     if (-not (Test-Path $exe)) { Write-Error "No packaged build at $exe (run: package)"; exit 2 }
     $saved = Join-Path $env:LOCALAPPDATA "Nexus\Saved"
     Remove-Item (Join-Path $saved "Autopilot\*.txt") -ErrorAction SilentlyContinue
-    $mode = if ($Arg -eq "menu") { @("-NexusShowcase", "-NexusShowcaseQuit") } else { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotShots=6") }
+    $modeName = if ($Arg) { $Arg } else { "autopilot" }
+    $mode = switch ($modeName) {
+      { $_ -in "showcase", "menu" } { @("-NexusShowcase", "-NexusShowcaseQuit") }
+      { $_ -in "menus", "replay" } { @("-NexusUIFlow=$modeName") }
+      default { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotShots=6") }
+    }
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process -FilePath $exe -ArgumentList (@("-windowed", "-ResX=1280", "-ResY=720", "-unattended") + $mode) -PassThru
+    $p = Start-Process -FilePath $exe -ArgumentList ((Get-WindowArgs $Extra) + @("-unattended") + $mode) -PassThru
     if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; Get-Process -Name "Nexus-Win64-Shipping" -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Host "[package-test] timed out"; exit 3 }
-    Write-Host ("[package-test] {0}: exit {1} in {2:N0}s" -f $(if ($Arg) { $Arg } else { "autopilot" }), $p.ExitCode, $sw.Elapsed.TotalSeconds)
+    Write-Host ("[package-test] {0}: exit {1} in {2:N0}s" -f $modeName, $p.ExitCode, $sw.Elapsed.TotalSeconds)
+    if ($modeName -in "menus", "replay") { exit (Get-UIFlowVerdict $saved $p.ExitCode) }
     foreach ($f in @("BootTrace.txt", "AutopilotResult.txt")) {
       $path = Join-Path $saved "Autopilot\$f"
       if (Test-Path $path) { Write-Host "--- $f"; Get-Content $path | ForEach-Object { Write-Host $_ } }

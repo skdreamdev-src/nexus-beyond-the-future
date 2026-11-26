@@ -22,6 +22,7 @@ class UVerticalBoxSlot;
 class UHorizontalBox;
 class UHorizontalBoxSlot;
 class UProgressBar;
+struct FButtonStyle;
 
 /**
  *  NEXUS UI style and widget-building helpers (ADR-009).
@@ -43,7 +44,13 @@ namespace NexusUI
 		const FLinearColor Amber(1.0f, 0.55f, 0.05f, 1.0f);
 	}
 
+	/** Smallest text size in points: 18.7 px at 1080p, 12.4 px at 720p (UI scale 0.667). Smaller sizes are raised to it (T17). */
+	constexpr int32 MinFontSize = 14;
+
 	FSlateFontInfo Font(int32 Size, const TCHAR* Typeface = TEXT("Regular"), int32 LetterSpacing = 0);
+
+	/** Menu button look; highlighted = the hover look, also used for keyboard/gamepad focus */
+	FButtonStyle ButtonStyle(bool bHighlighted = false);
 
 	FSlateBrush RoundedBrush(const FLinearColor& Fill, const FLinearColor& Outline, float Radius, float OutlineWidth = 1.0f);
 

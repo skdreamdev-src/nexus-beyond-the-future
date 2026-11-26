@@ -31,6 +31,12 @@ public:
 
 	bool IsActive() const { return bEnabled; }
 
+	/**
+	 *  Starts a run from code, for the UI flow QA driver (ADR-021). Never quits the process.
+	 *  StopAfterNodes > 0: stop and stand still once that many power stations are online.
+	 */
+	void BeginRun(int32 InStopAfterNodes);
+
 protected:
 
 	virtual void BeginPlay() override;
@@ -48,6 +54,7 @@ private:
 
 	bool bEnabled = false;
 	bool bQuitWhenDone = false;
+	int32 StopAfterNodes = 0;
 	float ShotInterval = 0.0f;
 	float ShotTimer = 0.0f;
 	int32 ShotIndex = 0;

@@ -20,7 +20,7 @@ namespace NexusUI
 {
 	FSlateFontInfo Font(int32 Size, const TCHAR* Typeface, int32 LetterSpacing)
 	{
-		FSlateFontInfo Info = FCoreStyle::GetDefaultFontStyle(Typeface, Size);
+		FSlateFontInfo Info = FCoreStyle::GetDefaultFontStyle(Typeface, FMath::Max(Size, MinFontSize));
 		Info.LetterSpacing = LetterSpacing;
 		return Info;
 	}
@@ -56,17 +56,24 @@ namespace NexusUI
 		return Border;
 	}
 
-	UButton* Button(UWidgetTree* Tree, const FText& Label, UTextBlock** OutLabel, int32 FontSize)
+	FButtonStyle ButtonStyle(bool bHighlighted)
 	{
-		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		const FSlateBrush Normal = RoundedBrush(FLinearColor(0.015f, 0.04f, 0.075f, 0.88f), FLinearColor(0.08f, 0.38f, 0.55f, 0.7f), 4.0f);
+		const FSlateBrush Hovered = RoundedBrush(FLinearColor(0.0f, 0.28f, 0.42f, 0.95f), Color::Cyan, 4.0f, 1.5f);
 		FButtonStyle Style;
-		Style.SetNormal(RoundedBrush(FLinearColor(0.015f, 0.04f, 0.075f, 0.88f), FLinearColor(0.08f, 0.38f, 0.55f, 0.7f), 4.0f));
-		Style.SetHovered(RoundedBrush(FLinearColor(0.0f, 0.28f, 0.42f, 0.95f), Color::Cyan, 4.0f, 1.5f));
+		Style.SetNormal(bHighlighted ? Hovered : Normal);
+		Style.SetHovered(Hovered);
 		Style.SetPressed(RoundedBrush(FLinearColor(0.0f, 0.5f, 0.7f, 1.0f), Color::Cyan, 4.0f, 2.0f));
 		Style.SetDisabled(RoundedBrush(FLinearColor(0.02f, 0.02f, 0.03f, 0.6f), FLinearColor(0.2f, 0.2f, 0.25f, 0.5f), 4.0f));
 		Style.SetNormalPadding(FMargin(20.0f, 10.0f));
 		Style.SetPressedPadding(FMargin(20.0f, 11.0f, 20.0f, 9.0f));
-		Btn->SetStyle(Style);
+		return Style;
+	}
+
+	UButton* Button(UWidgetTree* Tree, const FText& Label, UTextBlock** OutLabel, int32 FontSize)
+	{
+		UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		Btn->SetStyle(ButtonStyle(false));
 
 		UTextBlock* Txt = Text(Tree, Label, FontSize, Color::Text, TEXT("Bold"), 60);
 		Txt->SetJustification(ETextJustify::Center);

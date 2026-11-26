@@ -60,6 +60,27 @@ void UNexusAutopilotComponent::BeginPlay()
 	SetComponentTickEnabled(true);
 }
 
+void UNexusAutopilotComponent::BeginRun(int32 InStopAfterNodes)
+{
+	bEnabled = true;
+	bQuitWhenDone = false;
+	StopAfterNodes = InStopAfterNodes;
+	Step = EStep::Starting;
+	StepTime = TotalTime = 0.0f;
+	Frames = 0;
+	FirstTickTime = 0.0;
+	PlanIndex = -1;
+	Plan.Reset();
+	bFighting = false;
+	ProcessSecondsAtBeginPlay = FPlatformTime::Seconds() - GStartTime;
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->Trace(FString::Printf(TEXT("autopilot started by the UI flow on %s (stop after %d stations)"), *GetNameSafe(GetWorld()), StopAfterNodes));
+	}
+	UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: started from code (stop after %d stations)"), StopAfterNodes);
+	SetComponentTickEnabled(true);
+}
+
 ANexusCharacter* UNexusAutopilotComponent::GetHero() const
 {
 	const APlayerController* PC = Cast<APlayerController>(GetOwner());
@@ -188,6 +209,26 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 
 	APlayerController* PC = Cast<APlayerController>(GetOwner());
 	ANexusCharacter* Hero = GetHero();
+
+	// UI flow runs stop part-way, so the pause menu and restart are tested on a mission with progress in it
+	if (StopAfterNodes > 0)
+	{
+		const UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this);
+		if (Objectives && Objectives->GetActivatedCount() >= StopAfterNodes)
+		{
+			Step = EStep::Done;
+			if (PC)
+			{
+				PC->StopMovement();
+			}
+			UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: [%.1fs] holding after %d stations (UI flow)"), TotalTime, Objectives->GetActivatedCount());
+			if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+			{
+				GI->Trace(FString::Printf(TEXT("autopilot holding after %d stations"), Objectives->GetActivatedCount()));
+			}
+			return;
+		}
+	}
 
 	// Fight back like a player: security units in melee reach are engaged with the real combo attack
 	if (Hero && !Hero->IsDead() && (Step == EStep::MovingToTarget || Step == EStep::MovingToGateway || Step == EStep::Interacting))

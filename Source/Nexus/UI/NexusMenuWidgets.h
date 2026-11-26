@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Styling/SlateTypes.h"
 #include "NexusMenuWidgets.generated.h"
 
 class UButton;
@@ -24,10 +25,21 @@ public:
 	/** Gives keyboard/gamepad focus to the primary button */
 	void FocusDefault();
 
+	/**
+	 *  Shows the mouse cursor and switches the owning player to UI-only input with focus on the primary button.
+	 *  The input mode's focus is applied after the current input event, so it must name the button itself: naming
+	 *  the menu and focusing the button afterwards left the focus on the menu (ADR-021).
+	 */
+	void EnterMenuInput();
+
 protected:
 
 	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	/** Shows keyboard/gamepad focus on this widget like mouse hover (menu buttons are registered automatically) */
+	void RegisterFocusable(UWidget* Widget);
 
 	/** Subclasses build their widget tree here */
 	virtual void Build() {}
@@ -42,6 +54,14 @@ protected:
 	void PlayClickSound();
 
 	UPROPERTY(Transient) TObjectPtr<UWidget> DefaultFocusWidget;
+
+private:
+
+	void SetHighlighted(UWidget* Widget, bool bOn);
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UWidget>> Focusables;
+	TWeakObjectPtr<UWidget> Highlighted;
+	TOptional<FCheckBoxStyle> CheckBoxStyle;
 };
 
 /** Settings panel embedded in the main and pause menus. Every control applies and saves immediately. */
