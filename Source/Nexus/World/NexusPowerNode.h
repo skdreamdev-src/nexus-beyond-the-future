@@ -1,0 +1,112 @@
+// NEXUS: Beyond the Future
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "NexusInteractable.h"
+#include "NexusTypes.h"
+#include "NexusPowerNode.generated.h"
+
+class UStaticMeshComponent;
+class UPointLightComponent;
+class USphereComponent;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
+class ANexusPowerNode;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnNexusPowerNodeActivated, ANexusPowerNode*, Node);
+
+/**
+ *  One reusable power station. Place three instances and give each a NodeName.
+ *  Inactive (dim amber core) -> Activating (short power-up sequence) -> Active (cyan core, spinning rings).
+ *  Activates exactly once and reports to UNexusObjectiveSubsystem when the sequence finishes.
+ */
+UCLASS()
+class ANexusPowerNode : public AActor, public INexusInteractable
+{
+	GENERATED_BODY()
+
+public:
+
+	ANexusPowerNode();
+
+	// INexusInteractable
+	virtual bool CanInteract(const AActor* InteractingActor) const override;
+	virtual FText GetInteractionPrompt() const override;
+	virtual void Interact(AActor* InteractingActor) override;
+	virtual FVector GetInteractionFocusPoint() const override;
+	virtual FVector GetApproachLocation() const override;
+	virtual void SetInteractionHighlight(bool bHighlighted) override;
+
+	UFUNCTION(BlueprintPure, Category="Power Node")
+	ENexusPowerNodeState GetState() const { return State; }
+
+	UFUNCTION(BlueprintPure, Category="Power Node")
+	FText GetNodeName() const { return NodeName; }
+
+	/** Skips the power-up sequence (tests, debug) */
+	void ActivateImmediately(AActor* InteractingActor);
+
+	UPROPERTY(BlueprintAssignable, Category="Power Node")
+	FOnNexusPowerNodeActivated OnActivated;
+
+	/** Display name used in prompts and banners */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Power Node")
+	FText NodeName;
+
+	UPROPERTY(EditAnywhere, Category="Power Node", meta=(Units="s", ClampMin=0))
+	float ActivationDuration = 1.6f;
+
+	UPROPERTY(EditAnywhere, Category="Power Node")
+	FLinearColor InactiveColor = FLinearColor(1.0f, 0.35f, 0.04f);
+
+	UPROPERTY(EditAnywhere, Category="Power Node")
+	FLinearColor ActiveColor = FLinearColor(0.0f, 0.75f, 1.0f);
+
+protected:
+
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> BaseMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> CoreMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> RingUpper;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> RingLower;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> ScreenMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UPointLightComponent> CoreLight;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<USphereComponent> InteractionVolume;
+
+private:
+
+	void ApplyVisuals(float PowerAlpha);
+	void FinishActivation();
+
+	ENexusPowerNodeState State = ENexusPowerNodeState::Inactive;
+	float ActivationElapsed = 0.0f;
+	bool bHighlighted = false;
+
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CoreMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RingMaterial;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> HumAudio;
+	TWeakObjectPtr<AActor> ActivatingInstigator;
+};

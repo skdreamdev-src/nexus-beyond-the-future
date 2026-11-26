@@ -1,0 +1,87 @@
+// NEXUS: Beyond the Future
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NexusEnemyCharacter.h"
+#include "NexusSecurityDrone.generated.h"
+
+class UStaticMeshComponent;
+class UPointLightComponent;
+class USpotLightComponent;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
+
+/**
+ *  Ring-rotor security drone (ADR-007): its capsule walks the ground NavMesh while the body hovers
+ *  above with a bob, so pathfinding and recovery stay reliable.
+ *
+ *  Attack: a telegraphed laser. The sensor brightens and an aim line tracks the player for
+ *  ChargeTime - LockTime, then locks for LockTime (beam turns bright) and fires along the locked line.
+ *  Moving sideways, dodging or breaking line of sight during the lock avoids the shot.
+ */
+UCLASS()
+class ANexusSecurityDrone : public ANexusEnemyCharacter
+{
+	GENERATED_BODY()
+
+public:
+
+	ANexusSecurityDrone();
+
+	virtual void StartAttack(AActor* Target) override;
+	virtual void CancelAttack() override;
+	virtual void HandleDeath() override;
+	virtual void GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const override;
+
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="s"))
+	float ChargeTime = 1.1f;
+
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="s"))
+	float LockTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category="Laser")
+	float LaserDamage = 1.0f;
+
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
+	float HoverHeight = 75.0f;
+
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
+	float BobAmplitude = 12.0f;
+
+protected:
+
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void ApplyStateColor(const FLinearColor& Color, float Intensity) override;
+
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<USceneComponent> HoverRoot;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> BodyMesh;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> EyeMesh;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> RotorLeft;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> RotorRight;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> BeamMesh;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UPointLightComponent> EyeLight;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<USpotLightComponent> ScanLight;
+
+private:
+
+	void UpdateBeam(const FVector& Start, const FVector& End, float Thickness, float Intensity);
+	void FireLaser();
+
+	float BobPhase = 0.0f;
+	float DeathFallElapsed = -1.0f;
+
+	// Laser state
+	bool bCharging = false;
+	float ChargeElapsed = 0.0f;
+	float BeamFadeRemaining = 0.0f;
+	FVector LockedAimPoint = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> LaserTarget;
+
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> EyeMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BeamMaterial;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> HoverAudio;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> ChargeAudio;
+};

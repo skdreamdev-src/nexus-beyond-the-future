@@ -1,0 +1,206 @@
+// NEXUS: Beyond the Future
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "NexusTypes.h"
+#include "NexusGameData.generated.h"
+
+class UStaticMesh;
+class UMaterialInterface;
+class USoundBase;
+class USoundAttenuation;
+class UAnimSequenceBase;
+class UNiagaraSystem;
+class UUserWidget;
+
+/**
+ *  Single data asset holding every shared asset reference NEXUS code needs
+ *  (meshes, materials, sounds, animations). Code never hard-codes asset paths:
+ *  it reads this asset, which is located through UNexusDeveloperSettings.
+ *  Populated by Scripts/Editor/build_content.py.
+ */
+UCLASS(BlueprintType)
+class UNexusGameData : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+
+	/** Returns the project's game data asset (loaded on first use). May return nullptr if not configured. */
+	static const UNexusGameData* Get();
+
+	// ---- Shared materials -------------------------------------------------
+
+	/** Emissive energy material. Parameters: "Color" (vector), "Intensity" (scalar) */
+	UPROPERTY(EditAnywhere, Category="Materials")
+	TObjectPtr<UMaterialInterface> EnergyMaterial;
+
+	/** Dark painted metal */
+	UPROPERTY(EditAnywhere, Category="Materials")
+	TObjectPtr<UMaterialInterface> DarkMetalMaterial;
+
+	/** Brushed silver/steel */
+	UPROPERTY(EditAnywhere, Category="Materials")
+	TObjectPtr<UMaterialInterface> SteelMaterial;
+
+	/** Animated portal surface. Parameters: "Color", "Intensity", "Speed" */
+	UPROPERTY(EditAnywhere, Category="Materials")
+	TObjectPtr<UMaterialInterface> PortalMaterial;
+
+	// ---- Hero -------------------------------------------------------------
+
+	/** Body mesh for the hero (UE5 mannequin skeleton) */
+	UPROPERTY(EditAnywhere, Category="Hero")
+	TObjectPtr<class USkeletalMesh> HeroMesh;
+
+	UPROPERTY(EditAnywhere, Category="Hero")
+	TObjectPtr<UAnimSequenceBase> DodgeAnimation;
+
+	UPROPERTY(EditAnywhere, Category="Hero")
+	TArray<TObjectPtr<UAnimSequenceBase>> HitReactAnimations;
+
+	/** Material overrides for the hero body, by material slot index */
+	UPROPERTY(EditAnywhere, Category="Hero")
+	TArray<TObjectPtr<UMaterialInterface>> HeroBodyMaterials;
+
+	UPROPERTY(EditAnywhere, Category="Hero")
+	TArray<FNexusAttachedPiece> HeroArmor;
+
+	// ---- Enemies ------------------------------------------------------------
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<class USkeletalMesh> RobotMesh;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TArray<TObjectPtr<UMaterialInterface>> RobotBodyMaterials;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TArray<FNexusAttachedPiece> RobotArmor;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UStaticMesh> DroneBodyMesh;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UStaticMesh> DroneRotorMesh;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UStaticMesh> DroneEyeMesh;
+
+	/** Unit cylinder used for laser beams (100 cm tall along Z, pivot at base) */
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UStaticMesh> BeamMesh;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TSubclassOf<UUserWidget> LifeBarWidgetClass;
+
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UNiagaraSystem> ImpactEffect;
+
+	// ---- World ------------------------------------------------------------
+
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeBaseMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeCoreMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeRingMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeScreenMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayBaseMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayFrameMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayInnerRingMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayPortalMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayBeaconMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Terminal")
+	TObjectPtr<UStaticMesh> TerminalMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Terminal")
+	TObjectPtr<UStaticMesh> TerminalScreenMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Lights")
+	TObjectPtr<UStaticMesh> LightFixtureMesh;
+
+	// ---- Audio --------------------------------------------------------------
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundAttenuation> WorldAttenuation;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> AmbientLoop;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> MenuMusic;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> UIClick;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> UIHover;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> NodeActivate;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> NodeHum;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> TerminalBeep;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> Checkpoint;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> GatewayUnlock;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> PortalLoop;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> EndingSting;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> DroneAlert;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> DroneHover;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> LaserCharge;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> LaserFire;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> RobotAlert;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> EnemyHit;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> EnemyDestroyed;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> PlayerHit;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> Dodge;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> PunchSwing;
+};

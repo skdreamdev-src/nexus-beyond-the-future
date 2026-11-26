@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+// NEXUS: Beyond the Future
 
 #pragma once
 
@@ -6,3 +6,6 @@
 
 /** Main log category used across the project */
 DECLARE_LOG_CATEGORY_EXTERN(LogNexus, Log, All);
+
+/** Enemy AI decisions and state transitions */
+DECLARE_LOG_CATEGORY_EXTERN(LogNexusAI, Log, All);

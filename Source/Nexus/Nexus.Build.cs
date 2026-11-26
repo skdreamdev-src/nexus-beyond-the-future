@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+// NEXUS: Beyond the Future. Originally generated from the Epic Games UE 5.8 Third Person template.
 
 using UnrealBuildTool;
 
@@ -15,30 +15,26 @@ public class Nexus : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"AIModule",
-			"StateTreeModule",
-			"GameplayStateTreeModule",
+			"NavigationSystem",
+			"GameplayTasks",
 			"UMG",
-			"Slate"
+			"Slate",
+			"SlateCore",
+			"DeveloperSettings",
+			"Niagara"
 		});
-
-		PrivateDependencyModuleNames.AddRange(new string[] { });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Nexus",
-			"Nexus/Variant_Combat",
-			"Nexus/Variant_Combat/AI",
-			"Nexus/Variant_Combat/Animation",
-			"Nexus/Variant_Combat/Gameplay",
-			"Nexus/Variant_Combat/Interfaces",
-			"Nexus/Variant_Combat/UI"
+			"Nexus/AI",
+			"Nexus/Combat",
+			"Nexus/Core",
+			"Nexus/Dev",
+			"Nexus/Interaction",
+			"Nexus/Objectives",
+			"Nexus/Player",
+			"Nexus/UI",
+			"Nexus/World"
 		});
-
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
-
-		// Uncomment if you are using online features
-		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
-
-		// To include OnlineSubsystemSteam, add it to the plugins section in your uproject file with the Enabled attribute set to true
 	}
 }

@@ -1,0 +1,234 @@
+// NEXUS: Beyond the Future
+
+#include "NexusPlayerController.h"
+#include "NexusInputSubsystem.h"
+#include "NexusCharacter.h"
+#include "NexusGameMode.h"
+#include "NexusHUDWidget.h"
+#include "NexusPauseMenuWidget.h"
+#include "NexusEndScreenWidget.h"
+#include "NexusAutopilotComponent.h"
+#include "Nexus.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedInputComponent.h"
+#include "InputMappingContext.h"
+#include "Engine/LocalPlayer.h"
+#include "Kismet/GameplayStatics.h"
+#include "Blueprint/UserWidget.h"
+#include "Misc/CommandLine.h"
+
+ANexusPlayerController::ANexusPlayerController()
+{
+	Autopilot = CreateDefaultSubobject<UNexusAutopilotComponent>(TEXT("Autopilot"));
+}
+
+void ANexusPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (IsLocalPlayerController())
+	{
+		HUDWidget = CreateWidget<UNexusHUDWidget>(this, UNexusHUDWidget::StaticClass());
+		if (HUDWidget)
+		{
+			HUDWidget->AddToViewport(0);
+			if (APawn* CurrentPawn = GetPawn())
+			{
+				HUDWidget->BindToCharacter(Cast<ANexusCharacter>(CurrentPawn));
+			}
+		}
+		ApplyGameInputMode();
+		PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 2.0f, FLinearColor::Black, false, false);
+		ShowBanner(NSLOCTEXT("Nexus", "IntroTitle", "NEXUS RESEARCH DISTRICT"),
+			NSLOCTEXT("Nexus", "IntroSub", "Power grid offline. Security system still active."), 5.0f);
+	}
+}
+
+void ANexusPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	const UNexusInputSubsystem* Actions = UNexusInputSubsystem::Get(this);
+	if (!IsLocalPlayerController() || !Actions)
+	{
+		return;
+	}
+
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+	{
+		Subsystem->ClearAllMappings();
+		Subsystem->AddMappingContext(Actions->GameplayContext, 0);
+	}
+
+	if (UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		Input->BindAction(Actions->PauseAction, ETriggerEvent::Started, this, &ANexusPlayerController::HandlePauseAction);
+	}
+}
+
+void ANexusPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	if (InPawn)
+	{
+		InPawn->OnDestroyed.AddUniqueDynamic(this, &ANexusPlayerController::OnPawnDestroyed);
+	}
+	if (HUDWidget)
+	{
+		HUDWidget->BindToCharacter(Cast<ANexusCharacter>(InPawn));
+	}
+}
+
+void ANexusPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	bMissionEnded = true; // never respawn during level teardown
+	Super::EndPlay(EndPlayReason);
+}
+
+void ANexusPlayerController::InitRespawnTransform(const FTransform& Transform)
+{
+	if (!bHasRespawnTransform)
+	{
+		SetRespawnTransform(Transform);
+	}
+}
+
+void ANexusPlayerController::SetRespawnTransform(const FTransform& Transform)
+{
+	RespawnTransform = Transform;
+	bHasRespawnTransform = true;
+}
+
+void ANexusPlayerController::OnPawnDestroyed(AActor* DestroyedActor)
+{
+	UWorld* World = GetWorld();
+	if (bMissionEnded || !World || World->bIsTearingDown)
+	{
+		return;
+	}
+	ANexusGameMode* GM = World->GetAuthGameMode<ANexusGameMode>();
+	if (!GM || GM->IsMissionComplete())
+	{
+		return;
+	}
+
+	UClass* PawnClass = GM->GetDefaultPawnClassForController(this);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (APawn* NewPawn = World->SpawnActor<APawn>(PawnClass, RespawnTransform, Params))
+	{
+		Possess(NewPawn);
+		SetControlRotation(RespawnTransform.Rotator());
+		GM->NotifyPlayerRespawned();
+		ShowBanner(NSLOCTEXT("Nexus", "Rebooted", "SYSTEMS REBOOTED"), NSLOCTEXT("Nexus", "RebootedSub", "Restored at last checkpoint"), 2.5f);
+		UE_LOG(LogNexus, Log, TEXT("Player respawned at %s"), *RespawnTransform.GetLocation().ToCompactString());
+	}
+	else
+	{
+		UE_LOG(LogNexus, Error, TEXT("Failed to respawn player at %s"), *RespawnTransform.GetLocation().ToCompactString());
+	}
+}
+
+void ANexusPlayerController::ShowBanner(const FText& Title, const FText& Subtitle, float Duration)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->ShowBanner(Title, Subtitle, Duration);
+	}
+}
+
+void ANexusPlayerController::ShowTerminal(AActor* Source, const FText& Title, const FText& Body)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->ShowTerminal(Source, Title, Body);
+	}
+}
+
+void ANexusPlayerController::BeginCinematic()
+{
+	bInCinematic = true;
+	if (ANexusCharacter* Hero = Cast<ANexusCharacter>(GetPawn()))
+	{
+		Hero->SetInputLocked(true);
+	}
+	if (HUDWidget)
+	{
+		HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void ANexusPlayerController::ShowEndScreen(const FNexusMissionStats& Stats)
+{
+	bMissionEnded = true;
+	if (!EndWidget)
+	{
+		EndWidget = CreateWidget<UNexusEndScreenWidget>(this, UNexusEndScreenWidget::StaticClass());
+	}
+	if (EndWidget)
+	{
+		EndWidget->SetStats(Stats);
+		EndWidget->AddToViewport(50);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(EndWidget->TakeWidget());
+		SetInputMode(Mode);
+		SetShowMouseCursor(true);
+		EndWidget->FocusDefault();
+	}
+	if (PlayerCameraManager)
+	{
+		PlayerCameraManager->StopCameraFade();
+	}
+	if (Autopilot)
+	{
+		Autopilot->NotifyEndScreenShown(Stats);
+	}
+}
+
+void ANexusPlayerController::HandlePauseAction()
+{
+	TogglePause();
+}
+
+void ANexusPlayerController::TogglePause()
+{
+	if (bInCinematic || bMissionEnded)
+	{
+		return;
+	}
+	if (IsPaused())
+	{
+		ResumeGame();
+		return;
+	}
+
+	if (!PauseWidget)
+	{
+		PauseWidget = CreateWidget<UNexusPauseMenuWidget>(this, UNexusPauseMenuWidget::StaticClass());
+	}
+	if (PauseWidget && SetPause(true))
+	{
+		PauseWidget->AddToViewport(40);
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(PauseWidget->TakeWidget());
+		SetInputMode(Mode);
+		SetShowMouseCursor(true);
+		PauseWidget->FocusDefault();
+	}
+}
+
+void ANexusPlayerController::ResumeGame()
+{
+	if (PauseWidget)
+	{
+		PauseWidget->RemoveFromParent();
+	}
+	SetPause(false);
+	ApplyGameInputMode();
+}
+
+void ANexusPlayerController::ApplyGameInputMode()
+{
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+}

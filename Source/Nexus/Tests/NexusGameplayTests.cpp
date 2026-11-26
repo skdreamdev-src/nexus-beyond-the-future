@@ -1,0 +1,289 @@
+// NEXUS: Beyond the Future
+// Automated tests. Run headless:
+//   UnrealEditor-Cmd.exe Nexus.uproject -ExecCmds="Automation RunTests Nexus;Quit" -unattended -nullrhi -nosound
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "NexusObjectiveSubsystem.h"
+#include "NexusPowerNode.h"
+#include "NexusGateway.h"
+#include "NexusAIStateLogic.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "EngineUtils.h"
+
+namespace NexusTest
+{
+	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter;
+
+	/** Minimal game world with play begun, destroyed on scope exit */
+	struct FScopedGameWorld
+	{
+		UWorld* World = nullptr;
+
+		FScopedGameWorld()
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("NexusTestWorld"));
+			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+			Context.SetCurrentWorld(World);
+			World->InitializeActorsForPlay(FURL());
+			// No game mode in a bare test world: dispatch BeginPlay directly so spawned actors initialize
+			World->GetWorldSettings()->NotifyBeginPlay();
+		}
+
+		~FScopedGameWorld()
+		{
+			if (World)
+			{
+				GEngine->DestroyWorldContext(World);
+				World->DestroyWorld(false);
+			}
+		}
+
+		template <typename T>
+		T* Spawn(const FVector& Location = FVector::ZeroVector)
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			return World->SpawnActor<T>(T::StaticClass(), FTransform(Location), Params);
+		}
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Objectives
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusNodeCountsOnceTest, "Nexus.Objectives.NodeActivationCountsOnce", NexusTest::Flags)
+bool FNexusNodeCountsOnceTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	UNexusObjectiveSubsystem* Objectives = W.World->GetSubsystem<UNexusObjectiveSubsystem>();
+	if (!TestNotNull(TEXT("Objective subsystem exists"), Objectives))
+	{
+		return false;
+	}
+
+	ANexusPowerNode* A = W.Spawn<ANexusPowerNode>(FVector(0, 0, 0));
+	ANexusPowerNode* B = W.Spawn<ANexusPowerNode>(FVector(1000, 0, 0));
+	ANexusPowerNode* C = W.Spawn<ANexusPowerNode>(FVector(2000, 0, 0));
+	TestEqual(TEXT("Three nodes registered"), Objectives->GetTotalCount(), 3);
+	TestEqual(TEXT("Starts at 0/3"), Objectives->GetActivatedCount(), 0);
+	TestTrue(TEXT("Inactive node can be used"), A->CanInteract(nullptr));
+
+	A->ActivateImmediately(nullptr);
+	TestEqual(TEXT("1/3 after first node"), Objectives->GetActivatedCount(), 1);
+	TestFalse(TEXT("Active node can no longer be used"), A->CanInteract(nullptr));
+
+	// Repeated input / re-entry must not double count
+	A->Interact(nullptr);
+	A->ActivateImmediately(nullptr);
+	TestFalse(TEXT("Duplicate report rejected"), Objectives->ReportNodeActivated(A));
+	TestEqual(TEXT("Still 1/3 after repeats"), Objectives->GetActivatedCount(), 1);
+	TestFalse(TEXT("Not complete at 1/3"), Objectives->AreAllNodesActive());
+
+	B->ActivateImmediately(nullptr);
+	C->ActivateImmediately(nullptr);
+	TestEqual(TEXT("3/3"), Objectives->GetActivatedCount(), 3);
+	TestTrue(TEXT("All nodes active"), Objectives->AreAllNodesActive());
+	TestEqual(TEXT("Stage advanced to ReachGateway"), Objectives->GetStage(), ENexusObjectiveStage::ReachGateway);
+
+	// Unregistered actors cannot fake progress
+	AActor* Stranger = W.Spawn<AActor>();
+	TestFalse(TEXT("Unregistered actor ignored"), Objectives->ReportNodeActivated(Stranger));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusStageOrderTest, "Nexus.Objectives.StagesOnlyMoveForward", NexusTest::Flags)
+bool FNexusStageOrderTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	UNexusObjectiveSubsystem* Objectives = W.World->GetSubsystem<UNexusObjectiveSubsystem>();
+	TestEqual(TEXT("Initial stage"), Objectives->GetStage(), ENexusObjectiveStage::FindTerminal);
+	Objectives->NotifyBriefingRead();
+	TestEqual(TEXT("Briefing -> RestorePower"), Objectives->GetStage(), ENexusObjectiveStage::RestorePower);
+	Objectives->NotifyBriefingRead();
+	TestEqual(TEXT("Re-reading keeps stage"), Objectives->GetStage(), ENexusObjectiveStage::RestorePower);
+	Objectives->NotifyMissionComplete();
+	TestEqual(TEXT("Complete"), Objectives->GetStage(), ENexusObjectiveStage::Complete);
+	Objectives->NotifyBriefingRead();
+	TestEqual(TEXT("Cannot move backwards"), Objectives->GetStage(), ENexusObjectiveStage::Complete);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusPowerNodeActivationSkippedNodeOrderTest, "Nexus.Objectives.AnyOrderActivation", NexusTest::Flags)
+bool FNexusPowerNodeActivationSkippedNodeOrderTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	UNexusObjectiveSubsystem* Objectives = W.World->GetSubsystem<UNexusObjectiveSubsystem>();
+	ANexusPowerNode* A = W.Spawn<ANexusPowerNode>(FVector(0, 0, 0));
+	ANexusPowerNode* B = W.Spawn<ANexusPowerNode>(FVector(500, 0, 0));
+	ANexusPowerNode* C = W.Spawn<ANexusPowerNode>(FVector(900, 0, 0));
+	C->ActivateImmediately(nullptr);
+	A->ActivateImmediately(nullptr);
+	TestEqual(TEXT("Activating out of order counts"), Objectives->GetActivatedCount(), 2);
+	TestEqual(TEXT("Activating a node skips the terminal stage"), Objectives->GetStage(), ENexusObjectiveStage::RestorePower);
+	B->ActivateImmediately(nullptr);
+	TestTrue(TEXT("Complete in any order"), Objectives->AreAllNodesActive());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Gateway
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusGatewayLockTest, "Nexus.Gateway.LockedUntilAllNodesActive", NexusTest::Flags)
+bool FNexusGatewayLockTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	ANexusPowerNode* A = W.Spawn<ANexusPowerNode>(FVector(0, 0, 0));
+	ANexusPowerNode* B = W.Spawn<ANexusPowerNode>(FVector(500, 0, 0));
+	ANexusPowerNode* C = W.Spawn<ANexusPowerNode>(FVector(1000, 0, 0));
+	ANexusGateway* Gate = W.Spawn<ANexusGateway>(FVector(5000, 0, 0));
+
+	TestTrue(TEXT("Locked at 0/3"), Gate->IsLocked());
+	A->ActivateImmediately(nullptr);
+	B->ActivateImmediately(nullptr);
+	TestTrue(TEXT("Locked at 2/3"), Gate->IsLocked());
+	C->ActivateImmediately(nullptr);
+	TestFalse(TEXT("Unlocking after 3/3"), Gate->IsLocked());
+	TestEqual(TEXT("Gateway is in the unlock sequence"), Gate->GetState(), ENexusGatewayState::Unlocking);
+
+	Gate->Unlock(); // second request must be ignored
+	TestEqual(TEXT("Unlock is idempotent"), Gate->GetState(), ENexusGatewayState::Unlocking);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// AI decision logic (pure function)
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusAIStateLogicTest, "Nexus.AI.StateTransitions", NexusTest::Flags)
+bool FNexusAIStateLogicTest::RunTest(const FString& Parameters)
+{
+	FNexusAITuning T;
+	T.AlertDuration = 0.9f;
+	T.ReacquireAlertDuration = 0.35f;
+	T.LoseTargetGrace = 1.5f;
+	T.SearchDuration = 6.0f;
+	T.AttackRange = 200.0f;
+	T.LeashRadius = 3000.0f;
+
+	auto Base = []()
+	{
+		FNexusAIDecisionInput In;
+		In.bHasPatrolRoute = true;
+		return In;
+	};
+
+	// Patrol -> Alert on sight
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Patrol;
+		TestEqual(TEXT("Patrol stays without target"), NexusDecideNextAIState(In, T), ENexusAIState::Patrol);
+		In.bHasTarget = In.bTargetVisible = true;
+		TestEqual(TEXT("Patrol -> Alert when player seen"), NexusDecideNextAIState(In, T), ENexusAIState::Alert);
+	}
+	// Alert telegraph duration is respected, then Pursue (or Search if lost)
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Alert;
+		In.bHasTarget = In.bTargetVisible = true;
+		In.TimeInState = 0.5f;
+		TestEqual(TEXT("Alert holds during telegraph"), NexusDecideNextAIState(In, T), ENexusAIState::Alert);
+		In.TimeInState = 1.0f;
+		TestEqual(TEXT("Alert -> Pursue after telegraph"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+		In.bTargetVisible = false;
+		TestEqual(TEXT("Alert -> Search if lost during telegraph"), NexusDecideNextAIState(In, T), ENexusAIState::Search);
+		In.bRecentlyAware = true;
+		In.bTargetVisible = true;
+		In.TimeInState = 0.4f;
+		TestEqual(TEXT("Re-acquire uses the short telegraph"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+	}
+	// Pursue -> Attack only when in range, visible and ready
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Pursue;
+		In.bHasTarget = In.bTargetVisible = true;
+		In.DistanceToTarget = 500.0f;
+		TestEqual(TEXT("Pursue while out of range"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+		In.DistanceToTarget = 150.0f;
+		TestEqual(TEXT("Pursue -> Attack in range"), NexusDecideNextAIState(In, T), ENexusAIState::Attack);
+		In.bAttackReady = false;
+		TestEqual(TEXT("No attack during cooldown"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+	}
+	// Losing the player
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Pursue;
+		In.bHasTarget = true;
+		In.bTargetVisible = false;
+		In.TimeSinceTargetSeen = 1.0f;
+		TestEqual(TEXT("Brief occlusion keeps pursuing"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+		In.TimeSinceTargetSeen = 2.0f;
+		TestEqual(TEXT("Pursue -> Search after grace"), NexusDecideNextAIState(In, T), ENexusAIState::Search);
+		In.TimeSinceTargetSeen = 0.5f;
+		In.bMoveFailed = true;
+		TestEqual(TEXT("Path failure while unseen -> Search"), NexusDecideNextAIState(In, T), ENexusAIState::Search);
+	}
+	// Leash
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Pursue;
+		In.bHasTarget = In.bTargetVisible = true;
+		In.DistanceToTarget = 800.0f;
+		In.DistanceFromHome = 3500.0f;
+		TestEqual(TEXT("Leash forces Return"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+	}
+	// Attack resolves back to Pursue
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Attack;
+		In.bHasTarget = true;
+		In.bAttackInProgress = true;
+		TestEqual(TEXT("Attack holds while in progress"), NexusDecideNextAIState(In, T), ENexusAIState::Attack);
+		In.bAttackInProgress = false;
+		TestEqual(TEXT("Attack -> Pursue when done"), NexusDecideNextAIState(In, T), ENexusAIState::Pursue);
+		In.bHasTarget = false;
+		TestEqual(TEXT("Attack -> Return if target gone"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+	}
+	// Search -> Return -> Patrol recovery
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Search;
+		In.TimeInState = 3.0f;
+		TestEqual(TEXT("Search continues"), NexusDecideNextAIState(In, T), ENexusAIState::Search);
+		In.TimeInState = 6.5f;
+		TestEqual(TEXT("Search -> Return on timeout"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+		In.TimeInState = 1.0f;
+		In.bMoveFailed = true;
+		TestEqual(TEXT("Search -> Return if unreachable"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+
+		In = Base();
+		In.Current = ENexusAIState::Return;
+		TestEqual(TEXT("Return continues"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+		In.bReachedDestination = true;
+		TestEqual(TEXT("Return -> Patrol on arrival"), NexusDecideNextAIState(In, T), ENexusAIState::Patrol);
+		In.bReachedDestination = false;
+		In.bMoveFailed = true;
+		TestEqual(TEXT("Return -> Patrol even if path fails (no permanent stuck state)"), NexusDecideNextAIState(In, T), ENexusAIState::Patrol);
+		In.bHasPatrolRoute = false;
+		TestEqual(TEXT("Units without a route go Idle"), NexusDecideNextAIState(In, T), ENexusAIState::Idle);
+	}
+	// Death overrides everything
+	{
+		FNexusAIDecisionInput In = Base();
+		In.Current = ENexusAIState::Attack;
+		In.bAttackInProgress = true;
+		In.bIsDead = true;
+		TestEqual(TEXT("Dead from any state"), NexusDecideNextAIState(In, T), ENexusAIState::Dead);
+		In.bIsDead = false;
+		In.Current = ENexusAIState::Dead;
+		TestEqual(TEXT("Dead is terminal"), NexusDecideNextAIState(In, T), ENexusAIState::Dead);
+	}
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

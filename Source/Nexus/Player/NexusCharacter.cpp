@@ -1,0 +1,663 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+// Adapted for NEXUS from the UE 5.8 Third Person template's ACombatCharacter.
+
+#include "NexusCharacter.h"
+#include "NexusInteractionComponent.h"
+#include "NexusInputSubsystem.h"
+#include "NexusGameInstance.h"
+#include "NexusGameData.h"
+#include "NexusPlayerController.h"
+#include "NexusVisuals.h"
+#include "CombatLifeBar.h"
+#include "Nexus.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+#include "EnhancedInputComponent.h"
+#include "InputActionValue.h"
+#include "Engine/DamageEvents.h"
+#include "TimerManager.h"
+
+ANexusCharacter::ANexusCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	OnAttackMontageEnded.BindUObject(this, &ANexusCharacter::AttackMontageEnded);
+
+	GetCapsuleComponent()->InitCapsuleSize(35.0f, 90.0f);
+
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = true;
+	Move->RotationRate = FRotator(0.0f, 640.0f, 0.0f);
+	Move->MaxWalkSpeed = JogSpeed;
+	Move->JumpZVelocity = 620.0f;
+	Move->AirControl = 0.35f;
+	Move->BrakingDecelerationWalking = 2000.0f;
+	Move->bCanWalkOffLedgesWhenCrouching = true;
+
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom->SetupAttachment(RootComponent);
+	CameraBoom->TargetArmLength = DefaultCameraDistance;
+	CameraBoom->SocketOffset = FVector(0.0f, 45.0f, 65.0f);
+	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->bEnableCameraLag = true;
+	CameraBoom->CameraLagSpeed = 12.0f;
+
+	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	FollowCamera->bUsePawnControlRotation = false;
+	FollowCamera->SetFieldOfView(80.0f);
+
+	LifeBar = CreateDefaultSubobject<UWidgetComponent>(TEXT("LifeBar"));
+	LifeBar->SetupAttachment(RootComponent);
+
+	Interaction = CreateDefaultSubobject<UNexusInteractionComponent>(TEXT("Interaction"));
+
+	auto MakeGauntletLight = [this](const TCHAR* Name, FName Socket)
+	{
+		UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(Name);
+		Light->SetupAttachment(GetMesh(), Socket);
+		Light->SetCastShadows(false);
+		Light->SetAttenuationRadius(180.0f);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(0.0f);
+		Light->SetLightColor(FLinearColor(0.1f, 0.7f, 1.0f));
+		return Light;
+	};
+	GauntletLightLeft = MakeGauntletLight(TEXT("GauntletLightLeft"), TEXT("hand_l"));
+	GauntletLightRight = MakeGauntletLight(TEXT("GauntletLightRight"), TEXT("hand_r"));
+
+	Tags.Add(FName("Player"));
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+
+void ANexusCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	CurrentHP = MaxHP;
+	GetCharacterMovement()->MaxWalkSpeed = JogSpeed;
+	CameraBoom->TargetArmLength = DefaultCameraDistance;
+
+	// The HUD shows player health; keep the template's overhead widget hidden
+	LifeBarWidget = Cast<UCombatLifeBar>(LifeBar->GetUserWidgetObject());
+	LifeBar->SetHiddenInGame(true);
+
+	if (const UNexusGameData* Data = UNexusGameData::Get())
+	{
+		if (Data->HeroMesh)
+		{
+			GetMesh()->SetSkeletalMeshAsset(Data->HeroMesh);
+		}
+		NexusVisuals::ApplyBodyMaterials(GetMesh(), Data->HeroBodyMaterials);
+		NexusVisuals::AttachPieces(GetMesh(), Data->HeroArmor, ArmorPieces);
+	}
+
+	SetGauntletGlow(2.0f);
+	BroadcastHealth();
+}
+
+void ANexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RespawnTimer);
+		World->GetTimerManager().ClearTimer(InvulnerabilityTimer);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ANexusCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (bIsDead)
+	{
+		return;
+	}
+
+	// Out-of-combat regeneration
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (CurrentHP < MaxHP && Now - LastDamageTime > RegenDelay)
+	{
+		CurrentHP = FMath::Min(MaxHP, CurrentHP + RegenRate * DeltaSeconds);
+		BroadcastHealth();
+	}
+
+	// Gauntlet glow decays back to idle after strikes
+	const float IdleGlow = 2.0f;
+	if (GauntletGlow > IdleGlow)
+	{
+		SetGauntletGlow(FMath::FInterpTo(GauntletGlow, IdleGlow, DeltaSeconds, 6.0f));
+	}
+
+	// Sprint only while moving forward-ish on the ground
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const bool bCanSprint = bWantsSprint && !bIsAttacking && Move->IsMovingOnGround() && GetVelocity().Size2D() > 50.0f;
+	Move->MaxWalkSpeed = bCanSprint ? SprintSpeed : JogSpeed;
+}
+
+void ANexusCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	if (ANexusPlayerController* PC = Cast<ANexusPlayerController>(GetController()))
+	{
+		PC->InitRespawnTransform(GetActorTransform());
+	}
+}
+
+void ANexusCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	const UNexusInputSubsystem* Actions = UNexusInputSubsystem::Get(this);
+	if (!Input || !Actions)
+	{
+		UE_LOG(LogNexus, Error, TEXT("NexusCharacter: Enhanced Input or input subsystem unavailable"));
+		return;
+	}
+
+	Input->BindAction(Actions->MoveAction, ETriggerEvent::Triggered, this, &ANexusCharacter::Move);
+	Input->BindAction(Actions->LookAction, ETriggerEvent::Triggered, this, &ANexusCharacter::Look);
+	Input->BindAction(Actions->JumpAction, ETriggerEvent::Started, this, &ANexusCharacter::JumpPressed);
+	Input->BindAction(Actions->JumpAction, ETriggerEvent::Completed, this, &ANexusCharacter::JumpReleased);
+	Input->BindAction(Actions->SprintAction, ETriggerEvent::Started, this, &ANexusCharacter::SprintPressed);
+	Input->BindAction(Actions->SprintAction, ETriggerEvent::Completed, this, &ANexusCharacter::SprintReleased);
+	Input->BindAction(Actions->DodgeAction, ETriggerEvent::Started, this, &ANexusCharacter::DoDodge);
+	Input->BindAction(Actions->InteractAction, ETriggerEvent::Started, this, &ANexusCharacter::DoInteract);
+	Input->BindAction(Actions->AttackAction, ETriggerEvent::Started, this, &ANexusCharacter::DoComboAttackStart);
+	Input->BindAction(Actions->HeavyAttackAction, ETriggerEvent::Started, this, &ANexusCharacter::DoChargedAttackStart);
+	Input->BindAction(Actions->HeavyAttackAction, ETriggerEvent::Completed, this, &ANexusCharacter::DoChargedAttackEnd);
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+
+void ANexusCharacter::Move(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	DoMove(V.X, V.Y);
+}
+
+void ANexusCharacter::Look(const FInputActionValue& Value)
+{
+	const FVector2D V = Value.Get<FVector2D>();
+	DoLook(V.X, V.Y);
+}
+
+void ANexusCharacter::JumpPressed()
+{
+	if (!bInputLocked && !bIsDead)
+	{
+		Jump();
+	}
+}
+
+void ANexusCharacter::JumpReleased()
+{
+	StopJumping();
+}
+
+void ANexusCharacter::SprintPressed() { SetSprinting(true); }
+void ANexusCharacter::SprintReleased() { SetSprinting(false); }
+
+void ANexusCharacter::SetSprinting(bool bSprint)
+{
+	bWantsSprint = bSprint;
+}
+
+void ANexusCharacter::SetInputLocked(bool bLocked)
+{
+	bInputLocked = bLocked;
+	if (bLocked)
+	{
+		bWantsSprint = false;
+		bIsChargingAttack = false;
+	}
+}
+
+void ANexusCharacter::DoMove(float Right, float Forward)
+{
+	if (!GetController() || bInputLocked || bIsDead)
+	{
+		return;
+	}
+	const FRotator YawRotation(0.0f, GetController()->GetControlRotation().Yaw, 0.0f);
+	AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X), Forward);
+	AddMovementInput(FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y), Right);
+}
+
+void ANexusCharacter::DoLook(float Yaw, float Pitch)
+{
+	if (!GetController() || bInputLocked)
+	{
+		return;
+	}
+	float Sensitivity = 1.0f;
+	bool bInvert = false;
+	if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		Sensitivity = GI->GetPlayerSettings().LookSensitivity;
+		bInvert = GI->GetPlayerSettings().bInvertLookY;
+	}
+	AddControllerYawInput(Yaw * Sensitivity);
+	AddControllerPitchInput(Pitch * Sensitivity * (bInvert ? -1.0f : 1.0f));
+}
+
+void ANexusCharacter::DoInteract()
+{
+	if (!bInputLocked && !bIsDead && Interaction)
+	{
+		Interaction->TryInteract();
+	}
+}
+
+void ANexusCharacter::DoDodge()
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (bInputLocked || bIsDead || !Move->IsMovingOnGround() || Now - LastDodgeTime < DodgeCooldown)
+	{
+		return;
+	}
+	LastDodgeTime = Now;
+
+	// Dodge toward the movement input, or backwards when standing still
+	FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
+	const bool bBackstep = Direction.IsNearlyZero();
+	if (bBackstep)
+	{
+		Direction = -GetActorForwardVector().GetSafeNormal2D();
+	}
+	else
+	{
+		SetActorRotation(Direction.Rotation());
+	}
+
+	// A dodge cancels attacks
+	if (bIsAttacking)
+	{
+		if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+		{
+			Anim->Montage_Stop(0.1f);
+		}
+		bIsAttacking = false;
+	}
+
+	LaunchCharacter(Direction * DodgeSpeed, true, false);
+
+	if (const UNexusGameData* Data = UNexusGameData::Get())
+	{
+		// The dash animation is a forward dash, so a standing backstep plays no animation
+		if (!bBackstep)
+		{
+			PlaySlotAnimation(Data->DodgeAnimation, 1.25f);
+		}
+		NexusVisuals::PlayAt(this, Data->Dodge, GetActorLocation(), 0.8f);
+	}
+
+	bInvulnerable = true;
+	GetWorld()->GetTimerManager().SetTimer(InvulnerabilityTimer, this, &ANexusCharacter::EndInvulnerability, DodgeInvulnerabilityTime, false);
+}
+
+void ANexusCharacter::EndInvulnerability()
+{
+	bInvulnerable = false;
+}
+
+void ANexusCharacter::PlaySlotAnimation(UAnimSequenceBase* Animation, float PlayRate)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Animation)
+	{
+		return;
+	}
+	// Play on the same slot the template attack montages use
+	FName Slot = TEXT("DefaultSlot");
+	if (ComboAttackMontage && ComboAttackMontage->SlotAnimTracks.Num() > 0)
+	{
+		Slot = ComboAttackMontage->SlotAnimTracks[0].SlotName;
+	}
+	Anim->PlaySlotAnimationAsDynamicMontage(Animation, Slot, 0.05f, 0.2f, PlayRate);
+}
+
+void ANexusCharacter::SetGauntletGlow(float Intensity)
+{
+	GauntletGlow = Intensity;
+	GauntletLightLeft->SetIntensity(Intensity);
+	GauntletLightRight->SetIntensity(Intensity);
+}
+
+// ---------------------------------------------------------------------------
+// Melee (template logic)
+// ---------------------------------------------------------------------------
+
+void ANexusCharacter::DoComboAttackStart()
+{
+	if (bInputLocked || bIsDead)
+	{
+		return;
+	}
+	if (bIsAttacking)
+	{
+		CachedAttackInputTime = GetWorld()->GetTimeSeconds();
+		return;
+	}
+	ComboAttack();
+}
+
+void ANexusCharacter::DoComboAttackEnd()
+{
+}
+
+void ANexusCharacter::DoChargedAttackStart()
+{
+	if (bInputLocked || bIsDead)
+	{
+		return;
+	}
+	bIsChargingAttack = true;
+	if (bIsAttacking)
+	{
+		if (!bHasLoopedChargedAttack)
+		{
+			bHasReleasedChargedAttack = false;
+		}
+		CachedAttackInputTime = GetWorld()->GetTimeSeconds();
+		return;
+	}
+	ChargedAttack();
+}
+
+void ANexusCharacter::DoChargedAttackEnd()
+{
+	bIsChargingAttack = false;
+	if (bHasLoopedChargedAttack && !bHasReleasedChargedAttack)
+	{
+		bHasReleasedChargedAttack = true;
+		LoopOrResolveChargedAttack();
+	}
+}
+
+void ANexusCharacter::ComboAttack()
+{
+	bIsAttacking = true;
+	ComboCount = 0;
+	NotifyEnemiesOfIncomingAttack();
+	SetGauntletGlow(30.0f);
+
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance(); Anim && ComboAttackMontage)
+	{
+		if (Anim->Montage_Play(ComboAttackMontage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, true) > 0.0f)
+		{
+			Anim->Montage_SetEndDelegate(OnAttackMontageEnded, ComboAttackMontage);
+			if (const UNexusGameData* Data = UNexusGameData::Get())
+			{
+				NexusVisuals::PlayAt(this, Data->PunchSwing, GetActorLocation(), 0.6f, FMath::FRandRange(0.95f, 1.1f));
+			}
+			return;
+		}
+	}
+	bIsAttacking = false;
+}
+
+void ANexusCharacter::ChargedAttack()
+{
+	bIsAttacking = true;
+	bHasLoopedChargedAttack = false;
+	bHasReleasedChargedAttack = false;
+	NotifyEnemiesOfIncomingAttack();
+	SetGauntletGlow(45.0f);
+
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance(); Anim && ChargedAttackMontage)
+	{
+		if (Anim->Montage_Play(ChargedAttackMontage, 1.0f, EMontagePlayReturnType::MontageLength, 0.0f, true) > 0.0f)
+		{
+			Anim->Montage_SetEndDelegate(OnAttackMontageEnded, ChargedAttackMontage);
+			return;
+		}
+	}
+	bIsAttacking = false;
+}
+
+void ANexusCharacter::AttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	bIsAttacking = false;
+	if (bIsDead || bInputLocked)
+	{
+		return;
+	}
+	if (GetWorld()->GetTimeSeconds() - CachedAttackInputTime <= AttackInputCacheTimeTolerance)
+	{
+		if (bIsChargingAttack)
+		{
+			ChargedAttack();
+		}
+		else
+		{
+			ComboAttack();
+		}
+	}
+}
+
+void ANexusCharacter::DoAttackTrace(FName DamageSourceBone)
+{
+	TArray<FHitResult> Hits;
+	const FVector Start = GetMesh()->GetSocketLocation(DamageSourceBone);
+	const FVector End = Start + GetActorForwardVector() * MeleeTraceDistance;
+
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(NexusPlayerMelee), false, this);
+
+	SetGauntletGlow(60.0f);
+
+	if (!GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, ObjectParams, FCollisionShape::MakeSphere(MeleeTraceRadius), QueryParams))
+	{
+		return;
+	}
+
+	TSet<AActor*> Damaged;
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Actor = Hit.GetActor();
+		if (!Actor || Damaged.Contains(Actor))
+		{
+			continue;
+		}
+		if (ICombatDamageable* Damageable = Cast<ICombatDamageable>(Actor))
+		{
+			Damaged.Add(Actor);
+			const FVector Impulse = (Hit.ImpactNormal * -MeleeKnockbackImpulse) + (FVector::UpVector * MeleeLaunchImpulse);
+			Damageable->ApplyDamage(MeleeDamage, this, Hit.ImpactPoint, Impulse);
+			DealtDamage(MeleeDamage, Hit.ImpactPoint);
+		}
+	}
+}
+
+void ANexusCharacter::CheckCombo()
+{
+	if (!bIsAttacking || bIsChargingAttack)
+	{
+		return;
+	}
+	if (GetWorld()->GetTimeSeconds() - CachedAttackInputTime <= ComboInputCacheTimeTolerance)
+	{
+		CachedAttackInputTime = 0.0f;
+		++ComboCount;
+		if (ComboCount < ComboSectionNames.Num())
+		{
+			NotifyEnemiesOfIncomingAttack();
+			SetGauntletGlow(30.0f);
+			if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+			{
+				Anim->Montage_JumpToSection(ComboSectionNames[ComboCount], ComboAttackMontage);
+			}
+			if (const UNexusGameData* Data = UNexusGameData::Get())
+			{
+				NexusVisuals::PlayAt(this, Data->PunchSwing, GetActorLocation(), 0.6f, 1.0f + 0.08f * ComboCount);
+			}
+		}
+	}
+}
+
+void ANexusCharacter::CheckChargedAttack()
+{
+	bHasLoopedChargedAttack = true;
+	bHasReleasedChargedAttack = !bIsChargingAttack;
+	LoopOrResolveChargedAttack();
+}
+
+void ANexusCharacter::LoopOrResolveChargedAttack()
+{
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+	{
+		Anim->Montage_JumpToSection(bHasReleasedChargedAttack ? ChargeAttackSection : ChargeLoopSection, ChargedAttackMontage);
+	}
+}
+
+void ANexusCharacter::NotifyEnemiesOfIncomingAttack()
+{
+	TArray<FHitResult> Hits;
+	const FVector Start = GetActorLocation();
+	const FVector End = Start + GetActorForwardVector() * DangerTraceDistance;
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(NexusDangerTrace), false, this);
+
+	if (GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, ObjectParams, FCollisionShape::MakeSphere(DangerTraceRadius), QueryParams))
+	{
+		for (const FHitResult& Hit : Hits)
+		{
+			if (ICombatDamageable* Damageable = Cast<ICombatDamageable>(Hit.GetActor()))
+			{
+				Damageable->NotifyDanger(GetActorLocation(), this);
+			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Damage
+// ---------------------------------------------------------------------------
+
+void ANexusCharacter::ApplyDamage(float Damage, AActor* DamageCauser, const FVector& DamageLocation, const FVector& DamageImpulse)
+{
+	FDamageEvent DamageEvent;
+	const float Actual = TakeDamage(Damage, DamageEvent, nullptr, DamageCauser);
+	if (Actual <= 0.0f)
+	{
+		return;
+	}
+
+	GetCharacterMovement()->AddImpulse(DamageImpulse, true);
+	if (GetMesh()->IsSimulatingPhysics())
+	{
+		GetMesh()->AddImpulseAtLocation(DamageImpulse * GetMesh()->GetMass(), DamageLocation);
+	}
+
+	if (const UNexusGameData* Data = UNexusGameData::Get())
+	{
+		NexusVisuals::Play2D(this, Data->PlayerHit, 0.8f);
+		if (!bIsDead && Data->HitReactAnimations.Num() > 0)
+		{
+			const int32 Index = FMath::RandRange(0, Data->HitReactAnimations.Num() - 1);
+			if (!bIsAttacking)
+			{
+				PlaySlotAnimation(Data->HitReactAnimations[Index], 1.2f);
+			}
+		}
+	}
+
+	ReceivedDamage(Actual, DamageLocation, DamageImpulse.GetSafeNormal());
+}
+
+float ANexusCharacter::TakeDamage(float Damage, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (bIsDead || bGodMode || bInvulnerable || bInputLocked || Damage <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	CurrentHP = FMath::Max(0.0f, CurrentHP - Damage);
+	LastDamageTime = GetWorld()->GetTimeSeconds();
+	UE_LOG(LogNexus, Log, TEXT("Player took %.1f damage from %s (%.1f/%.1f)"), Damage, *GetNameSafe(DamageCauser), CurrentHP, MaxHP);
+	BroadcastHealth();
+
+	if (CurrentHP <= 0.0f)
+	{
+		HandleDeath();
+	}
+	else
+	{
+		bInvulnerable = true;
+		GetWorld()->GetTimerManager().SetTimer(InvulnerabilityTimer, this, &ANexusCharacter::EndInvulnerability, HitInvulnerabilityTime, false);
+	}
+	return Damage;
+}
+
+void ANexusCharacter::HandleDeath()
+{
+	if (bIsDead)
+	{
+		return;
+	}
+	bIsDead = true;
+	UE_LOG(LogNexus, Log, TEXT("Player died; respawning in %.1fs"), RespawnTime);
+
+	GetCharacterMovement()->DisableMovement();
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetSimulatePhysics(true);
+	GetCameraBoom()->TargetArmLength = DeathCameraDistance;
+	SetGauntletGlow(0.0f);
+
+	OnPlayerDied.Broadcast();
+	GetWorld()->GetTimerManager().SetTimer(RespawnTimer, this, &ANexusCharacter::RespawnCharacter, RespawnTime, false);
+}
+
+void ANexusCharacter::ApplyHealing(float Healing, AActor* Healer)
+{
+	if (!bIsDead)
+	{
+		CurrentHP = FMath::Min(MaxHP, CurrentHP + Healing);
+		BroadcastHealth();
+	}
+}
+
+void ANexusCharacter::NotifyDanger(const FVector& DangerLocation, AActor* DangerSource)
+{
+}
+
+void ANexusCharacter::RespawnCharacter()
+{
+	// The player controller spawns a fresh character at the last checkpoint when this one is destroyed
+	Destroy();
+}
+
+void ANexusCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	if (!bIsDead)
+	{
+		GetMesh()->SetPhysicsBlendWeight(0.0f);
+	}
+}
+
+void ANexusCharacter::BroadcastHealth()
+{
+	OnHealthChanged.Broadcast(CurrentHP, MaxHP);
+}
