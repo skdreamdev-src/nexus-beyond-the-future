@@ -27,14 +27,14 @@ ANexusInfoTerminal::ANexusInfoTerminal()
 	ScreenMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ScreenMesh"));
 	ScreenMesh->SetupAttachment(Root);
 	ScreenMesh->SetMobility(EComponentMobility::Movable);
-	ScreenMesh->SetRelativeLocation(FVector(14.0f, 0.0f, 128.0f));
-	ScreenMesh->SetRelativeRotation(FRotator(-15.0f, 0.0f, 0.0f));
+	ScreenMesh->SetRelativeLocation(FVector(19.0f, 0.0f, 135.0f));
+	ScreenMesh->SetRelativeRotation(FRotator(8.0f, 0.0f, 0.0f));
 	ScreenMesh->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 
 	ScreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ScreenLight"));
 	ScreenLight->SetupAttachment(Root);
 	ScreenLight->SetMobility(EComponentMobility::Movable);
-	ScreenLight->SetRelativeLocation(FVector(70.0f, 0.0f, 130.0f));
+	ScreenLight->SetRelativeLocation(FVector(70.0f, 0.0f, 140.0f));
 	ScreenLight->SetCastShadows(false);
 	ScreenLight->SetAttenuationRadius(320.0f);
 	ScreenLight->SetIntensityUnits(ELightUnits::Candelas);
@@ -42,7 +42,7 @@ ANexusInfoTerminal::ANexusInfoTerminal()
 
 	InteractionVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionVolume"));
 	InteractionVolume->SetupAttachment(Root);
-	InteractionVolume->SetRelativeLocation(FVector(0, 0, 110));
+	InteractionVolume->SetRelativeLocation(FVector(0, 0, 120));
 	InteractionVolume->InitSphereRadius(90.0f);
 	InteractionVolume->SetCollisionObjectType(ECC_WorldDynamic);
 	InteractionVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -57,15 +57,24 @@ void ANexusInfoTerminal::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
-		NexusVisuals::ApplyMesh(BodyMesh, Data->TerminalMesh, Data->DarkMetalMaterial);
-		NexusVisuals::ApplyMesh(ScreenMesh, Data->TerminalScreenMesh, Data->EnergyMaterial);
+		NexusVisuals::ApplyMesh(BodyMesh, Data->TerminalMesh);
+		NexusVisuals::ApplyMesh(ScreenMesh, Data->TerminalScreenMesh);
 	}
 }
 
 void ANexusInfoTerminal::BeginPlay()
 {
 	Super::BeginPlay();
-	ScreenMaterial = NexusVisuals::MakeEnergyMaterial(ScreenMesh);
+	// The screen mesh carries the portrait hologram material (MI_Holo_Terminal: Color/Intensity like energy);
+	// fall back to the plain energy material if no mesh material is set
+	if (ScreenMesh->GetStaticMesh() && ScreenMesh->GetMaterial(0))
+	{
+		ScreenMaterial = ScreenMesh->CreateDynamicMaterialInstance(0, ScreenMesh->GetMaterial(0));
+	}
+	else
+	{
+		ScreenMaterial = NexusVisuals::MakeEnergyMaterial(ScreenMesh);
+	}
 	UpdateScreen();
 }
 
@@ -131,9 +140,9 @@ void ANexusInfoTerminal::Interact(AActor* InteractingActor)
 void ANexusInfoTerminal::UpdateScreen()
 {
 	const FLinearColor Unread(1.0f, 0.55f, 0.08f);
-	const FLinearColor Read(0.1f, 0.75f, 1.0f);
+	const FLinearColor Read(0.06f, 0.30f, 0.95f);
 	const FLinearColor Color = bHasBeenRead ? Read : Unread;
-	const float Intensity = bHighlighted ? 9.0f : 4.0f;
+	const float Intensity = bHighlighted ? 4.5f : 2.5f;
 	NexusVisuals::SetEnergy(ScreenMaterial, Color, Intensity);
 	ScreenLight->SetLightColor(Color);
 	ScreenLight->SetIntensity(bHighlighted ? 14.0f : 6.0f);

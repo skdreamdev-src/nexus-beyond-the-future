@@ -33,7 +33,7 @@ public:
 	bool bEmergencyWhileUnpowered = false;
 
 	UPROPERTY(EditAnywhere, Category="Power")
-	FLinearColor PoweredColor = FLinearColor(0.35f, 0.8f, 1.0f);
+	FLinearColor PoweredColor = FLinearColor(0.25f, 0.5f, 1.0f);
 
 	UPROPERTY(EditAnywhere, Category="Power", meta=(Units="cd"))
 	float PoweredIntensity = 40.0f;

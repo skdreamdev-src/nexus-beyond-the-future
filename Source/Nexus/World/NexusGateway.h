@@ -22,6 +22,8 @@ class ACharacter;
  *  Entering the open portal triggers the ending cinematic exactly once.
  *
  *  Local space: +X faces the approaching player, the ring stands in the YZ plane, centered at RingCenterHeight.
+ *  The ring stands on a raised threshold platform (top at ThresholdHeight) reached by wide front stairs.
+ *  The stairs mesh is visual only; a hidden sloped box provides smooth walkable/navigable collision (project rule).
  */
 UCLASS()
 class ANexusGateway : public AActor
@@ -45,8 +47,11 @@ public:
 	/** World location an agent should walk to in order to enter the portal */
 	FVector GetEntryLocation() const;
 
+	/** Height of the threshold platform top; matches the authored SM_Gate_Base and SM_Gate_Stairs meshes */
+	static constexpr float ThresholdHeight = 150.0f;
+
 	UPROPERTY(EditAnywhere, Category="Gateway", meta=(Units="cm"))
-	float RingCenterHeight = 650.0f;
+	float RingCenterHeight = 720.0f;
 
 	/** Starts already open (decorative use, e.g. the main menu backdrop). Never triggers the ending. */
 	UPROPERTY(EditAnywhere, Category="Gateway")
@@ -59,16 +64,16 @@ public:
 	float EndingDuration = 9.0f;
 
 	UPROPERTY(EditAnywhere, Category="Gateway|Ending")
-	FVector CinematicStart = FVector(1150.0f, 520.0f, 260.0f);
+	FVector CinematicStart = FVector(1250.0f, 560.0f, 420.0f);
 
 	UPROPERTY(EditAnywhere, Category="Gateway|Ending")
-	FVector CinematicEnd = FVector(2900.0f, -1100.0f, 1250.0f);
+	FVector CinematicEnd = FVector(3000.0f, -1150.0f, 1450.0f);
 
 	UPROPERTY(EditAnywhere, Category="Gateway")
 	FLinearColor LockedColor = FLinearColor(1.0f, 0.3f, 0.05f);
 
 	UPROPERTY(EditAnywhere, Category="Gateway")
-	FLinearColor OpenColor = FLinearColor(0.05f, 0.55f, 1.0f);
+	FLinearColor OpenColor = FLinearColor(0.06f, 0.32f, 1.0f);
 
 protected:
 
@@ -91,6 +96,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> InnerRingMesh;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> PortalMesh;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> BeaconMesh;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> StairsMesh;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UBoxComponent> StairsRamp;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UPointLightComponent> PortalLight;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UBoxComponent> Barrier;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UBoxComponent> EntryTrigger;

@@ -112,6 +112,25 @@ public:
 	UPROPERTY(EditAnywhere, Category="World|Power Node")
 	TObjectPtr<UStaticMesh> NodeScreenMesh;
 
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeConsoleMesh;
+
+	/** Additive fresnel glass shell around the energy column (material param "Color", "Intensity") */
+	UPROPERTY(EditAnywhere, Category="World|Power Node")
+	TObjectPtr<UStaticMesh> NodeGlassMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Gateway")
+	TObjectPtr<UStaticMesh> GatewayStairsMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Pickups")
+	TObjectPtr<UStaticMesh> HealthPackMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Pickups")
+	TObjectPtr<UStaticMesh> PickupRingMesh;
+
+	UPROPERTY(EditAnywhere, Category="Audio")
+	TObjectPtr<USoundBase> PickupSound;
+
 	UPROPERTY(EditAnywhere, Category="World|Gateway")
 	TObjectPtr<UStaticMesh> GatewayBaseMesh;
 

@@ -66,3 +66,18 @@ The objective interactable. The player restores it at its console. It must be th
 | Four corner pillars and a top plate (a "cage") | Glass tube with ribs, stepped base, capped top |
 | Screen on the pedestal | Separate angled console with a round screen |
 | Teal energy | Azure energy |
+
+## Status (2026-11-26): version 2 built
+
+All gaps from section 7 are closed.
+
+| Part | Asset |
+|---|---|
+| Stepped base, ribs and cap | `SM_Node_Base` |
+| Energy column | `SM_Node_Core` |
+| Glass shell | `SM_Node_Glass` with `M_Nexus_Glass` (additive fresnel, follows the station state) |
+| Ring bands, Ø86 | `SM_Node_Ring` |
+| Console | `SM_Node_Console` |
+| Round screen | `SM_Node_Screen` |
+
+The C++ component layout is in `ANexusPowerNode`. Captures: `Node_ThreeQuarter.png`, `Node_Console.png`, `Shot_03_StationAlpha.png`.

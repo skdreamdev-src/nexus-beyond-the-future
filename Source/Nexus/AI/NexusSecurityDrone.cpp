@@ -83,11 +83,11 @@ void ANexusSecurityDrone::OnConstruction(const FTransform& Transform)
 	HoverRoot->SetRelativeLocation(FVector(0.0f, 0.0f, HoverHeight));
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
-		NexusVisuals::ApplyMesh(BodyMesh, Data->DroneBodyMesh, Data->DarkMetalMaterial);
-		NexusVisuals::ApplyMesh(EyeMesh, Data->DroneEyeMesh, Data->EnergyMaterial);
-		NexusVisuals::ApplyMesh(RotorLeft, Data->DroneRotorMesh, Data->SteelMaterial);
-		NexusVisuals::ApplyMesh(RotorRight, Data->DroneRotorMesh, Data->SteelMaterial);
-		NexusVisuals::ApplyMesh(BeamMesh, Data->BeamMesh, Data->EnergyMaterial);
+		NexusVisuals::ApplyMesh(BodyMesh, Data->DroneBodyMesh);
+		NexusVisuals::ApplyMesh(EyeMesh, Data->DroneEyeMesh);
+		NexusVisuals::ApplyMesh(RotorLeft, Data->DroneRotorMesh);
+		NexusVisuals::ApplyMesh(RotorRight, Data->DroneRotorMesh);
+		NexusVisuals::ApplyMesh(BeamMesh, Data->BeamMesh);
 	}
 }
 

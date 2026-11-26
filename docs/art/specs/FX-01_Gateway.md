@@ -60,3 +60,20 @@ Unchanged from version 1:
 | Smooth torus with 12 even blocks | Irregular block ring |
 | Base is three thin discs; the player walks in at floor level | Raised threshold with wide front stairs (uses the ramp-collision approach from the hub stairs) |
 | Portal once blown out | Tuned to tier 2 (2026-11-26) |
+
+## Status (2026-11-26): version 2 built
+
+| Part | As built |
+|---|---|
+| Block ring | `SM_Gate_Frame`: 20 seeded irregular blocks in `MI_Env_Stone`, ±8° jitter, recessed azure gap lights. Outer Ø about 1380 to 1420 |
+| Inner rim | `SM_Gate_InnerRing`, r 538 |
+| Portal | `SM_Gate_Portal`, r 535 |
+| Threshold platform | `SM_Gate_Base`: 760 × 1400 × 150, white inlay, pylons in stone |
+| Front stairs | `SM_Gate_Stairs`: 5 steps × 60 run plus the platform lip. Visual only; collision is the hidden ramp box `StairsRamp` in `ANexusGateway` |
+| Ring center | 720 |
+
+The autopilot walks up the stairs and into the portal.
+
+Not built: floating debris (stretch) and a separate amber lock-field mesh; the locked portal glows amber instead.
+
+Captures: `Shot_08_Plaza.png`, `Shot_11_GatewayStairs.png`, `InGame_PortalOpen.png`.

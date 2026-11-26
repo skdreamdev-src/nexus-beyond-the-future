@@ -55,6 +55,10 @@ switch ($Step) {
     exit $code
   }
   "bake" {
+    # The bake regenerates the map's _BuiltData. A stale package left behind by a map rebuild cannot be
+    # re-saved by the commandlet ("only partially loaded"), so the generated file is cleared first.
+    $built = Join-Path $Project "Content/NEXUS/Maps/L_ResearchDistrict_BuiltData.uasset"
+    if (Test-Path $built) { Remove-Item $built -Force; Write-Host "[bake] cleared generated $built" }
     $code = Invoke-Editor @("-run=ResavePackages", "-MAP=/Game/NEXUS/Maps/L_ResearchDistrict", "-BuildLighting", "-BuildReflectionCaptures", "-AllowCommandletRendering", "-IgnoreChangelist", "-ProjectOnly")
     Show-Log "Lighting|Lightmass|Navigation|Error"
     exit $code

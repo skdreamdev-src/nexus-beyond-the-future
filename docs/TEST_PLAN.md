@@ -26,8 +26,9 @@ Tests are marked only after they have actually been run.
 |---|---|---|
 | Compile | `Nexus.ps1 compile` | **Pass:** 0 errors (2026-11-26) |
 | Asset load | `Nexus.ps1 verify` | **Pass:** template project 197/197 (2026-11-25); NEXUS content: see the latest run |
-| Unit/integration | `Nexus.ps1 tests` | **5/5 pass** (2026-11-26) |
-| End-to-end autopilot | `Nexus.ps1 autopilot` | Pending (see below) |
+| Unit/integration | `Nexus.ps1 tests` | **6/6 pass** (2026-11-26, after Phase A) |
+| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 94.4 s (2026-11-26, after Phase A): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown |
+| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 91.4 s (2026-11-26, baked lighting). 1 earlier run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
 
 Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.NodeActivationCountsOnce`: Pass
@@ -35,6 +36,11 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.AnyOrderActivation`: Pass
 - `Nexus.Gateway.LockedUntilAllNodesActive`: Pass
 - `Nexus.AI.StateTransitions` (25 assertions): Pass
+- `Nexus.Pickups.HealthPackHealsOnce`: Pass. Checks:
+  - a full-health player does not consume the pack
+  - an injured player is healed by 4
+  - healing caps at max health
+  - a consumed pack never heals again
 
 ## Acceptance tests (from the package)
 
@@ -53,7 +59,7 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | T11 | Drone patrol | Patrol route works | Pending | |
 | T12 | Drone detection | Alert and pursuit work fairly | Pass (auto) | State logic; live behavior pending |
 | T13 | Lose drone | Search/return recovery works | Pass (auto) | State logic |
-| T14 | Reach gateway | Ending triggers once | Pending | |
+| T14 | Reach gateway | Ending triggers once | Pass (auto) | Autopilot log: one "ending sequence started", then the end screen |
 | T15 | Restart | Fresh run state | Pending | |
 | T16 | Return to menu | Menu reloads correctly | Pending | |
 | T17 | Resolution | UI readable at the target resolution | Pending | |
@@ -63,5 +69,13 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 
 | Area | Status | Evidence |
 |---|---|---|
-| Hero, robot, drone, node, terminal turnarounds | Pass (visual) | `docs/turnarounds/` |
-| District zones | Pending | |
+| Hero, robot, drone, node, terminal turnarounds, version 1 | Pass (visual) | Inspected from `Saved/Screenshots` (not committed) |
+| Kit, props, station, terminal and gateway, version 2 | Pass (visual) | [captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md) |
+| District zones, baked | Pass (visual) | Same folder (`Shot_*`, `InGame_*`) |
+
+## Performance (measured on the dev PC)
+
+| Date | Build state | Settings | Result |
+|---|---|---|---|
+| 2026-11-26 | Before Phase A, unbaked lighting | 1280×720, Epic, over RDP | 16.86 FPS average; GPU 54.6 ms |
+| 2026-11-26 | After Phase A, baked lighting | 1280×720, Epic, over RDP | **19.55 FPS** average; GPU 46.5 ms; game thread ~8 ms |

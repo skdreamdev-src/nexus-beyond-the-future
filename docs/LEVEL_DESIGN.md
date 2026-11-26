@@ -22,15 +22,16 @@ The district is an elevated megastructure above a fog-filled city. Distant tower
 | Zone | World area (cm) | Content |
 |---|---|---|
 | A Arrival | Round platform r = 1200 at (0, 0) | Player start, lamp posts, welcome holo sign, checkpoint; bridge east |
-| B Research corridor | x 2000–5600, y ±400, 5.6 m ceiling | Briefing terminal, emergency lighting until station ALPHA is restored, side alcove with **station ALPHA** and data log 1 |
-| C Power chamber hub | Round platform r = 1680 at (7400, 0) | Reactor centerpiece, 12 pillars, combat robot patrolling the reactor, mezzanine (stairs) with **station BETA** and data log 2; exits south and east |
-| D Security lane | x 6800–8000, y −1600 to −7200 | Cover barriers and crates, patrolling security drone, lamps powered after 2/3; end bay with **station GAMMA**, a guard robot and data log 3 |
-| E Gateway plaza | x 10000–15600, y ±2400 | **NEXUS gateway**, lamp rows powered at 3/3, perimeter-patrol drone |
+| B Research corridor | x 2000–5600, y ±400, 5.6 m ceiling | Version 2 panel walls with window modules and rib frames; briefing terminal; emergency lighting plus baked cool fill until station ALPHA is restored; side alcove with **station ALPHA**, a control panel and data log 1 |
+| C Power chamber hub | Round platform r = 1680 at (7400, 0) | Reactor centerpiece, 12 pillars, combat robot patrolling the reactor, mezzanine (ramp-collision stairs) with **station BETA**, a control panel and data log 2; a health pack at the west entry; exits south and east |
+| D Security lane | x 6800–8000, y −1600 to −7200 | Cover barriers and crates, patrolling security drone, a health pack, lamps powered after 2/3; end bay with **station GAMMA**, 2 control panels, a guard robot, data log 3 and a health pack |
+| E Gateway plaza | x 10000–15600, y ±2400 | **NEXUS gateway** on a 1.5 m threshold with front stairs and chevron barriers; yellow edge trims; lamp rows powered at 3/3; perimeter-patrol drone; a health pack at the entrance |
 
 - **Route:** A → B (briefing, ALPHA) → C (BETA) → D (GAMMA) → back through C → E (gateway). Every station can be activated in any order.
 - **Checkpoints:** arrival, corridor, hub, lane start, GAMMA bay and plaza.
 - **Safety:** every edge has railings plus invisible 3.2 m blockers. Kill-Z at −15 m respawns the player at the last checkpoint.
-- **Power feedback:** corridor lights switch from amber emergency to cyan after 1/3. Hub and lane lights come on at 2/3, plaza lamps at 3/3.
+- **Health packs:** 4 single-use packs, each healing 4 of 10 integrity. Walk through one to use it.
+- **Power feedback:** corridor lights switch from amber emergency to azure after 1/3. Hub and lane lights come on at 2/3, plaza lamps at 3/3.
 
 ## Blockout first
 Use greybox primitives and simple materials. Complete the whole loop and test navigation before detailed art. Add final materials, props, VFX and audio only after layout and objectives work.

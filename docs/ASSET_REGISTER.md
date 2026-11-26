@@ -16,14 +16,14 @@ Created for NEXUS by project scripts or code; owned by the project.
 
 | Asset group | How it was made | Path |
 |---|---|---|
-| Master materials (surface, character, energy, portal, sky, windows, planet) and 17 instances | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
-| Environment kit (floor, wall, pillar, beam, railing, stairs, platform, crate, barrier, light strip, door frame, lamp post, reactor, holo sign, blocker) | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
+| Master materials: surface, character, energy, portal, glass, hologram, sky, windows, planet. Plus 28 instances, using the measured style-guide palette | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
+| Environment kit: floor, wall (version 2), window wall, corridor rib, pillar, beam, railing (version 2), stairs (version 2) with ramp collision, platform, floor edge trim, chevron barrier, barrier, light strip, door frame, lamp post, reactor, holo sign, blocker. Props: crate (version 2), long crate, supply box, control panel. Built from the specs in `docs/art/specs/` | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
 | Skyline (4 towers, NEXUS spire, sky dome, planet) | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
-| Gateway (base, frame, inner ring, portal, beacon) | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
-| Power node, terminal, light fixture meshes | Geometry Script | `Content/NEXUS/Interactables/` |
+| Gateway, version 2: threshold base, front stairs, block ring, inner ring, portal, beacon | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
+| Power station version 2 (base, core, glass, ring, console, screen), kiosk terminal version 2, health pack, pickup ring, light fixture | Geometry Script | `Content/NEXUS/Interactables/` |
 | Drone parts and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |
 | Armor unit shapes (plate, shell, tube, fin) | Geometry Script | `Content/NEXUS/Characters/Armor/` |
-| 21 sound effects, ambience and menu music | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
+| 22 sound effects, ambience and menu music, including the health pickup | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
 | `DA_NexusGame` (asset wiring, armor layouts) | `build_content.py` | `Content/NEXUS/Data/` |
 | `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |
 | Maps `L_ResearchDistrict`, `L_MainMenu`, `L_Showcase` | `Scripts/Editor/build_levels.py` | `Content/NEXUS/Maps/` |

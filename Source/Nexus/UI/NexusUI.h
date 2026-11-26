@@ -32,14 +32,14 @@ namespace NexusUI
 {
 	namespace Color
 	{
-		const FLinearColor Cyan(0.0f, 0.78f, 1.0f, 1.0f);
-		const FLinearColor CyanDim(0.05f, 0.45f, 0.62f, 0.75f);
+		const FLinearColor Cyan(0.021f, 0.451f, 0.871f, 1.0f);   // measured UI cyan #28B3F0
+		const FLinearColor CyanDim(0.03f, 0.26f, 0.55f, 0.75f);
 		const FLinearColor Panel(0.008f, 0.016f, 0.035f, 0.78f);
 		const FLinearColor PanelSolid(0.006f, 0.012f, 0.028f, 0.96f);
 		const FLinearColor Text(0.9f, 0.95f, 1.0f, 1.0f);
 		const FLinearColor TextDim(0.55f, 0.66f, 0.78f, 1.0f);
-		const FLinearColor Yellow(1.0f, 0.76f, 0.08f, 1.0f);
-		const FLinearColor Red(0.95f, 0.12f, 0.08f, 1.0f);
+		const FLinearColor Yellow(0.855f, 0.658f, 0.009f, 1.0f); // measured #EED417
+		const FLinearColor Red(0.871f, 0.019f, 0.018f, 1.0f);   // measured #F02624
 		const FLinearColor Amber(1.0f, 0.55f, 0.05f, 1.0f);
 	}
 

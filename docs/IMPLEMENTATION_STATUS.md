@@ -1,6 +1,6 @@
 # Implementation Status
 
-_Last updated: 2026-11-26. Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
+_Last updated: 2026-11-26 (Phase A art pass). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
 
 ## Inspection
 - [x] Exact Unreal Engine version and path identified: 5.8.3, `C:\Program Files\Epic Games\UE_5.8`
@@ -21,9 +21,27 @@ _Last updated: 2026-11-26. Verified results are in [TEST_PLAN.md](TEST_PLAN.md).
 | M4 Objectives, HUD, menu, pause | Done | Settings persist |
 | M5 Security drone and combat robot AI | Done | State-logic tests pass; autopilot exercises live AI |
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
-| M7 Art, lighting, VFX, audio pass | Done (version 1) | Procedural art, baked lighting, synthesized audio |
+| M7 Art, lighting, VFX, audio pass | Version 2 in progress | Library Phase A done (kit, props, stations, terminal, gateway); characters are Phase B |
 | M8 QA and optimization | See TEST_PLAN | Performance measured on the dev PC |
 | M9 Package and portfolio capture | See TEST_PLAN | Shipping build; real in-engine screenshots |
+
+## Art direction from the image library
+Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/ASSET_PRODUCTION_ROADMAP.md).
+
+| Phase | State | Content |
+|---|---|---|
+| 0 | Done | Inventory (61 entries), style guide with measured palette, individual specs, missing-reference list |
+| A | Done (2026-11-26) | Azure palette, kit version 2, power station version 2, kiosk terminal version 2, props, health pickup, gateway version 2 |
+| B | Planned | Hero, drone and robot version 2, followed by a design-lock review with the user |
+| C | Planned | Skyline and architecture version 2, street props, reactor version 2 |
+| D | Needs approval | Blender install (cape, mech rig), licensed NPCs and vehicles |
+
+Phase A evidence:
+- Compile: 0 errors.
+- Automation tests: 6/6 pass.
+- Headless autopilot: PASS in 94.4 s.
+- Rendered autopilot: PASS in 91.4 s, at 19.55 FPS average (720p, Epic scalability, baked lighting).
+- Captures: [docs/art/captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md).
 
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
@@ -34,6 +52,10 @@ _Last updated: 2026-11-26. Verified results are in [TEST_PLAN.md](TEST_PLAN.md).
 - [ ] Lumen tier for discrete GPUs
 
 ## Known limitations
+- **Intermittent GPU hang:** 1 of 4 rendered autopilot runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`.
+  - It happened in the TAA pass, right after a screenshot capture.
+  - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.
+  - It did not happen in the next 3 runs. A newer Intel driver may fix it; installing one needs the user's approval.
 - **Art fidelity:** hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin. They are clean and consistent but not at concept-art detail. They can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
 - **Combat style:** energy-gauntlet melee instead of the concept's sword, because no sword animation set is available.
 - **Integrated GPU:** this GPU rules out Nanite, Lumen and Virtual Shadow Maps. Lighting is baked with Lightmass.

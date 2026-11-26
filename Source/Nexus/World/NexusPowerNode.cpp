@@ -31,16 +31,21 @@ ANexusPowerNode::ANexusPowerNode()
 		return Mesh;
 	};
 
-	BaseMesh   = MakeMesh(TEXT("BaseMesh"),   FVector::ZeroVector, true);
-	CoreMesh   = MakeMesh(TEXT("CoreMesh"),   FVector(0, 0, 95), true);
-	RingLower  = MakeMesh(TEXT("RingLower"),  FVector(0, 0, 115), false);
-	RingUpper  = MakeMesh(TEXT("RingUpper"),  FVector(0, 0, 235), false);
-	ScreenMesh = MakeMesh(TEXT("ScreenMesh"), FVector(62, 0, 98), false);
+	// Layout per docs/art/specs/PR-01_PowerStation.md: glass energy tube on a stepped base (origin),
+	// separate angled console with a round screen 110 cm in front (+X)
+	BaseMesh    = MakeMesh(TEXT("BaseMesh"),    FVector::ZeroVector, true);   // base tiers, tube ribs, cap (slot 2 = cap light)
+	CoreMesh    = MakeMesh(TEXT("CoreMesh"),    FVector(0, 0, 40), true);     // energy column
+	GlassMesh   = MakeMesh(TEXT("GlassMesh"),   FVector(0, 0, 36), false);    // additive fresnel shell
+	RingLower   = MakeMesh(TEXT("RingLower"),   FVector(0, 0, 70), false);
+	RingUpper   = MakeMesh(TEXT("RingUpper"),   FVector(0, 0, 200), false);
+	ConsoleMesh = MakeMesh(TEXT("ConsoleMesh"), FVector(110, 0, 0), true);
+	ScreenMesh  = MakeMesh(TEXT("ScreenMesh"),  FVector(123, 0, 101), false);
 	ScreenMesh->SetRelativeRotation(FRotator(-35, 0, 0));
+	GlassMesh->SetCastShadow(false);
 
 	CoreLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CoreLight"));
 	CoreLight->SetupAttachment(Root);
-	CoreLight->SetRelativeLocation(FVector(0, 0, 175));
+	CoreLight->SetRelativeLocation(FVector(0, 0, 140));
 	CoreLight->SetMobility(EComponentMobility::Movable);
 	CoreLight->SetCastShadows(false);
 	CoreLight->SetAttenuationRadius(650.0f);
@@ -49,8 +54,8 @@ ANexusPowerNode::ANexusPowerNode()
 
 	InteractionVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionVolume"));
 	InteractionVolume->SetupAttachment(Root);
-	InteractionVolume->SetRelativeLocation(FVector(0, 0, 100));
-	InteractionVolume->InitSphereRadius(110.0f);
+	InteractionVolume->SetRelativeLocation(FVector(100, 0, 100));
+	InteractionVolume->InitSphereRadius(140.0f);
 	InteractionVolume->SetCollisionObjectType(ECC_WorldDynamic);
 	InteractionVolume->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractionVolume->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -63,13 +68,16 @@ void ANexusPowerNode::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
+	// Meshes carry their own per-slot materials (Scripts/Editor/build_content.py); only energy slots are driven at runtime
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
-		NexusVisuals::ApplyMesh(BaseMesh, Data->NodeBaseMesh, Data->DarkMetalMaterial);
-		NexusVisuals::ApplyMesh(CoreMesh, Data->NodeCoreMesh, Data->EnergyMaterial);
-		NexusVisuals::ApplyMesh(RingLower, Data->NodeRingMesh, Data->SteelMaterial);
-		NexusVisuals::ApplyMesh(RingUpper, Data->NodeRingMesh, Data->SteelMaterial);
-		NexusVisuals::ApplyMesh(ScreenMesh, Data->NodeScreenMesh, Data->EnergyMaterial);
+		NexusVisuals::ApplyMesh(BaseMesh, Data->NodeBaseMesh);
+		NexusVisuals::ApplyMesh(CoreMesh, Data->NodeCoreMesh);
+		NexusVisuals::ApplyMesh(GlassMesh, Data->NodeGlassMesh);
+		NexusVisuals::ApplyMesh(RingLower, Data->NodeRingMesh);
+		NexusVisuals::ApplyMesh(RingUpper, Data->NodeRingMesh);
+		NexusVisuals::ApplyMesh(ConsoleMesh, Data->NodeConsoleMesh);
+		NexusVisuals::ApplyMesh(ScreenMesh, Data->NodeScreenMesh);
 	}
 }
 
@@ -79,6 +87,14 @@ void ANexusPowerNode::BeginPlay()
 
 	CoreMaterial = NexusVisuals::MakeEnergyMaterial(CoreMesh);
 	ScreenMaterial = NexusVisuals::MakeEnergyMaterial(ScreenMesh);
+	if (BaseMesh->GetNumMaterials() > 2)
+	{
+		CapMaterial = NexusVisuals::MakeEnergyMaterial(BaseMesh, 2);
+	}
+	if (GlassMesh->GetStaticMesh() && GlassMesh->GetMaterial(0))
+	{
+		GlassMaterial = GlassMesh->CreateDynamicMaterialInstance(0, GlassMesh->GetMaterial(0));
+	}
 	ApplyVisuals(0.0f);
 
 	if (UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this))
@@ -122,7 +138,7 @@ FVector ANexusPowerNode::GetInteractionFocusPoint() const
 
 FVector ANexusPowerNode::GetApproachLocation() const
 {
-	return GetActorLocation() + GetActorForwardVector() * 170.0f;
+	return GetActorLocation() + GetActorForwardVector() * 270.0f; // in front of the console
 }
 
 void ANexusPowerNode::SetInteractionHighlight(bool bInHighlighted)
@@ -221,8 +237,10 @@ void ANexusPowerNode::ApplyVisuals(float PowerAlpha)
 {
 	const FLinearColor Color = FLinearColor::LerpUsingHSV(InactiveColor, ActiveColor, PowerAlpha);
 	const float HighlightBoost = (bHighlighted && State == ENexusPowerNodeState::Inactive) ? 3.0f : 1.0f;
-	NexusVisuals::SetEnergy(CoreMaterial, Color, FMath::Lerp(0.6f, 14.0f, PowerAlpha) * HighlightBoost);
-	NexusVisuals::SetEnergy(ScreenMaterial, Color, FMath::Lerp(1.5f, 6.0f, PowerAlpha) * HighlightBoost);
+	NexusVisuals::SetEnergy(CoreMaterial, Color, FMath::Lerp(1.0f, 16.0f, PowerAlpha) * HighlightBoost);
+	NexusVisuals::SetEnergy(ScreenMaterial, Color, FMath::Lerp(2.0f, 7.0f, PowerAlpha) * HighlightBoost);
+	NexusVisuals::SetEnergy(CapMaterial, Color, FMath::Lerp(1.0f, 10.0f, PowerAlpha));
+	NexusVisuals::SetEnergy(GlassMaterial, Color, FMath::Lerp(0.3f, 1.2f, PowerAlpha));
 	if (CoreLight)
 	{
 		CoreLight->SetLightColor(Color);

@@ -141,6 +141,8 @@ float m = saturate(lineMask + lineMask2);
 def build_surface_material():
     """World-aligned paneled surface for static environment (graphite/steel/concrete/floor)."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Surface")
+    # Static (baked) meshes use it: without the saved usage flag the game falls back to the default material
+    mat.set_editor_property("used_with_static_lighting", True)
     wp = expr(mat, unreal.MaterialExpressionWorldPosition, -1400, 0)
     n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1400, 150)
     base = vparam(mat, "BaseColor", color(0.04, 0.045, 0.055), -1400, 300)
@@ -176,10 +178,11 @@ def build_character_material():
     """Lit material for anything that moves (characters, armor, drone, props): no world-aligned detail."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Character")
     mat.set_editor_property("used_with_skeletal_mesh", True)
+    mat.set_editor_property("used_with_static_lighting", True)   # also on baked props (crates, supply boxes)
     base = vparam(mat, "BaseColor", color(0.05, 0.06, 0.08), -900, 0)
     metal = sparam(mat, "Metallic", 0.7, -900, 150)
     rough = sparam(mat, "Roughness", 0.4, -900, 250)
-    rim_c = vparam(mat, "RimColor", color(0.1, 0.6, 1.0), -900, 400)
+    rim_c = vparam(mat, "RimColor", color(0.06, 0.32, 1.0), -900, 400)
     rim_s = sparam(mat, "RimStrength", 0.25, -900, 550)
     normal = expr(mat, unreal.MaterialExpressionTextureSampleParameter2D, -900, 700,
                   parameter_name="NormalMap", texture=unreal.load_asset("/Engine/EngineMaterials/FlatNormal"),
@@ -205,7 +208,8 @@ def build_energy_material():
     mat = new_material(ROOT + "/Materials/M_Nexus_Energy")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("used_with_skeletal_mesh", True)
-    c = vparam(mat, "Color", color(0.0, 0.7, 1.0), -900, 0)
+    mat.set_editor_property("used_with_static_lighting", True)   # light strips on baked kit meshes
+    c = vparam(mat, "Color", color(0.05, 0.258, 0.776), -900, 0)   # canonical energy azure #3F8BE4
     i = sparam(mat, "Intensity", 6.0, -900, 150)
     wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 300)
     t = expr(mat, unreal.MaterialExpressionTime, -900, 450)
@@ -225,7 +229,7 @@ def build_portal_material():
     mat.set_editor_property("two_sided", True)
     lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
     t = expr(mat, unreal.MaterialExpressionTime, -900, 150)
-    c = vparam(mat, "Color", color(0.05, 0.55, 1.0), -900, 300)
+    c = vparam(mat, "Color", color(0.06, 0.32, 1.0), -900, 300)
     i = sparam(mat, "Intensity", 6.0, -900, 450)
     s = sparam(mat, "Speed", 0.5, -900, 550)
     rad = sparam(mat, "Radius", 535.0, -900, 650)
@@ -251,6 +255,33 @@ return Color * v * Intensity;
     return mat
 
 
+def build_glass_material():
+    """MAT-GLASS shell for the power-station tube: additive fresnel edge glow plus a fixed vertical highlight.
+    Color/Intensity are driven at runtime (NexusVisuals::SetEnergy), so the glass follows the station state."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_Glass")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    c = vparam(mat, "Color", color(0.05, 0.258, 0.776), -900, 0)
+    i = sparam(mat, "Intensity", 0.6, -900, 150)
+    n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 300)
+    v = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 450)
+    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 600)
+    code = r"""
+float ndv = saturate(abs(dot(normalize(N), normalize(V))));
+float fres = pow(1.0 - ndv, 3.0);
+float a = atan2(LP.y, LP.x);
+float streak = pow(saturate(cos(a - 0.6)), 60.0);
+float bands = 0.75 + 0.25 * sin(LP.z * 0.2);
+return Color * Intensity * (0.05 + fres * 1.2 + streak * 0.5 * bands) + float3(0.55, 0.75, 1.0) * streak * 0.06;
+"""
+    out = custom(mat, code, ["N", "V", "LP", "Color", "Intensity"], F3, -450, 200, "GlassShell")
+    for src, name in ((n, "N"), (v, "V"), (lp, "LP"), (c, "Color"), (i, "Intensity")):
+        link(src, out, name)
+    to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
 def build_holo_material():
     """Animated hologram panel: frame, scanlines and shifting glyph blocks (additive, unlit)."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Holo")
@@ -259,13 +290,15 @@ def build_holo_material():
     mat.set_editor_property("two_sided", True)
     lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
     t = expr(mat, unreal.MaterialExpressionTime, -900, 150)
-    c = vparam(mat, "Color", color(0.1, 0.6, 1.0), -900, 300)
+    c = vparam(mat, "Color", color(0.08, 0.38, 1.0), -900, 300)
     i = sparam(mat, "Intensity", 2.0, -900, 450)
+    size = vparam(mat, "Size", color(300.0, 160.0, 0.0), -900, 600)
+    cells = vparam(mat, "Cells", color(18.0, 9.0, 0.0), -900, 750)
     code = r"""
-float2 uv = float2(LP.y / 300.0 + 0.5, LP.z / 160.0 + 0.5);
+float2 uv = float2(LP.y / max(Size.x, 1.0) + 0.5, LP.z / max(Size.y, 1.0) + 0.5);
 float border = (uv.x < 0.015 || uv.x > 0.985 || uv.y < 0.03 || uv.y > 0.97) ? 1.0 : 0.0;
 float scan = 0.65 + 0.35 * sin(uv.y * 160.0 - T * 6.0);
-float2 grid = uv * float2(18.0, 9.0);
+float2 grid = uv * Cells.xy;
 float2 cell = floor(grid);
 float h = frac(sin(dot(cell + floor(T * 0.7), float2(12.9898, 78.233))) * 43758.5453);
 float2 f = frac(grid);
@@ -275,8 +308,8 @@ float title = step(0.8, uv.y) * step(uv.y, 0.9) * step(0.06, uv.x) * step(uv.x, 
 float v = border * 1.6 + glyph * 0.7 + title * 1.3 + 0.06;
 return Color * v * scan * Intensity;
 """
-    out = custom(mat, code, ["LP", "T", "Color", "Intensity"], F3, -450, 150, "Hologram")
-    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity")):
+    out = custom(mat, code, ["LP", "T", "Color", "Intensity", "Size", "Cells"], F3, -450, 150, "Hologram")
+    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity"), (size, "Size"), (cells, "Cells")):
         link(src, out, name)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
@@ -457,6 +490,25 @@ def part_wedge(length, height, width, mat=0):
     return p
 
 
+def _axis_signs():
+    f = unreal.MathLibrary.get_forward_vector(R(30, 0, 0))   # where local +X goes after a positive pitch
+    r = unreal.MathLibrary.get_right_vector(R(0, 0, 30))     # where local +Y goes after a positive roll
+    return (1.0 if f.z > 0 else -1.0), (1.0 if r.z > 0 else -1.0)
+
+
+PITCH_SIGN, ROLL_SIGN = _axis_signs()
+
+
+def pitch_to(dx, dz):
+    """Pitch (deg) that turns a part's local +X axis toward direction (dx, dz) in the XZ plane"""
+    return PITCH_SIGN * math.degrees(math.atan2(dz, dx))
+
+
+def roll_to(dy, dz):
+    """Roll (deg) that turns a part's local +Y axis toward direction (dy, dz) in the YZ plane"""
+    return ROLL_SIGN * math.degrees(math.atan2(dz, dy))
+
+
 def add(target, part, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
     EDIT.append_mesh(target, part, T(loc, rot, scale))
 
@@ -508,7 +560,7 @@ def save_mesh(mesh, path, materials, lightmap=64, collision="complex"):
 # =============================================================== build steps
 
 def build_materials():
-    log("materials")
+    log("materials (pitch sign {:+.0f}, roll sign {:+.0f})".format(PITCH_SIGN, ROLL_SIGN))
     m = {}
     m["surface"] = build_surface_material()
     m["character"] = build_character_material()
@@ -520,26 +572,41 @@ def build_materials():
 
     mi = ROOT + "/Materials/Instances/"
     S = m["surface"]
-    m["graphite"] = material_instance(mi + "MI_Env_Graphite", S, {"BaseColor": color(0.032, 0.037, 0.048)}, {"Metallic": 0.7, "Roughness": 0.42, "PanelSize": 200})
-    m["steel"] = material_instance(mi + "MI_Env_Steel", S, {"BaseColor": color(0.30, 0.33, 0.38)}, {"Metallic": 0.95, "Roughness": 0.3, "PanelSize": 100, "LineDarken": 0.45})
+    # Style guide (docs/art/STYLE_GUIDE.md): white panels in graphite frames, azure energy, yellow warnings
+    m["graphite"] = material_instance(mi + "MI_Env_Graphite", S, {"BaseColor": color(0.016, 0.020, 0.033)}, {"Metallic": 0.75, "Roughness": 0.4, "PanelSize": 200})
+    m["panel"] = material_instance(mi + "MI_Env_Panel", S, {"BaseColor": color(0.61, 0.644, 0.738)}, {"Metallic": 0.1, "Roughness": 0.45, "PanelSize": 200, "LineDarken": 0.25, "Variation": 0.1})
+    m["steel"] = material_instance(mi + "MI_Env_Steel", S, {"BaseColor": color(0.319, 0.314, 0.402)}, {"Metallic": 0.95, "Roughness": 0.3, "PanelSize": 100, "LineDarken": 0.45})
+    m["stone"] = material_instance(mi + "MI_Env_Stone", S, {"BaseColor": color(0.07, 0.075, 0.105)}, {"Metallic": 0.4, "Roughness": 0.55, "PanelSize": 60, "LineDarken": 0.55, "Variation": 0.45})
+    m["glass_env"] = material_instance(mi + "MI_Env_Glass", S, {"BaseColor": color(0.022, 0.032, 0.063), "EmissiveColor": color(0.03, 0.12, 0.4)},
+                                       {"Metallic": 0.9, "Roughness": 0.08, "PanelSize": 1000, "LineDarken": 0.0, "Variation": 0.0, "EmissiveStrength": 0.12})
     m["concrete"] = material_instance(mi + "MI_Env_Concrete", S, {"BaseColor": color(0.10, 0.105, 0.115)}, {"Metallic": 0.0, "Roughness": 0.82, "PanelSize": 400, "LineDarken": 0.35})
     m["floor"] = material_instance(mi + "MI_Env_Floor", S, {"BaseColor": color(0.022, 0.026, 0.034)}, {"Metallic": 0.55, "Roughness": 0.2, "PanelSize": 200, "LineDarken": 0.7, "Variation": 0.1})
-    m["warning"] = material_instance(mi + "MI_Env_Warning", S, {"BaseColor": color(0.55, 0.30, 0.02)}, {"Metallic": 0.2, "Roughness": 0.55, "PanelSize": 50, "LineDarken": 0.2})
+    m["warning"] = material_instance(mi + "MI_Env_Warning", S, {"BaseColor": color(0.651, 0.451, 0.087)}, {"Metallic": 0.1, "Roughness": 0.5, "PanelSize": 1000, "LineDarken": 0.0, "Variation": 0.05})
     C = m["character"]
-    m["hero_suit"] = material_instance(mi + "MI_Char_HeroSuit", C, {"BaseColor": color(0.008, 0.012, 0.03), "RimColor": color(0.1, 0.55, 1.0)}, {"Metallic": 0.3, "Roughness": 0.6, "RimStrength": 0.05})
-    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", C, {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.2, 0.7, 1.0)}, {"Metallic": 1.0, "Roughness": 0.26, "RimStrength": 0.04})
+    m["hero_suit"] = material_instance(mi + "MI_Char_HeroSuit", C, {"BaseColor": color(0.008, 0.012, 0.03), "RimColor": color(0.06, 0.32, 1.0)}, {"Metallic": 0.3, "Roughness": 0.6, "RimStrength": 0.05})
+    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", C, {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.12, 0.40, 1.0)}, {"Metallic": 1.0, "Roughness": 0.26, "RimStrength": 0.04})
     m["hero_armor_dark"] = material_instance(mi + "MI_Char_HeroArmorDark", C, {"BaseColor": color(0.02, 0.04, 0.10)}, {"Metallic": 0.85, "Roughness": 0.32, "RimStrength": 0.05})
     m["robot_shell"] = material_instance(mi + "MI_Char_RobotShell", C, {"BaseColor": color(0.55, 0.56, 0.58), "RimColor": color(1.0, 0.2, 0.1)}, {"Metallic": 0.35, "Roughness": 0.38, "RimStrength": 0.03})
     m["robot_frame"] = material_instance(mi + "MI_Char_RobotFrame", C, {"BaseColor": color(0.03, 0.03, 0.035)}, {"Metallic": 0.8, "Roughness": 0.5, "RimStrength": 0.05})
     m["dark_metal"] = material_instance(mi + "MI_Char_DarkMetal", C, {"BaseColor": color(0.035, 0.04, 0.05)}, {"Metallic": 0.85, "Roughness": 0.36, "RimStrength": 0.1})
     m["char_steel"] = material_instance(mi + "MI_Char_Steel", C, {"BaseColor": color(0.42, 0.45, 0.5)}, {"Metallic": 1.0, "Roughness": 0.28, "RimStrength": 0.05})
+    # Prop versions of the panel/frame palette (no world-aligned panel lines on small movable props)
+    m["char_panel"] = material_instance(mi + "MI_Char_Panel", C, {"BaseColor": color(0.61, 0.644, 0.738)}, {"Metallic": 0.1, "Roughness": 0.42, "RimStrength": 0.03})
+    m["char_frame"] = material_instance(mi + "MI_Char_Frame", C, {"BaseColor": color(0.016, 0.020, 0.033)}, {"Metallic": 0.75, "Roughness": 0.4, "RimStrength": 0.04})
+    m["red_paint"] = material_instance(mi + "MI_Char_RedPaint", C, {"BaseColor": color(0.44, 0.034, 0.033)}, {"Metallic": 0.2, "Roughness": 0.45, "RimStrength": 0.0})
     E = m["energy"]
-    m["energy_cyan"] = material_instance(mi + "MI_Energy_Cyan", E, {"Color": color(0.0, 0.7, 1.0)}, {"Intensity": 8.0})
+    AZURE = color(0.05, 0.258, 0.776)
+    m["energy_azure"] = material_instance(mi + "MI_Energy_Azure", E, {"Color": AZURE}, {"Intensity": 8.0})
+    material_instance(mi + "MI_Energy_Cyan", E, {"Color": AZURE}, {"Intensity": 8.0})   # legacy asset kept in sync
+    m["energy_cyan"] = m["energy_azure"]   # legacy key: every energy slot uses the canonical azure
+    m["energy_white"] = material_instance(mi + "MI_Energy_White", E, {"Color": color(0.565, 0.768, 0.855)}, {"Intensity": 3.0})
+    m["glass"] = build_glass_material()
     m["energy_red"] = material_instance(mi + "MI_Energy_Red", E, {"Color": color(1.0, 0.05, 0.02)}, {"Intensity": 10.0})
     m["energy_amber"] = material_instance(mi + "MI_Energy_Amber", E, {"Color": color(1.0, 0.45, 0.04)}, {"Intensity": 6.0})
     m["energy_magenta"] = material_instance(mi + "MI_Energy_Magenta", E, {"Color": color(0.9, 0.1, 0.6)}, {"Intensity": 4.0})
     m["holo_src"] = build_holo_material()
-    m["holo"] = material_instance(mi + "MI_Holo_Cyan", m["holo_src"], {"Color": color(0.1, 0.6, 1.0)}, {"Intensity": 2.0})
+    m["holo"] = material_instance(mi + "MI_Holo_Cyan", m["holo_src"], {"Color": color(0.08, 0.38, 1.0)}, {"Intensity": 2.0})
+    m["holo_terminal"] = material_instance(mi + "MI_Holo_Terminal", m["holo_src"], {"Color": color(0.06, 0.30, 0.95), "Size": color(52.0, 88.0, 0.0), "Cells": color(9.0, 16.0, 0.0)}, {"Intensity": 2.5})
     m["holo_magenta"] = material_instance(mi + "MI_Holo_Magenta", m["holo_src"], {"Color": color(0.9, 0.15, 0.65)}, {"Intensity": 1.6})
     return m
 
@@ -554,15 +621,36 @@ def build_environment_meshes(m):
     add(f, part_box(400, 400, 30, 0, 1.5), (0, 0, -15))
     mesh["floor"] = save_mesh(f, env + "SM_Floor_400", [m["floor"]], 64)
 
-    # Wall 400 wide (Y), 40 thick (X), 500 tall, base at z=0, with ribs, kick plate, cornice and a light strip
+    # Wall module v2 (spec ENV-01a): 400 W (Y) x 40 D (X) x 500 H, base at z=0, identical on both faces.
+    # White inset panels (MAT-ENV-PANEL) inside a graphite frame (MAT-ENV-FRAME), azure strip in the mid rail.
+    # Slots: 0 graphite frame, 1 energy, 2 white panel (3 dark glass in the window variant)
+    def wall_frame(w):
+        add(w, part_box(30, 400, 500, 0, 1), (0, 0, 250))                     # core
+        for y in (-185, 185):
+            add(w, part_box(40, 30, 500, 0, 2), (0, y, 250))                  # stiles (adjacent modules form a 60 cm frame)
+        for z in (15, 300, 485):
+            add(w, part_box(40, 400, 30, 0, 2), (0, 0, z))                    # kick rail, mid rail, top rail
+        for sx in (-1, 1):
+            add(w, part_box(4, 332, 254, 2, 2), (sx * 16, 0, 157.5))          # lower white panel (recessed 2 cm)
+            add(w, part_box(2, 340, 4, 1), (sx * 20.5, 0, 300))               # azure strip on the mid rail
+
     w = dm()
-    add(w, part_box(40, 400, 500, 0, 2), (0, 0, 250))
-    add(w, part_box(56, 400, 40, 0, 3), (0, 0, 20))
-    add(w, part_box(56, 400, 30, 0, 3), (0, 0, 485))
-    for y in (-190, 190):
-        add(w, part_box(60, 20, 500, 0, 4), (0, y, 250))
-    add(w, part_box(6, 360, 6, 1), (23, 0, 300))
-    mesh["wall"] = save_mesh(w, env + "SM_Wall_400", [m["graphite"], m["energy_cyan"]], 128)
+    wall_frame(w)
+    for sx in (-1, 1):
+        add(w, part_box(4, 332, 154, 2, 2), (sx * 16, 0, 392.5))              # upper white panel
+    mesh["wall"] = save_mesh(w, env + "SM_Wall_400", [m["graphite"], m["energy_cyan"], m["panel"]], 128)
+
+    # Window variant (spec ENV-01b): the upper panel becomes a 300 x 130 dark glass window with an azure sill light
+    ww = dm()
+    wall_frame(ww)
+    for sx in (-1, 1):
+        add(ww, part_box(4, 332, 12, 2, 1), (sx * 16, 0, 464))                # panel strips around the window
+        add(ww, part_box(4, 332, 12, 2, 1), (sx * 16, 0, 322))
+        for sy in (-1, 1):
+            add(ww, part_box(4, 16, 130, 2, 1), (sx * 16, sy * 158, 393))
+        add(ww, part_box(3, 300, 130, 3), (sx * 14.5, 0, 393))                # recessed glass
+        add(ww, part_box(1.5, 296, 2, 1), (sx * 16.5, 0, 329.5))              # sill light
+    mesh["wall_window"] = save_mesh(ww, env + "SM_Wall_Window_400", [m["graphite"], m["energy_cyan"], m["panel"], m["glass_env"]], 128)
 
     # Pillar
     p = dm()
@@ -577,22 +665,34 @@ def build_environment_meshes(m):
     add(b, part_box(50, 400, 60, 0, 3))
     mesh["beam"] = save_mesh(b, env + "SM_Beam_400", [m["steel"]], 32)
 
-    # Railing 400 along Y, 110 high
+    # Railing v2 (spec ENV-04): 400 along Y, 110 high. Posts every 100, rounded top rail, dark glass mid panel,
+    # azure strip under the rail. Slots: 0 steel, 1 energy, 2 dark glass
     r = dm()
     for y in (-195, -100, 0, 100, 195):
-        add(r, part_box(8, 8, 110, 0, 1), (0, y, 55))
-    add(r, part_box(10, 400, 8, 0, 1), (0, 0, 110))
-    add(r, part_box(6, 400, 5, 0, 1), (0, 0, 60))
-    add(r, part_box(3, 390, 3, 1), (0, 0, 104))
-    mesh["railing"] = save_mesh(r, env + "SM_Railing_400", [m["steel"], m["energy_cyan"]], 32)
+        add(r, part_box(6, 6, 104, 0, 1), (0, y, 52))
+    add(r, part_cyl(4.5, 400, 12, 0, 0), (0, 0, 108), (0, 0, 90))
+    add(r, part_box(6, 400, 5, 0, 1), (0, 0, 22))
+    add(r, part_box(2, 388, 66, 2), (0, 0, 60))
+    add(r, part_box(3, 390, 2, 1), (0, 0, 101))
+    mesh["railing"] = save_mesh(r, env + "SM_Railing_400", [m["steel"], m["energy_cyan"], m["glass_env"]], 32)
 
-    # Stairs: 12 steps x 25 cm rise x 40 cm run, 400 wide, ascending toward +X, base at z=0
+    # Stairs v2 (spec ENV-04): 12 steps x 25 rise x 40 run, 400 wide, ascending toward +X, base at z=0.
+    # Graphite risers, white treads with azure nosing strips, steel stringers and handrails. Visual only:
+    # collision comes from SM_Stairs_300_Ramp (project rule: all stairs use ramp collision).
+    # Slots: 0 graphite, 1 energy, 2 white panel, 3 steel
     s = dm()
     for i in range(12):
-        add(s, part_box(40, 400, (i + 1) * 25, 0, 1), (i * 40 + 20, 0, (i + 1) * 25 * 0.5))
-    for y in (-196, 196):
-        add(s, part_box(560, 4, 4, 1), (240, y, 190), (-32, 0, 0))
-    mesh["stairs"] = save_mesh(s, env + "SM_Stairs_300", [m["graphite"], m["energy_cyan"]], 64, "none")
+        top = (i + 1) * 25.0
+        add(s, part_box(40, 400, top, 0, 1), (i * 40 + 20, 0, top * 0.5))
+        add(s, part_box(37, 384, 1.0, 2), (i * 40 + 21.5, 0, top + 0.5))      # white tread inlay
+        add(s, part_box(1.2, 384, 2.5, 1), (i * 40 + 0.6, 0, top - 2.0))      # azure nosing on the riser lip
+    slope = pitch_to(480.0, 300.0)
+    for sy in (-1, 1):
+        add(s, part_box(566, 8, 34, 3, 1), (240, sy * 204, 128), (slope, 0, 0))          # stringers
+        for x, top in ((20, 25), (260, 175), (460, 300)):
+            add(s, part_box(5, 5, 95, 3, 1), (x, sy * 192, top + 47.5))                 # handrail posts
+        add(s, part_box(520, 5, 5, 3, 1.5), (240, sy * 192, 257.5), (pitch_to(440.0, 275.0), 0, 0))   # handrail
+    mesh["stairs"] = save_mesh(s, env + "SM_Stairs_300", [m["graphite"], m["energy_cyan"], m["panel"], m["steel"]], 64, "none")
 
     # Invisible ramp collision for the stairs (smooth 32 deg slope; reliable step-up for characters and NavMesh)
     # A 20 cm slab tilted up 32 deg whose top face runs from (0,0,0) to (480,0,300) (stairs foot to deck edge)
@@ -600,7 +700,7 @@ def build_environment_meshes(m):
     angle = math.degrees(math.atan2(300.0, 480.0))
     slope_len = math.hypot(480.0, 300.0) + 40.0
     nx, nz = -math.sin(math.radians(angle)), math.cos(math.radians(angle))
-    add(rp, part_box(slope_len, 400, 20, 0), (240.0 - nx * 10.0, 0.0, 150.0 - nz * 10.0), (angle, 0, 0))
+    add(rp, part_box(slope_len, 400, 20, 0), (240.0 - nx * 10.0, 0.0, 150.0 - nz * 10.0), (pitch_to(480.0, 300.0), 0, 0))
     mesh["stairs_ramp"] = save_mesh(rp, env + "SM_Stairs_300_Ramp", [m["energy_amber"]], 16)
 
     # Round platform r=1200, top at z=0, with an energy rim
@@ -609,11 +709,41 @@ def build_environment_meshes(m):
     add(d, part_torus(1195, 6, 64, 6, 1), (0, 0, 0))
     mesh["platform"] = save_mesh(d, env + "SM_Platform_Round", [m["floor"], m["energy_cyan"]], 256)
 
-    # Crate 120
-    c = dm()
-    add(c, part_box(120, 120, 120, 0, 6), (0, 0, 60))
-    add(c, part_box(124, 90, 6, 1), (0, 0, 92))
-    mesh["crate"] = save_mesh(c, env + "SM_Crate_120", [m["dark_metal"], m["energy_cyan"]], 32, "box")
+    # Supply crates (spec PR-03): navy body, 8 chamfered steel corner caps, raised lid rim, azure band.
+    # Slots: 0 navy, 1 steel, 2 energy
+    def crate(dx, dy, dz):
+        c = dm()
+        add(c, part_box(dx, dy, dz, 0, 3), (0, 0, dz * 0.5))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for z in (11, dz - 11):
+                    add(c, part_box(22, 22, 22, 1, 3), (sx * (dx * 0.5 - 10), sy * (dy * 0.5 - 10), z))
+        for sx in (-1, 1):                                                       # lid rim
+            add(c, part_box(4, dy - 44, 3, 1, 0.5), (sx * (dx * 0.5 - 4), 0, dz + 1))
+        for sy in (-1, 1):
+            add(c, part_box(dx - 44, 4, 3, 1, 0.5), (0, sy * (dy * 0.5 - 4), dz + 1))
+        for sx in (-1, 1):                                                       # azure band, front and back
+            add(c, part_box(2, dy - 50, 5, 2), (sx * (dx * 0.5 + 0.5), 0, dz * 0.62))
+        return c
+
+    mesh["crate"] = save_mesh(crate(120, 120, 120), env + "SM_Crate_120", [m["hero_armor_dark"], m["char_steel"], m["energy_cyan"]], 32, "box")
+    mesh["crate_long"] = save_mesh(crate(80, 120, 70), env + "SM_Crate_Long", [m["hero_armor_dark"], m["char_steel"], m["energy_cyan"]], 32, "box")
+
+    # Supply box (spec PR-04): 90 W x 60 D x 55 H gunmetal case, end handles, raised yellow chevron on the front.
+    # Slots: 0 graphite, 1 steel, 2 warning yellow
+    sb = dm()
+    add(sb, part_box(60, 90, 50, 0, 4), (0, 0, 25))
+    add(sb, part_box(62, 92, 5, 1, 1), (0, 0, 41))                              # lid band
+    for sy in (-1, 1):
+        add(sb, part_box(26, 5, 5, 1, 1.5), (0, sy * 48, 36))                   # end handles
+        for sx in (-1, 1):
+            add(sb, part_box(4, 4, 8, 1), (sx * 11, sy * 46.5, 32))
+    for sy, d in ((-1, 1), (1, -1)):                                            # "^" chevron, both long faces
+        for sx in (-1, 1):
+            add(sb, part_box(1.5, 24, 6, 2), (sx * 30.6, sy * 8.5, 24), (0, 0, roll_to(1.0, d * 0.75)))
+    for sx in (-1, 1):
+        add(sb, part_box(1.5, 40, 3, 2), (sx * 30.6, 0, 12))
+    mesh["supply_box"] = save_mesh(sb, env + "SM_SupplyBox", [m["graphite"], m["char_steel"], m["warning"]], 32, "box")
 
     # Cover barrier 300x80x120 with warning stripe
     bar = dm()
@@ -659,6 +789,52 @@ def build_environment_meshes(m):
     hs = dm()
     add(hs, part_box(4, 300, 160, 0))
     mesh["holo"] = save_mesh(hs, env + "SM_HoloSign", [m["holo"]], 16, "none")
+
+    # Corridor rib frame (spec ENV-02, reduced: ribs over the v2 panel walls instead of full arch modules so the
+    # station alcove opening stays clear). Spans y +/-400, 30 thick along the corridor, top beam under the ceiling.
+    # Slots: 0 graphite, 1 energy
+    cr = dm()
+    for sy in (-1, 1):
+        add(cr, part_box(30, 30, 440, 0, 2), (0, sy * 385, 220))                                   # leg
+        add(cr, part_box(30, 113, 30, 0, 2), (0, sy * 345, 480), (0, 0, roll_to(-sy * 80.0, 80.0)))  # chamfer
+        add(cr, part_box(4, 3, 380, 1), (0, sy * 368.5, 230))                                      # leg inner strip
+        add(cr, part_box(4, 100, 3, 1), (0, sy * 333.3, 468.3), (0, 0, roll_to(-sy * 80.0, 80.0)))  # chamfer strip
+    add(cr, part_box(30, 610, 30, 0, 2), (0, 0, 515))
+    add(cr, part_box(4, 560, 3, 1), (0, 0, 498.5))
+    mesh["corridor_rib"] = save_mesh(cr, env + "SM_Corridor_Rib", [m["graphite"], m["energy_cyan"]], 64)
+
+    # Floor edge trim (spec ENV-05): 400 along Y, 30 wide, 2 high; yellow diagonal warning stripes. No collision.
+    fe = dm()
+    add(fe, part_box(30, 400, 1.5, 0), (0, 0, 0.75))
+    for k in range(8):
+        add(fe, part_box(18, 22, 0.8, 1), (0, -175 + k * 50, 1.8), (0, 45, 0))
+    mesh["floor_edge"] = save_mesh(fe, env + "SM_Floor_Edge_400", [m["graphite"], m["warning"]], 32, "none")
+
+    # Chevron barrier (spec ENV-05): 200 W x 40 D x 90 H, yellow chevrons as geometry on both faces
+    cb = dm()
+    add(cb, part_box(40, 200, 86, 0, 3), (0, 0, 47))
+    add(cb, part_box(46, 206, 8, 0, 1), (0, 0, 4))
+    for sx in (-1, 1):
+        for y0 in (-85, -40, 5, 50):
+            add(cb, part_box(1.5, 42, 12, 1), (sx * 20.6, y0 + 15, 60), (0, 0, roll_to(30.0, -30.0)))
+            add(cb, part_box(1.5, 42, 12, 1), (sx * 20.6, y0 + 15, 30), (0, 0, roll_to(30.0, 30.0)))
+    mesh["chevron_barrier"] = save_mesh(cb, env + "SM_Chevron_Barrier", [m["graphite"], m["warning"]], 32, "box")
+
+    # Control panel (spec PR-10): 110 W x 60 D x 150 H desk console, sloped deck, two upright screens. +X = front.
+    # Slots: 0 graphite, 1 white panel, 2 energy
+    cp = dm()
+    add(cp, part_box(50, 110, 80, 0, 2), (-5, 0, 40))
+    for sy in (-1, 1):
+        add(cp, part_box(46, 2, 66, 1, 0.5), (-5, sy * 56, 40))                   # white side trims
+    deck = pitch_to(1.0, -0.36)
+    add(cp, part_box(42, 106, 6, 1, 1), (12, 0, 86), (deck, 0, 0))                # sloped white deck
+    add(cp, part_box(30, 84, 1.0, 0), (13, 0, 89.4), (deck, 0, 0))                # dark keyboard field
+    tilt = pitch_to(math.cos(math.radians(8)), math.sin(math.radians(8)))
+    for sy in (-1, 1):
+        add(cp, part_box(6, 50, 36, 0, 1.5), (-22, sy * 27, 122), (tilt, 0, 0))   # screen housings
+        add(cp, part_box(1.5, 44, 30, 2), (-18.6, sy * 27, 122.5), (tilt, 0, 0))  # screens
+        add(cp, part_box(8, 8, 26, 0, 1), (-24, sy * 27, 92))                     # screen stands
+    mesh["control_panel"] = save_mesh(cp, env + "SM_ControlPanel", [m["graphite"], m["panel"], m["energy_cyan"]], 32)
 
     # Invisible blocker (hidden in game by the level builder)
     bl = dm()
@@ -712,70 +888,126 @@ def build_gameplay_meshes(m):
     gp = ROOT + "/Interactables/"
     mesh = {}
 
-    # Power node
+    # Power station v2 (spec PR-01). Pivot at the base center, +X faces the console.
+    # Base: stepped tiers, steel edge bands, 4 tube ribs, collars, tapered cap. Slots: 0 frame, 1 steel, 2 cap light
     nb = dm()
-    add(nb, part_cyl(72, 95, 8, 0, 4, BASE))
-    add(nb, part_cyl(80, 12, 8, 1, 0, BASE), (0, 0, 0))
-    add(nb, part_box(50, 110, 90, 0, 4), (52, 0, 45))
-    add(nb, part_box(4, 96, 4, 1), (78, 0, 86))
-    for a in range(0, 360, 90):
-        x, y = math.cos(math.radians(a + 45)) * 60, math.sin(math.radians(a + 45)) * 60
-        add(nb, part_box(14, 14, 230, 0, 2), (x, y, 210))
-    add(nb, part_cyl(70, 14, 8, 0, 2), (0, 0, 330))
-    mesh["node_base"] = save_mesh(nb, gp + "SM_Node_Base", [m["dark_metal"], m["energy_cyan"]], 0)
+    for r, z in ((75, 0), (65, 12), (55, 24)):
+        add(nb, part_cyl(r, 12, 40, 0, 1.0, BASE), (0, 0, z))
+        add(nb, part_cyl(r + 0.6, 1.6, 40, 1, 0, BASE), (0, 0, z + 9.5))
+    for a in (45, 135, 225, 315):
+        add(nb, part_box(6, 6, 190, 1, 1), (math.cos(math.radians(a)) * 36, math.sin(math.radians(a)) * 36, 131))
+    add(nb, part_cyl(40, 10, 40, 1, 1, BASE), (0, 0, 36))
+    add(nb, part_cyl(40, 10, 40, 1, 1, BASE), (0, 0, 216))
+    add(nb, part_cone(45, 35, 34, 40, 0), (0, 0, 226))
+    add(nb, part_torus(44.5, 2.5, 40, 6, 2), (0, 0, 238))
+    add(nb, part_cyl(28, 2, 32, 2, 0, BASE), (0, 0, 259.5))
+    mesh["node_base"] = save_mesh(nb, gp + "SM_Node_Base", [m["char_frame"], m["char_steel"], m["energy_cyan"]], 0)
 
-    nc = dm()
-    add(nc, part_cyl(26, 150, 24, 0, 0, BASE))
+    nc = dm()   # energy column (runtime-driven), r 17, 180 tall
+    add(nc, part_cyl(17, 180, 24, 0, 0, BASE))
     mesh["node_core"] = save_mesh(nc, gp + "SM_Node_Core", [m["energy_cyan"]], 0, "box")
 
-    nr = dm()
-    add(nr, part_torus(50, 5, 32, 8, 0))
+    ng = dm()   # glass tube shell, r 35, 190 tall (MAT-GLASS, runtime-driven)
+    add(ng, part_cyl(35, 190, 40, 0, 0, BASE))
+    mesh["node_glass"] = save_mesh(ng, gp + "SM_Node_Glass", [m["glass"]], 0, "none")
+
+    nr = dm()   # ring band, Ø86, counter-rotates when powered
+    add(nr, part_torus(43, 3, 40, 6, 0))
     for a in range(0, 360, 90):
-        add(nr, part_box(12, 12, 12, 0, 1), (math.cos(math.radians(a)) * 50, math.sin(math.radians(a)) * 50, 0))
+        add(nr, part_box(8, 8, 9, 0, 1), (math.cos(math.radians(a)) * 43, math.sin(math.radians(a)) * 43, 0))
     mesh["node_ring"] = save_mesh(nr, gp + "SM_Node_Ring", [m["char_steel"]], 0, "none")
 
-    ns = dm()
-    add(ns, part_box(3, 56, 38, 0))
+    # Console (component at +X 110): pedestal, sloped deck at 35 deg facing +X, white bezel for the round screen.
+    # The screen component sits at console-local (13, 0, 101); the deck top face is 1 cm under it. Slots: 0 frame, 1 white
+    co = dm()
+    add(co, part_box(40, 60, 85, 0, 2), (0, 0, 42.5))
+    add(co, part_box(48, 66, 6, 0, 1), (0, 0, 3))
+    for sy in (-1, 1):
+        add(co, part_box(30, 1.5, 60, 1, 0.5), (0, sy * 30.5, 45))
+    deck = pitch_to(math.cos(math.radians(35)), -math.sin(math.radians(35)))
+    nx, nz = math.sin(math.radians(35)), math.cos(math.radians(35))
+    sx_, sz_ = 13.0, 101.0
+    add(co, part_box(50, 70, 8, 0, 1.5), (sx_ - nx * 5.0, 0, sz_ - nz * 5.0), (deck, 0, 0))
+    add(co, part_box(14, 60, 19, 0, 1), (-13, 0, 94.5))
+    add(co, part_torus(19.5, 2.0, 40, 6, 1), (sx_ - nx * 0.5, 0, sz_ - nz * 0.5), (deck, 0, 0))
+    mesh["node_console"] = save_mesh(co, gp + "SM_Node_Console", [m["char_frame"], m["char_panel"]], 0)
+
+    ns = dm()   # round screen Ø36, lies flat (normal +Z); the C++ component pitches it onto the deck
+    add(ns, part_cyl(18, 1.5, 40, 0, 0))
     mesh["node_screen"] = save_mesh(ns, gp + "SM_Node_Screen", [m["energy_cyan"]], 0, "none")
 
-    # Terminal
+    # Info terminal v2 (spec PR-02): tall kiosk, head tilted back 8 deg; the portrait screen component sits at
+    # (19, 0, 135). Slots: 0 frame, 1 white trims, 2 azure status light, 3 amber status light
     tb = dm()
-    add(tb, part_box(70, 70, 6, 0, 1), (0, 0, 3))
-    add(tb, part_box(30, 44, 104, 0, 3), (-6, 0, 58))
-    add(tb, part_box(20, 78, 56, 0, 3), (0, 0, 128), (-15, 0, 0))
-    mesh["terminal"] = save_mesh(tb, gp + "SM_Terminal_Body", [m["dark_metal"]], 0)
+    add(tb, part_box(50, 70, 6, 0, 1.5), (0, 0, 3))
+    add(tb, part_box(26, 44, 74, 0, 2), (-2, 0, 43))
+    add(tb, part_box(30, 52, 8, 0, 1.5), (-1, 0, 80))
+    head = pitch_to(math.cos(math.radians(8)), math.sin(math.radians(8)))
+    add(tb, part_box(32, 60, 115, 0, 2.5), (2.5, 0, 135), (head, 0, 0))
+    for sy in (-1, 1):
+        add(tb, part_box(24, 1.5, 100, 1, 0.5), (0.5, sy * 30.6, 135), (head, 0, 0))
+    add(tb, part_box(4, 30, 20, 1, 1), (11.5, 0, 56), (pitch_to(math.cos(math.radians(20)), math.sin(math.radians(20))), 0, 0))
+    add(tb, part_box(1.5, 4, 2.5, 2), (11.5, -8, 72))
+    add(tb, part_box(1.5, 4, 2.5, 3), (11.5, 8, 72))
+    mesh["terminal"] = save_mesh(tb, gp + "SM_Terminal_Body", [m["char_frame"], m["char_panel"], m["energy_cyan"], m["energy_amber"]], 0)
 
-    ts = dm()
-    add(ts, part_box(3, 66, 44, 0))
-    mesh["terminal_screen"] = save_mesh(ts, gp + "SM_Terminal_Screen", [m["energy_cyan"]], 0, "none")
+    ts = dm()   # portrait screen 52 x 88
+    add(ts, part_box(3, 52, 88, 0))
+    mesh["terminal_screen"] = save_mesh(ts, gp + "SM_Terminal_Screen", [m["holo_terminal"]], 0, "none")
 
     lf = dm()
     add(lf, part_box(70, 18, 8, 0, 1))
     mesh["fixture"] = save_mesh(lf, gp + "SM_Light_Fixture", [m["energy_cyan"]], 0, "none")
 
-    # Gateway (ring in the YZ plane, centered at origin; local +X faces the player)
+    # Gateway v2 (spec FX-01). Local +X faces the player; the ring stands in the YZ plane centered at the actor's
+    # RingCenterHeight (720). Threshold platform top at z 150 (ANexusGateway::ThresholdHeight).
     gw = ROOT + "/Environment/Gateway/"
-    gb = dm()
-    for i, (r, h) in enumerate(((1150, 25), (1000, 25), (850, 25))):
-        add(gb, part_cyl(r, h, 48, 0, 2, BASE), (0, 0, i * 25))
-    for y in (-1000, 1000):
-        add(gb, part_box(260, 220, 1900, 0, 10), (0, y, 950))
-        add(gb, part_box(6, 30, 1600, 1), (131, y, 950))
-        add(gb, part_cone(150, 20, 600, 4, 0), (0, y, 1900))
-    mesh["gate_base"] = save_mesh(gb, gw + "SM_Gate_Base", [m["dark_metal"], m["energy_cyan"]], 0)
+    TH = 150.0
+    gb = dm()   # platform x -350..410, y +/-700, plus the two flanking pylons. Slots: 0 graphite, 1 energy, 2 white, 3 stone
+    add(gb, part_box(760, 1400, TH, 0, 3), (30, 0, TH * 0.5))
+    add(gb, part_box(720, 1360, 1.0, 2), (30, 0, TH + 0.5))
+    add(gb, part_box(4, 1000, 3, 1), (412, 0, TH - 4))
+    for sy in (-1, 1):
+        add(gb, part_box(4, 180, 3, 1), (412, sy * 600, TH - 30))
+        add(gb, part_box(260, 220, 1900, 3, 10), (0, sy * 1000, 950))
+        add(gb, part_box(6, 30, 1600, 1), (131, sy * 1000, 950))
+        add(gb, part_cone(150, 20, 600, 4, 3), (0, sy * 1000, 1900))
+    mesh["gate_base"] = save_mesh(gb, gw + "SM_Gate_Base", [m["graphite"], m["energy_cyan"], m["panel"], m["stone"]], 0)
 
+    st = dm()   # front stairs (visual; the actor's hidden ramp box carries the player): 5 steps x 60 run, 1020 wide
+    for i in range(5):
+        top = (i + 1) * 25.0
+        x0, x1 = 710.0 - 60.0 * (i + 1), 710.0 - 60.0 * i
+        add(st, part_box(x1 - x0, 1020, top, 0, 1), ((x0 + x1) * 0.5, 0, top * 0.5))
+        add(st, part_box(56, 980, 1.0, 2), ((x0 + x1) * 0.5 - 1.0, 0, top + 0.5))
+        add(st, part_box(1.2, 980, 2.5, 1), (x1 + 0.6, 0, top - 2.0))
+    mesh["gate_stairs"] = save_mesh(st, gw + "SM_Gate_Stairs", [m["graphite"], m["energy_cyan"], m["panel"]], 0, "none")
+
+    # Block ring: 20 irregular stone blocks (varied size, +/-8 deg jitter) with recessed azure gap lights.
+    # Inner faces stay >= 545 so the separate inner rim light (r 538) reads in front of them. Slots: 0 stone, 1 energy
+    import random
+    rng = random.Random(1138)
     fr = dm()
-    add(fr, part_torus(600, 55, 64, 12, 0), rot=(90, 0, 0))
-    add(fr, part_torus(690, 16, 64, 8, 0), rot=(90, 0, 0))
-    for i in range(12):
-        a = i * 30.0
-        y, z = math.cos(math.radians(a)) * 600, math.sin(math.radians(a)) * 600
-        add(fr, part_box(150, 190, 110, 0, 6), (0, y, z), (0, 0, a))
-        add(fr, part_box(152, 40, 20, 1), (0, y * 1.08, z * 1.08), (0, 0, a))
-    mesh["gate_frame"] = save_mesh(fr, gw + "SM_Gate_Frame", [m["char_steel"], m["energy_cyan"]], 0)
+    add(fr, part_torus(612, 60, 64, 10, 0), rot=(90, 0, 0))
+    count = 20
+    angles = [(i + rng.uniform(-0.15, 0.15)) * 360.0 / count for i in range(count)]
+    for a in angles:
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        radial, tang, depth = rng.uniform(140, 168), rng.uniform(125, 178), rng.uniform(200, 240)
+        rc = 547.0 + radial * 0.5 + rng.uniform(0, 6)
+        rot = (rng.uniform(-3, 3), rng.uniform(-3, 3), roll_to(ca, sa) + rng.uniform(-8, 8))
+        add(fr, part_box(depth, radial, tang, 0, 6), (rng.uniform(-8, 8), ca * rc, sa * rc), rot)
+    for k in range(count):
+        a0, a1 = angles[k], angles[(k + 1) % count] + (360.0 if k == count - 1 else 0.0)
+        am = math.radians((a0 + a1) * 0.5)
+        add(fr, part_box(160, 110, 12, 1), (0, math.cos(am) * 615, math.sin(am) * 615), (0, 0, roll_to(math.cos(am), math.sin(am))))
+    mesh["gate_frame"] = save_mesh(fr, gw + "SM_Gate_Frame", [m["stone"], m["energy_cyan"]], 0)
 
-    ir = dm()
-    add(ir, part_torus(540, 13, 64, 8, 0), rot=(90, 0, 0))
+    ir = dm()   # inner rim light (rotates; small blocks make the motion readable)
+    add(ir, part_torus(538, 9, 96, 8, 0), rot=(90, 0, 0))
+    for k in range(12):
+        a = math.radians(k * 30.0)
+        add(ir, part_box(16, 14, 30, 0), (0, math.cos(a) * 538, math.sin(a) * 538), (0, 0, roll_to(math.cos(a), math.sin(a))))
     mesh["gate_inner"] = save_mesh(ir, gw + "SM_Gate_InnerRing", [m["energy_cyan"]], 0, "none")
 
     pd = dm()
@@ -785,6 +1017,25 @@ def build_gameplay_meshes(m):
     bc = dm()
     add(bc, part_cyl(30, 9000, 12, 0, 0, BASE))
     mesh["gate_beacon"] = save_mesh(bc, gw + "SM_Gate_Beacon", [m["energy_cyan"]], 0, "none")
+
+    # Health pack (spec PR-05): white hard case 50 W x 25 D x 40 H, raised red crosses, red side grips, steel handle.
+    # Pivot at the base center. Slots: 0 white, 1 red paint, 2 steel
+    hp = dm()
+    add(hp, part_box(25, 50, 34, 0, 4), (0, 0, 17))
+    add(hp, part_box(25.6, 50.6, 2, 2, 0.5), (0, 0, 25))
+    add(hp, part_box(6, 22, 4, 2, 1.5), (0, 0, 39))
+    for sy in (-1, 1):
+        add(hp, part_box(5, 4, 6, 2), (0, sy * 10, 36))
+        add(hp, part_box(16, 3, 20, 1, 1), (0, sy * 25.5, 15))
+    for sx in (-1, 1):
+        add(hp, part_box(1.5, 16, 5, 1), (sx * 12.9, 0, 14))
+        add(hp, part_box(1.5, 5, 16, 1), (sx * 12.9, 0, 14))
+    mesh["health_pack"] = save_mesh(hp, gp + "SM_HealthPack", [m["char_panel"], m["red_paint"], m["char_steel"]], 0, "none")
+
+    pr = dm()   # glow ring under pickups (lies flat)
+    add(pr, part_torus(38, 2.0, 40, 6, 0))
+    add(pr, part_torus(26, 1.2, 32, 6, 0))
+    mesh["pickup_ring"] = save_mesh(pr, gp + "SM_Pickup_Ring", [m["energy_white"]], 0, "none")
 
     # Drone parts (pivot at body center; +X forward)
     dr = ROOT + "/Characters/Enemies/Drone/"
@@ -1023,6 +1274,11 @@ def build_data_asset(m, env, gp, sounds, att):
     set_("node_core_mesh", gp["node_core"])
     set_("node_ring_mesh", gp["node_ring"])
     set_("node_screen_mesh", gp["node_screen"])
+    set_("node_console_mesh", gp["node_console"])
+    set_("node_glass_mesh", gp["node_glass"])
+    set_("gateway_stairs_mesh", gp["gate_stairs"])
+    set_("health_pack_mesh", gp["health_pack"])
+    set_("pickup_ring_mesh", gp["pickup_ring"])
     set_("gateway_base_mesh", gp["gate_base"])
     set_("gateway_frame_mesh", gp["gate_frame"])
     set_("gateway_inner_ring_mesh", gp["gate_inner"])
@@ -1042,6 +1298,7 @@ def build_data_asset(m, env, gp, sounds, att):
         ("drone_hover", "SW_Drone_Hover_Loop"), ("laser_charge", "SW_Laser_Charge"), ("laser_fire", "SW_Laser_Fire"),
         ("robot_alert", "SW_Robot_Alert"), ("enemy_hit", "SW_Enemy_Hit"), ("enemy_destroyed", "SW_Enemy_Destroyed"),
         ("player_hit", "SW_Player_Hit"), ("dodge", "SW_Dodge"), ("punch_swing", "SW_Punch_Swing"),
+        ("pickup_sound", "SW_Pickup_Health"),
     ):
         set_(field, s(name))
     EAL.save_loaded_asset(da)

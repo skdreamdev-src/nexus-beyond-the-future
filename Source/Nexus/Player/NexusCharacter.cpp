@@ -69,7 +69,7 @@ ANexusCharacter::ANexusCharacter()
 		Light->SetAttenuationRadius(180.0f);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
 		Light->SetIntensity(0.0f);
-		Light->SetLightColor(FLinearColor(0.1f, 0.7f, 1.0f));
+		Light->SetLightColor(FLinearColor(0.15f, 0.42f, 1.0f));
 		return Light;
 	};
 	GauntletLightLeft = MakeGauntletLight(TEXT("GauntletLightLeft"), TEXT("hand_l"));

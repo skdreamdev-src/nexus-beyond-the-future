@@ -61,3 +61,17 @@ See the door entry in [PR-03_Props.md](PR-03_Props.md). Standalone window frame 
 | References | `E__power_station_chamber` |
 | Form | Stepped circular dais (3 tiers); a thick glass column with an energy core; two horizontal halo rings around the column at 6 m and 9 m; a crown cap. Visual match to PR-01 at monumental scale |
 | States | Dim until 2/3, bright at 3/3 (new: hook to the objective subsystem like `ANexusPoweredLight`) |
+
+## Status (2026-11-26)
+
+| Spec | Status |
+|---|---|
+| ENV-01a `SM_Wall_400` | Built (version 2). Kept 40 deep, not 50, so the existing layout still fits |
+| ENV-01b `SM_Wall_Window_400` | Built. Used for every 2nd corridor module and every 3rd bay module |
+| ENV-01c door module | Not built |
+| ENV-02 corridor | **Reduced:** `SM_Corridor_Rib` frames (graphite, azure inner edge) stand over the v2 walls instead of full arch modules, so the station ALPHA opening stays clear |
+| ENV-04 stairs and railing | Built: `SM_Stairs_300` version 2 (white treads, azure nosings, handrails) and `SM_Railing_400` version 2 (dark glass panel, azure strip) |
+| ENV-05 edge trim and barrier | Built: `SM_Floor_Edge_400` (plaza perimeter) and `SM_Chevron_Barrier` (beside the gateway stairs) |
+| ENV-06 reactor | Version 1 (Phase C) |
+
+Known issue: Lightmass reports 1.9–2.9 % lightmap-UV overlap on the wall modules. No artifacts are visible in the baked captures.

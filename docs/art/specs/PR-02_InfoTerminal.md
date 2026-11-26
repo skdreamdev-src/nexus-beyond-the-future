@@ -43,3 +43,12 @@ Readable story terminals. It must invite interaction: a lit portrait screen at e
 | Version 1 | Required |
 |---|---|
 | Low pedestal; small landscape screen at 128 cm | Tall portrait kiosk |
+
+## Status (2026-11-26): version 2 built
+
+| Part | Asset |
+|---|---|
+| Kiosk body | `SM_Terminal_Body`, about 192 cm tall, head tilted back 8° |
+| Portrait screen, 52 × 88 | `SM_Terminal_Screen` with `MI_Holo_Terminal`: title bar, text rows and scanlines, driven amber or azure by `ANexusInfoTerminal` |
+
+Measured deviation: the screen center is at 135 cm, not 140. Capture: `Terminal_ThreeQuarter.png`.

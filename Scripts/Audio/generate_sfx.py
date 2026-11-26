@@ -158,6 +158,14 @@ def sfx_checkpoint():
     return mix(*[(offset(env(tone(lambda t, f=f: f, 0.5), 0.004, 0.45), d), 0.6) for f, d in notes])
 
 
+def sfx_pickup_health():
+    """Soft rising two-note shimmer with a short airy tail (health pack)."""
+    notes = [(784, 0.0), (1175, 0.07)]
+    tones = mix(*[(offset(env(mix((tone(lambda t, f=f: f, 0.45), 0.7), (tone(lambda t, f=f: f * 2.0, 0.45), 0.2)), 0.004, 0.4), d), 0.55) for f, d in notes])
+    air = env(highpass(noise(0.35, 31), 4000), 0.01, 0.3)
+    return mix((tones, 1.0), (air, 0.12))
+
+
 def sfx_gateway_unlock():
     rise = env(lowpass(tone(lambda t: 40 + 160 * (t / 3.5) ** 1.5, 3.5, "saw"), lambda t: 200 + 3000 * (t / 3.5)), 0.4, 0.6)
     roar = env(lowpass(noise(3.5, 21), lambda t: 150 + 2500 * (t / 3.5) ** 2), 1.0, 0.8)
@@ -300,6 +308,7 @@ SOUNDS = {
     "SW_Node_Hum_Loop": sfx_node_hum,
     "SW_Terminal_Beep": sfx_terminal_beep,
     "SW_Checkpoint": sfx_checkpoint,
+    "SW_Pickup_Health": sfx_pickup_health,
     "SW_Gateway_Unlock": sfx_gateway_unlock,
     "SW_Portal_Loop": sfx_portal_loop,
     "SW_Ending_Sting": sfx_ending_sting,

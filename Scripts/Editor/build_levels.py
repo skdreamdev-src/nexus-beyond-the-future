@@ -130,6 +130,11 @@ def text(s):
 def new_map(path):
     if EAL.does_asset_exist(path):
         EAL.delete_asset(path)
+    # The map is regenerated from code, so its baked lighting no longer matches any component; a stale
+    # _BuiltData package also blocks the next bake from saving ("only partially loaded").
+    if EAL.does_asset_exist(path + "_BuiltData"):
+        removed = EAL.delete_asset(path + "_BuiltData")
+        log("stale {}_BuiltData removed: {} (Nexus.ps1 bake also clears it)".format(path, removed))
     world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
     return world
 
@@ -244,8 +249,9 @@ def rail_line(L, x0, y0, x1, y1, z=0.0, folder="", gaps=()):
         L.mesh("SM_Blocker_100", (x, y, z), rot=(0, yaw, 0), scale=(0.1, 4.0 * sy, 3.2), folder=folder + "/Blockers", hidden=True)
 
 
-def wall_line(L, x0, y0, x1, y1, z=0.0, folder="", height_scale=1.0, skip=()):
-    """Wall segments (400) along a line; walls face +X local, rotated so they run along the line"""
+def wall_line(L, x0, y0, x1, y1, z=0.0, folder="", height_scale=1.0, skip=(), window_every=0):
+    """Wall segments (400) along a line; walls face +X local, rotated so they run along the line.
+    window_every=N swaps every Nth module for the window variant (decorative, still solid)."""
     length = math.hypot(x1 - x0, y1 - y0)
     n = max(1, int(round(length / 400.0)))
     yaw = math.degrees(math.atan2(y1 - y0, x1 - x0)) + 90.0
@@ -253,7 +259,8 @@ def wall_line(L, x0, y0, x1, y1, z=0.0, folder="", height_scale=1.0, skip=()):
         if i in skip:
             continue
         t = (i + 0.5) / n
-        L.mesh("SM_Wall_400", (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z), rot=(0, yaw, 0),
+        module = "SM_Wall_Window_400" if window_every and i % window_every == window_every // 2 else "SM_Wall_400"
+        L.mesh(module, (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z), rot=(0, yaw, 0),
                scale=(1, (length / n) / 400.0, height_scale), folder=folder, lightmap=128)
 
 
@@ -265,6 +272,21 @@ def terminal(L, loc, yaw, title, body, briefing=False, log_=True, folder="Gamepl
 def powered_light(L, loc, required, emergency=False, rgb=(0.35, 0.8, 1.0), intensity=40.0, radius=900.0, fixture=True, folder="Lighting/Powered", rot=(0, 0, 0)):
     return L.actor(unreal.NexusPoweredLight, loc, rot, folder=folder, required_active_nodes=required, emergency_while_unpowered=emergency,
                    powered_color=color(*rgb), powered_intensity=intensity, radius=radius, show_fixture=fixture)
+
+
+def health_pack(L, loc, label):
+    return L.actor(unreal.NexusHealthPickup, loc, folder="Gameplay/Pickups", label=label)
+
+
+def floor_edges(L, x0, y0, x1, y1, folder):
+    """Yellow warning edge trims (400 modules) along a line on the floor"""
+    length = math.hypot(x1 - x0, y1 - y0)
+    n = max(1, int(round(length / 400.0)))
+    yaw = math.degrees(math.atan2(y1 - y0, x1 - x0)) + 90.0
+    for i in range(n):
+        t = (i + 0.5) / n
+        L.mesh("SM_Floor_Edge_400", (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0), rot=(0, yaw, 0),
+               scale=(1, (length / n) / 400.0, 1), folder=folder, collide=False, lightmap=32)
 
 
 def checkpoint(L, loc, yaw, label):
@@ -324,6 +346,7 @@ def build_district():
     L.mesh("SM_HoloSign", (-900, 0, 420), rot=(0, 0, 0), scale=(1, 1.4, 1.2), folder=A, label="HoloSign_Welcome", collide=False, mobility=MOVABLE, shadow=False)
     L.mesh("SM_Crate_120", (-600, 650, 0), rot=(0, 20, 0), folder=A)
     L.mesh("SM_Crate_120", (-470, 760, 0), rot=(0, 5, 0), folder=A)
+    L.mesh("SM_SupplyBox", (-720, 500, 0), rot=(0, 15, 0), folder=A)
     L.mesh("SM_Barrier_300", (-200, -800, 0), rot=(0, 30, 0), folder=A)
     checkpoint(L, (-600, 0, 200), 0, "CP_Arrival")
 
@@ -339,19 +362,25 @@ def build_district():
     B = "B_Corridor"
     floor_rect(L, 2000, 5600, -400, 400, 0, B, tile=900)
     floor_rect(L, 2000, 5600, -440, 440, 560, B + "/Ceiling", tile=900)
-    wall_line(L, 2000, -420, 5600, -420, 0, B)
+    wall_line(L, 2000, -420, 5600, -420, 0, B, window_every=2)
     wall_line(L, 2000, 420, 3600, 420, 0, B)
     wall_line(L, 4400, 420, 5600, 420, 0, B)
     L.mesh("SM_DoorFrame_600", (2000, 0, 0), rot=(0, 0, 0), folder=B, label="Door_CorridorIn")
     L.mesh("SM_DoorFrame_600", (5600, 0, 0), rot=(0, 0, 0), folder=B, label="Door_CorridorOut")
     for x in range(2400, 5600, 800):
-        L.mesh("SM_Beam_400", (x, 0, 545), rot=(0, 0, 0), scale=(1, 2.1, 1), folder=B)
+        if 3600 < x < 4400:
+            L.mesh("SM_Beam_400", (x, 0, 545), rot=(0, 0, 0), scale=(1, 2.1, 1), folder=B)   # alcove opening stays clear
+        else:
+            L.mesh("SM_Corridor_Rib", (x, 0, 0), rot=(0, 0, 0), folder=B, lightmap=64)
         L.mesh("SM_LightStrip_400", (x, -395, 30), rot=(0, 90, 0), scale=(1, 0.9, 1), folder=B, collide=False)
         powered_light(L, (x, 0, 500), 1, emergency=True, intensity=26, radius=950, rot=(0, 90, 0))
         L.point_light((x, 300, 120), (1.0, 0.4, 0.08), 2.5, 500, folder=B + "/Lights")
+        # Baked cool fill: keeps the white panels readable while the grid is down (free at runtime)
+        L.point_light((x, 0, 470), (0.72, 0.84, 1.0), 22, 1000, folder=B + "/Lights", shadows=True, label="Fill_Corridor")
     L.mesh("SM_HoloSign", (3200, 395, 300), rot=(0, 90, 0), scale=(1, 0.8, 0.8), folder=B, collide=False, mobility=MOVABLE, shadow=False)
     L.mesh("SM_Crate_120", (5200, -300, 0), rot=(0, 12, 0), folder=B)
     L.mesh("SM_Crate_120", (5250, -300, 120), rot=(0, -8, 0), scale=(0.8, 0.8, 0.8), folder=B)
+    L.mesh("SM_SupplyBox", (5030, -335, 0), rot=(0, 90, 0), folder=B)
     terminal(L, (2450, -365, 0), 90, *BRIEFING, briefing=True, label="Terminal_Briefing")
     checkpoint(L, (2300, 0, 200), 0, "CP_Corridor")
 
@@ -364,6 +393,8 @@ def build_district():
     L.actor(unreal.NexusPowerNode, (4000, 1000, 0), (0, -90, 0), folder="Gameplay/PowerNodes", label="PowerNode_Alpha", node_name=text("Power Station ALPHA"))
     terminal(L, (3720, 1200, 0), -45, *LOG_1, label="Terminal_Log1")
     L.point_light((4000, 700, 450), (0.3, 0.7, 1.0), 10, 800, folder=B + "/Lights")
+    L.point_light((4000, 950, 480), (0.72, 0.84, 1.0), 20, 900, folder=B + "/Lights", shadows=True, label="Fill_Alcove")
+    L.mesh("SM_ControlPanel", (4250, 1265, 0), rot=(0, -90, 0), folder=B + "/Alcove", label="ControlPanel_Alpha")
 
     # ---------------- Zone C: power chamber hub (center 7400,0; r 1680) ----------------
     C = "C_Hub"
@@ -394,6 +425,7 @@ def build_district():
     rail_line(L, 6800, 1100, 6800, 1500, 300, C + "/Mezzanine")
     L.actor(unreal.NexusPowerNode, (7800, 1300, 300), (0, 180, 0), folder="Gameplay/PowerNodes", label="PowerNode_Beta", node_name=text("Power Station BETA"))
     terminal(L, (7350, 1430, 300), -90, *LOG_2, label="Terminal_Log2")
+    L.mesh("SM_ControlPanel", (7600, 1455, 300), rot=(0, -90, 0), folder=C + "/Mezzanine", label="ControlPanel_Beta")
     for i in range(6):
         a = math.radians(i * 60)
         powered_light(L, (HX + math.cos(a) * 1250, math.sin(a) * 1250, 650), 2, intensity=45, radius=1400, fixture=False)
@@ -401,6 +433,7 @@ def build_district():
         a = math.radians(i * 90 + 45)
         L.point_light((HX + math.cos(a) * 700, math.sin(a) * 700, 300), (0.2, 0.75, 1.0), 14, 1300, folder=C + "/Lights")
     checkpoint(L, (6000, 0, 200), 0, "CP_Hub")
+    health_pack(L, (6150, -650, 0), "HealthPack_Hub")
     robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
     hub_route = patrol(L, (HX, 0, 0), [(650, 0, 0), (325, 560, 0), (-325, 560, 0), (-650, 0, 0), (-325, -560, 0), (325, -560, 0)], "Route_HubRobot", 1.0)
     r1 = L.actor(robot_class, (HX + 650, 0, 100), (0, 90, 0), folder="Gameplay/AI", label="Robot_Hub")
@@ -424,20 +457,27 @@ def build_district():
     d1 = L.actor(unreal.NexusSecurityDrone, (7400, -2300, 120), (0, -90, 0), folder="Gameplay/AI", label="Drone_Lane")
     d1.set_editor_property("patrol_route", drone_route)
     checkpoint(L, (7400, -2000, 200), -90, "CP_Lane")
+    health_pack(L, (7450, -3950, 0), "HealthPack_Lane")
+    L.mesh("SM_Crate_Long", (7880, -4560, 0), rot=(0, 0, 0), folder=D + "/Cover")
 
     # Bay
     floor_rect(L, 6400, 8400, -8600, -7200, 0, D + "/Bay", tile=1000)
-    wall_line(L, 6400, -8620, 8400, -8620, 0, D + "/Bay")
+    wall_line(L, 6400, -8620, 8400, -8620, 0, D + "/Bay", window_every=3)
     wall_line(L, 6380, -8600, 6380, -7200, 0, D + "/Bay")
     wall_line(L, 8420, -8600, 8420, -7200, 0, D + "/Bay")
     rail_line(L, 6400, -7200, 6800, -7200, 0, D + "/Bay")
     rail_line(L, 8000, -7200, 8400, -7200, 0, D + "/Bay")
     L.actor(unreal.NexusPowerNode, (7400, -8250, 0), (0, 90, 0), folder="Gameplay/PowerNodes", label="PowerNode_Gamma", node_name=text("Power Station GAMMA"))
     terminal(L, (6560, -8450, 0), 45, *LOG_3, label="Terminal_Log3")
+    for x in (6950, 7850):
+        L.mesh("SM_ControlPanel", (x, -8545, 0), rot=(0, 90, 0), folder=D + "/Bay", label="ControlPanel_Gamma")
     r2 = L.actor(robot_class, (7900, -7750, 100), (0, 150, 0), folder="Gameplay/AI", label="Robot_BayGuard")
     L.point_light((7400, -7900, 450), (1.0, 0.35, 0.08), 8, 1100, folder=D + "/Lights")
+    for x in (6900, 7900):
+        L.point_light((x, -8150, 460), (0.72, 0.84, 1.0), 20, 1000, folder=D + "/Lights", shadows=True, label="Fill_Bay")
     L.mesh("SM_LightStrip_400", (7400, -8590, 300), rot=(0, 0, 0), scale=(1, 4.5, 1), folder=D + "/Bay", collide=False)
     checkpoint(L, (7400, -7000, 200), -90, "CP_Bay")
+    health_pack(L, (6750, -7450, 0), "HealthPack_Bay")
 
     # ---------------- Zone E: gateway plaza (x 9000..15600, y -2400..2400) ----------------
     E = "E_Plaza"
@@ -450,7 +490,7 @@ def build_district():
     rail_line(L, 10000, -2400, 15600, -2400, 0, E)
     rail_line(L, 10000, 2400, 15600, 2400, 0, E)
     rail_line(L, 15600, -2400, 15600, 2400, 0, E)
-    gate = L.actor(unreal.NexusGateway, (14400, 0, 0), (0, 180, 0), folder="Gameplay", label="NexusGateway", ring_center_height=700.0)
+    gate = L.actor(unreal.NexusGateway, (14400, 0, 0), (0, 180, 0), folder="Gameplay", label="NexusGateway", ring_center_height=720.0)
     for x in range(10600, 13800, 800):
         for y in (-1100, 1100):
             L.mesh("SM_LampPost", (x, y, 0), rot=(0, 90 if y < 0 else -90, 0), folder=E)
@@ -464,6 +504,13 @@ def build_district():
     d2 = L.actor(unreal.NexusSecurityDrone, (10600, -1500, 120), (0, 0, 0), folder="Gameplay/AI", label="Drone_Plaza")
     d2.set_editor_property("patrol_route", plaza_route)
     checkpoint(L, (10300, 0, 200), 0, "CP_Plaza")
+    health_pack(L, (10450, 950, 0), "HealthPack_Plaza")
+    for sy in (-1, 1):
+        # The gateway faces -X from x=14400: its stairs span x 13690..13990, |y| <= 510; barriers guard the drop beside them
+        L.mesh("SM_Chevron_Barrier", (13900, sy * 610, 0), rot=(0, 0, 0), folder=E, label="ChevronBarrier")
+        floor_edges(L, 10000, sy * 2370, 15600, sy * 2370, E + "/Edges")
+    L.mesh("SM_Crate_Long", (11500, -2200, 0), rot=(0, 90, 0), folder=E)
+    L.mesh("SM_SupplyBox", (11650, -2250, 0), rot=(0, 10, 0), folder=E)
     L.point_light((13200, 0, 600), (0.2, 0.6, 1.0), 30, 2500, folder=E + "/Lights")
 
     # ---------------- Volumes, reflection captures, showcase cameras ----------------
@@ -483,6 +530,8 @@ def build_district():
         ("Shot_08_Plaza", (10300, -1300, 450), (14400, 0, 650)),
         ("Shot_09_Gateway", (12600, 900, 250), (14400, 0, 800)),
         ("Shot_10_Vista", (-1100, -900, 900), (14400, 0, 600)),
+        ("Shot_11_GatewayStairs", (13050, 750, 230), (14150, 0, 520)),
+        ("Shot_12_CorridorRibs", (2150, -250, 260), (4800, 150, 300)),
     ]
     for tag, src, dst in shots:
         L.camera(src, look_at(src, dst), ["ShowcaseCam", tag], 75.0, folder="Cameras/Showcase", label=tag)
@@ -513,7 +562,7 @@ def build_menu():
     hero = L.actor(hero_class, (350, 160, 95), (0, 8, 0), folder="Menu", label="Hero_Display")
     hero.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.DISABLED)
     L.actor(unreal.NexusGateway, (5200, 900, -400), (0, 190, 0), folder="Menu", label="Gateway_Backdrop",
-            ring_center_height=700.0, decorative_open=True)
+            ring_center_height=720.0, decorative_open=True)
     L.point_light((300, -200, 300), (0.3, 0.7, 1.0), 25, 900, mobility=MOVABLE, folder="Menu")
     L.point_light((700, 400, 150), (1.0, 0.45, 0.1), 6, 700, mobility=MOVABLE, folder="Menu")
     cam_src = (-330, -60, 175)
@@ -532,7 +581,7 @@ def build_showcase():
     world = new_map(path)
     L = Level("Showcase")
     world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusShowcaseGameMode.static_class())
-    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 6, 1), mobility=MOVABLE, folder="Stage")
+    L.mesh("SM_Floor_400", (0, 0, 0), scale=(12, 10, 1), mobility=MOVABLE, folder="Stage")
     L.mesh("SM_Wall_400", (-1100, 0, 0), scale=(1, 6, 2), mobility=MOVABLE, folder="Stage")
     sun = L.actor(unreal.DirectionalLight, (0, 0, 800), (-45, 35, 0), folder="Stage")
     sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
@@ -568,6 +617,24 @@ def build_showcase():
     L.actor(unreal.NexusPowerNode, (0, -900, 0), (0, 0, 0), folder="Subjects", label="Node", node_name=text("Power Station"))
     L.actor(unreal.NexusInfoTerminal, (0, -1400, 0), (0, 0, 0), folder="Subjects", label="Terminal")
 
+    # Kit row (y 1700): v2 wall modules facing -Y, corridor rib, railing, floor edge, stairs
+    KIT = "Subjects/Kit"
+    L.mesh("SM_Wall_400", (-800, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Wall_Window_400", (-400, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Railing_400", (-600, 1300, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Floor_Edge_400", (-600, 1180, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
+    L.mesh("SM_Corridor_Rib", (500, 1700, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT)
+    L.mesh("SM_Stairs_300", (1300, 1450, 0), rot=(0, 90, 0), mobility=MOVABLE, folder=KIT, collide=False)
+
+    # Props row (x 1300): each prop faces +X
+    PROPS = "Subjects/Props"
+    L.mesh("SM_ControlPanel", (1300, -1000, 0), mobility=MOVABLE, folder=PROPS)
+    L.mesh("SM_SupplyBox", (1300, -550, 0), mobility=MOVABLE, folder=PROPS)
+    L.mesh("SM_Crate_Long", (1300, -200, 0), mobility=MOVABLE, folder=PROPS)
+    L.mesh("SM_Crate_120", (1300, 200, 0), mobility=MOVABLE, folder=PROPS)
+    L.actor(unreal.NexusHealthPickup, (1300, 600, 0), folder=PROPS, label="HealthPack")
+    L.mesh("SM_Chevron_Barrier", (1300, 950, 0), mobility=MOVABLE, folder=PROPS)
+
     def orbit(tag, target, dist, height, yaw):
         src = (target[0] + math.cos(math.radians(yaw)) * dist, target[1] + math.sin(math.radians(yaw)) * dist, height)
         L.camera(src, look_at(src, target), ["ShowcaseCam", tag], 40.0, folder="Cameras")
@@ -579,10 +646,18 @@ def build_showcase():
     for name, yaw in (("Front", 0), ("Side", 90), ("ThreeQuarter", 35)):
         orbit("Robot_" + name, (0, 250, 100), 520, 140, yaw)
         orbit("Drone_" + name, (0, 750, 170), 320, 190, yaw)
-    orbit("Node_ThreeQuarter", (0, -900, 130), 520, 220, 30)
+    orbit("Node_ThreeQuarter", (0, -900, 130), 780, 230, 30)
     orbit("Terminal_ThreeQuarter", (0, -1400, 110), 300, 170, 30)
+    orbit("Terminal_Front", (0, -1400, 125), 330, 150, 0)
+    orbit("Node_Front", (0, -900, 135), 820, 175, 0)
+    orbit("Node_Console", (115, -900, 100), 230, 165, 25)
+    orbit("Kit_Walls", (-600, 1700, 250), 1550, 300, -75)
+    orbit("Kit_RibStairs", (900, 1650, 220), 1750, 360, -62)
+    orbit("Props_Row", (1300, -25, 70), 2700, 520, 8)
+    orbit("Props_PanelCrates", (1300, -550, 70), 820, 260, 30)
+    orbit("Props_HealthBarrier", (1300, 780, 60), 560, 180, 25)
     L.actor(unreal.NexusShowcaseDirector, (0, 0, 300), folder="Dev", label="ShowcaseDirector", settle_time=1.5)
-    L.actor(unreal.PlayerStart, (600, 0, 120), folder="Stage")
+    L.actor(unreal.PlayerStart, (2100, 0, 120), folder="Stage")
     save_map(world, path)
     log("showcase actors: {}".format(L.count))
 

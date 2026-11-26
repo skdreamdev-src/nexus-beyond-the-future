@@ -38,17 +38,22 @@
 
 | # | Item | Spec | Effort | Depends | Status |
 |---|---|---|---|---|---|
-| A1 | Palette correction: azure energy everywhere; new `MAT-ENV-PANEL`, `MAT-GLASS`, `MAT-STONE`; warning yellow; brighter twilight sky | STYLE_GUIDE | S | — | Planned |
-| A2 | Kit v2: wall solid/window/door modules, corridor arch module, railing v2, stairs v2 (ramp collision rule), floor edge stripes, chevron barrier | ENV_ModularKit | L | A1 | Planned |
-| A3 | Power station v2: glass tube on a stepped base with cap, plus separate angled console with a round screen. C++ component layout update | PR-01 | M | A1 | Planned |
-| A4 | Info terminal v2: tall portrait kiosk | PR-02 | S | A1 | Planned |
-| A5 | Props: crate v2, supply box, health pack (+ heal pickup feature), control panel | PR-03 | M | A1 | Planned |
-| A6 | Gateway v2: irregular block ring, raised threshold with front stairs, amber energy barrier while locked | FX-01 | M | A1, A2 (stairs rule) | Planned |
+| A1 | Palette correction: azure energy everywhere; new `MAT-ENV-PANEL`, `MAT-GLASS`, `MAT-STONE`; warning yellow; brighter twilight sky | STYLE_GUIDE | S | — | **Done** (sky unchanged: baked frames read well) |
+| A2 | Kit v2: wall solid/window/door modules, corridor arch module, railing v2, stairs v2 (ramp collision rule), floor edge stripes, chevron barrier | ENV_ModularKit | L | A1 | **Done**, with 2 deviations: corridor arch built as rib frames; door wall module not built |
+| A3 | Power station v2: glass tube on a stepped base with cap, plus separate angled console with a round screen. C++ component layout update | PR-01 | M | A1 | **Done** |
+| A4 | Info terminal v2: tall portrait kiosk | PR-02 | S | A1 | **Done** (hologram screen material) |
+| A5 | Props: crate v2, supply box, health pack (+ heal pickup feature), control panel | PR-03 | M | A1 | **Done** (+ long crate; `ANexusHealthPickup` with an automation test) |
+| A6 | Gateway v2: irregular block ring, raised threshold with front stairs, amber energy barrier while locked | FX-01 | M | A1, A2 (stairs rule) | **Done**, except the separate lock-field mesh (the locked portal already shows amber) |
 
-**Exit criteria:**
+**Exit criteria (all met on 2026-11-26):**
 - Showcase sheet for the kit and props.
 - District screenshots show white panels in graphite frames with azure strips.
 - Autopilot PASS.
+
+Evidence is in [captures/2026-11-26_phaseA](captures/2026-11-26_phaseA/README.md):
+- Headless autopilot PASS in 94.4 s.
+- Rendered autopilot PASS in 91.4 s, at 19.55 FPS average (720p, Epic scalability, baked lighting).
+- Automation tests: 6/6 pass.
 
 ## Phase B: Characters v2 (R1)
 

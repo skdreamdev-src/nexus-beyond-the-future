@@ -61,8 +61,9 @@ public:
 	UPROPERTY(EditAnywhere, Category="Power Node")
 	FLinearColor InactiveColor = FLinearColor(1.0f, 0.35f, 0.04f);
 
+	/** Energy azure (docs/art/STYLE_GUIDE.md, measured #3F8BE4) */
 	UPROPERTY(EditAnywhere, Category="Power Node")
-	FLinearColor ActiveColor = FLinearColor(0.0f, 0.75f, 1.0f);
+	FLinearColor ActiveColor = FLinearColor(0.06f, 0.30f, 0.95f);
 
 protected:
 
@@ -90,6 +91,12 @@ protected:
 	TObjectPtr<UStaticMeshComponent> ScreenMesh;
 
 	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> GlassMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
+	TObjectPtr<UStaticMeshComponent> ConsoleMesh;
+
+	UPROPERTY(VisibleAnywhere, Category="Components")
 	TObjectPtr<UPointLightComponent> CoreLight;
 
 	UPROPERTY(VisibleAnywhere, Category="Components")
@@ -106,7 +113,8 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CoreMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RingMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CapMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlassMaterial;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> HumAudio;
 	TWeakObjectPtr<AActor> ActivatingInstigator;
 };

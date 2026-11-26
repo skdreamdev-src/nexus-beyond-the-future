@@ -41,8 +41,30 @@ ANexusGateway::ANexusGateway()
 	InnerRingMesh = MakeMesh(TEXT("InnerRingMesh"), false);
 	PortalMesh = MakeMesh(TEXT("PortalMesh"), false);
 	BeaconMesh = MakeMesh(TEXT("BeaconMesh"), false);
+	StairsMesh = MakeMesh(TEXT("StairsMesh"), false);   // visual only: the ramp below carries the player
 	BeaconMesh->SetCastShadow(false);
 	PortalMesh->SetCastShadow(false);
+
+	// Hidden ramp under the front stairs: the top face runs from the stairs foot (x 740, z 0) to the
+	// platform lip (x 410, z ThresholdHeight); extended 40 cm below the floor at the foot.
+	{
+		const FVector Foot(740.0f, 0.0f, 0.0f);
+		const FVector Lip(410.0f, 0.0f, ThresholdHeight);
+		const float SlopeLength = FVector::Dist(Foot, Lip);
+		const FVector Down = (Foot - Lip) / SlopeLength;            // unit vector down the slope (+X, -Z)
+		const FVector Normal(-Down.Z, 0.0f, Down.X);                // upward face normal
+		constexpr float Extension = 40.0f, HalfThickness = 10.0f;
+		const FVector TopCenter = (Foot + Lip) * 0.5f + Down * (Extension * 0.5f);
+
+		StairsRamp = CreateDefaultSubobject<UBoxComponent>(TEXT("StairsRamp"));
+		StairsRamp->SetupAttachment(Root);
+		StairsRamp->SetBoxExtent(FVector(SlopeLength * 0.5f + Extension * 0.5f, 500.0f, HalfThickness));
+		StairsRamp->SetRelativeLocation(TopCenter - Normal * HalfThickness);
+		StairsRamp->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(FMath::Atan2(Down.Z, Down.X)), 0.0f, 0.0f));
+		StairsRamp->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		StairsRamp->SetCanEverAffectNavigation(true);
+		StairsRamp->SetHiddenInGame(true);
+	}
 
 	PortalLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PortalLight"));
 	PortalLight->SetupAttachment(Root);
@@ -53,14 +75,14 @@ ANexusGateway::ANexusGateway()
 
 	Barrier = CreateDefaultSubobject<UBoxComponent>(TEXT("Barrier"));
 	Barrier->SetupAttachment(Root);
-	Barrier->SetBoxExtent(FVector(40.0f, 560.0f, 560.0f));
+	Barrier->SetBoxExtent(FVector(40.0f, 700.0f, 600.0f));
 	Barrier->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	// The baked NavMesh must include the portal floor so agents can path in once the barrier drops
 	Barrier->SetCanEverAffectNavigation(false);
 
 	EntryTrigger = CreateDefaultSubobject<UBoxComponent>(TEXT("EntryTrigger"));
 	EntryTrigger->SetupAttachment(Root);
-	EntryTrigger->SetBoxExtent(FVector(90.0f, 430.0f, 430.0f));
+	EntryTrigger->SetBoxExtent(FVector(90.0f, 430.0f, 250.0f));
 	EntryTrigger->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 	EntryTrigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	EntryTrigger->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -92,19 +114,21 @@ void ANexusGateway::OnConstruction(const FTransform& Transform)
 	InnerRingMesh->SetRelativeLocation(Center);
 	PortalMesh->SetRelativeLocation(Center);
 	PortalLight->SetRelativeLocation(Center + FVector(250.0f, 0.0f, 0.0f));
-	Barrier->SetRelativeLocation(Center);
-	EntryTrigger->SetRelativeLocation(Center + FVector(-40.0f, 0.0f, -120.0f));
+	Barrier->SetRelativeLocation(FVector(0.0f, 0.0f, ThresholdHeight + 600.0f));
+	EntryTrigger->SetRelativeLocation(FVector(-40.0f, 0.0f, ThresholdHeight + 250.0f));
 	BeaconMesh->SetRelativeLocation(FVector(0.0f, 0.0f, RingCenterHeight * 2.0f - 60.0f));
 	CinematicCamera->SetRelativeLocation(CinematicStart);
 	CinematicCamera->SetRelativeRotation((Center - CinematicStart).Rotation());
 
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
-		NexusVisuals::ApplyMesh(BaseMesh, Data->GatewayBaseMesh, Data->DarkMetalMaterial);
-		NexusVisuals::ApplyMesh(FrameMesh, Data->GatewayFrameMesh, Data->SteelMaterial);
-		NexusVisuals::ApplyMesh(InnerRingMesh, Data->GatewayInnerRingMesh, Data->EnergyMaterial);
-		NexusVisuals::ApplyMesh(PortalMesh, Data->GatewayPortalMesh, Data->PortalMaterial);
-		NexusVisuals::ApplyMesh(BeaconMesh, Data->GatewayBeaconMesh, Data->EnergyMaterial);
+		// Meshes carry their own slot materials (style guide); energy slots get runtime instances in BeginPlay
+		NexusVisuals::ApplyMesh(BaseMesh, Data->GatewayBaseMesh);
+		NexusVisuals::ApplyMesh(FrameMesh, Data->GatewayFrameMesh);
+		NexusVisuals::ApplyMesh(InnerRingMesh, Data->GatewayInnerRingMesh);
+		NexusVisuals::ApplyMesh(PortalMesh, Data->GatewayPortalMesh);
+		NexusVisuals::ApplyMesh(BeaconMesh, Data->GatewayBeaconMesh);
+		NexusVisuals::ApplyMesh(StairsMesh, Data->GatewayStairsMesh);
 	}
 }
 
@@ -174,7 +198,7 @@ void ANexusGateway::Unlock()
 
 FVector ANexusGateway::GetEntryLocation() const
 {
-	return GetActorTransform().TransformPosition(FVector(-40.0f, 0.0f, 100.0f));
+	return GetActorTransform().TransformPosition(FVector(-40.0f, 0.0f, ThresholdHeight + 100.0f));
 }
 
 void ANexusGateway::Tick(float DeltaSeconds)
@@ -242,7 +266,7 @@ void ANexusGateway::ApplyPower(float Alpha, float Boost)
 	NexusVisuals::SetEnergy(BeaconMaterial, Color, FMath::Lerp(1.5f, 25.0f, Alpha) * Boost);
 	NexusVisuals::SetEnergy(InnerRingMaterial, Color, FMath::Lerp(1.0f, 12.0f, Alpha) * Boost);
 	PortalLight->SetLightColor(Color);
-	PortalLight->SetIntensity(FMath::Lerp(20.0f, 900.0f, Alpha) * Boost);
+	PortalLight->SetIntensity(FMath::Lerp(20.0f, 450.0f, Alpha) * Boost);   // the white threshold platform reflects strongly
 	if (PortalAudio)
 	{
 		PortalAudio->SetVolumeMultiplier(FMath::Lerp(0.15f, 0.9f, Alpha));
@@ -327,7 +351,7 @@ void ANexusGateway::TickEnding(float DeltaSeconds)
 	ACharacter* Character = EndingCharacter.Get();
 	if (Character && !bPlayerVanished)
 	{
-		const FVector Target = GetActorTransform().TransformPosition(FVector(-150.0f, 0.0f, 0.0f));
+		const FVector Target = GetActorTransform().TransformPosition(FVector(-150.0f, 0.0f, ThresholdHeight));
 		const FVector Dir = (Target - Character->GetActorLocation()).GetSafeNormal2D();
 		Character->AddMovementInput(Dir, 0.6f, /*bForce*/ true);
 
@@ -336,7 +360,7 @@ void ANexusGateway::TickEnding(float DeltaSeconds)
 			bPlayerVanished = true;
 			Character->SetActorHiddenInGame(true);
 			Character->SetActorEnableCollision(false);
-			PortalLight->SetIntensity(4000.0f);
+			PortalLight->SetIntensity(2500.0f);
 			if (const UNexusGameData* Data = UNexusGameData::Get())
 			{
 				NexusVisuals::Play2D(this, Data->EndingSting, 0.9f);

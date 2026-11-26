@@ -10,6 +10,9 @@
 #include "NexusPowerNode.h"
 #include "NexusGateway.h"
 #include "NexusAIStateLogic.h"
+#include "NexusCharacter.h"
+#include "NexusHealthPickup.h"
+#include "NexusDeveloperSettings.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
@@ -50,6 +53,55 @@ namespace NexusTest
 			return World->SpawnActor<T>(T::StaticClass(), FTransform(Location), Params);
 		}
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Pickups
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusHealthPackTest, "Nexus.Pickups.HealthPackHealsOnce", NexusTest::Flags)
+bool FNexusHealthPackTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	// ANexusCharacter is abstract: spawn the configured hero Blueprint (BP_NexusHero)
+	UClass* HeroClass = GetDefault<UNexusDeveloperSettings>()->HeroClass.LoadSynchronous();
+	if (!TestNotNull(TEXT("Hero class configured"), HeroClass))
+	{
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ANexusCharacter* Hero = W.World->SpawnActor<ANexusCharacter>(HeroClass, FTransform(FVector(0, 0, 200)), Params);
+	ANexusHealthPickup* First = W.Spawn<ANexusHealthPickup>(FVector(5000, 0, 0));
+	ANexusHealthPickup* Second = W.Spawn<ANexusHealthPickup>(FVector(-5000, 0, 0));
+	if (!TestNotNull(TEXT("Hero spawned"), Hero) || !TestNotNull(TEXT("Pickups spawned"), First) || !Second)
+	{
+		return false;
+	}
+	const float Max = Hero->GetMaxHP();
+	TestEqual(TEXT("Hero starts at full health"), Hero->GetCurrentHP(), Max);
+
+	TestFalse(TEXT("Full health: pack is left in place"), First->TryConsume(Hero));
+	TestFalse(TEXT("Not consumed at full health"), First->IsConsumed());
+
+	Hero->ApplyDamage(5.0f, nullptr, Hero->GetActorLocation(), FVector::ZeroVector);
+	TestEqual(TEXT("Damaged to max - 5"), Hero->GetCurrentHP(), Max - 5.0f);
+
+	TestTrue(TEXT("Injured: pack is used"), First->TryConsume(Hero));
+	TestEqual(TEXT("Healed by HealAmount"), Hero->GetCurrentHP(), Max - 5.0f + First->HealAmount);
+	TestTrue(TEXT("Pack consumed"), First->IsConsumed());
+
+	// Still injured (max - 1): a consumed pack must not heal again
+	// (a single hit is used because the hero has 0.6 s of post-hit invulnerability)
+	const float Injured = Hero->GetCurrentHP();
+	TestTrue(TEXT("Hero still injured"), Injured < Max);
+	TestFalse(TEXT("A consumed pack never heals again"), First->TryConsume(Hero));
+	TestEqual(TEXT("Health unchanged by a consumed pack"), Hero->GetCurrentHP(), Injured);
+
+	TestTrue(TEXT("Second pack used while injured"), Second->TryConsume(Hero));
+	TestEqual(TEXT("Healing caps at max"), Hero->GetCurrentHP(), Max);
+	TestFalse(TEXT("Second pack is consumed too"), Second->TryConsume(Hero));
+	return true;
 }
 
 // ---------------------------------------------------------------------------

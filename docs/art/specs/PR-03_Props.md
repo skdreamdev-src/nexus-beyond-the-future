@@ -76,3 +76,15 @@ References: `docs/art/reference/props_containers/`. Each entry is an individual 
 | Size | Frame 360 W × 480 H × 60 D; double sliding leaves 2 × 150 × 400 |
 | Form | Silver rounded-rectangle frame with azure light strips on the inner edge; navy door leaves with a vertical azure seam |
 | Use | Corridor entry and exit (open state) and closed decorative doors in walls |
+
+## Status (2026-11-26)
+
+| Spec | Status | Assets |
+|---|---|---|
+| PR-03 Supply crate | Built | `SM_Crate_120` (version 2: navy body, corner caps, lid rim, azure band) and `SM_Crate_Long` (80 × 120 × 70) |
+| PR-04 Supply box | Built | `SM_SupplyBox` |
+| PR-05 Health pack | Built | Mesh `SM_HealthPack` with glow ring `SM_Pickup_Ring`. Gameplay `ANexusHealthPickup`: heals 4, single use, waits while the player is at full health. Covered by test `Nexus.Pickups.HealthPackHealsOnce` |
+| PR-10 Control panel | Built | `SM_ControlPanel` |
+| PR-07, PR-08, PR-09, door | Not built | Stretch or deferred |
+
+All four built groups are placed in the district. Captures: `Props_*.png`.
