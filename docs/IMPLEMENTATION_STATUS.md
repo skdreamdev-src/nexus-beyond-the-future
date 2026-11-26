@@ -33,7 +33,7 @@ Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/A
 | 0 | Done | Inventory (61 entries), style guide with measured palette, individual specs, missing-reference list |
 | A | Done (2026-11-26) | Azure palette, kit version 2, power station version 2, kiosk terminal version 2, props, health pickup, gateway version 2 |
 | B | Built (2026-11-26); **design lock waiting on the user** | Hero, drone and robot version 2. Turnarounds: [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
-| C | Planned | Skyline and architecture version 2, street props, reactor version 2 |
+| C | Done (2026-11-26) | Skyline version 2 (towers A/B/D/E, NEXUS spire with halo and beam), research facility and modular-block backdrop, street props (bench, planter trees, kiosk, info pillar, portrait holo board, lamp version 2), hub reactor version 2 (`ANexusHubReactor`, follows the power network). Captures: [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
 | D | Needs approval | Blender install (cape, mech rig), licensed NPCs and vehicles |
 
 Phase A evidence:
@@ -42,6 +42,14 @@ Phase A evidence:
 - Headless autopilot: PASS in 94.4 s.
 - Rendered autopilot: PASS in 91.4 s, at 19.55 FPS average (720p, Epic scalability, baked lighting).
 - Captures: [docs/art/captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md).
+
+Phase C evidence:
+- Compile: 0 errors.
+- Automation tests: 7/7 pass, including the new `Nexus.World.HubReactorFollowsPower`.
+- Bake: success, 0 errors. Warnings are the same 79 lightmap-UV overlaps on the wall and stairs modules; the new props add none.
+- Headless autopilot: PASS in 88.0 s.
+- Rendered autopilot: PASS in 94.3 s, at 18.01 FPS average (Phase B: 19.53).
+- Captures: [docs/art/captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md).
 
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
@@ -54,10 +62,11 @@ Phase A evidence:
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
 - **Robot attack poses** have not been captured yet, so combat clipping is only partly checked.
-- **Intermittent GPU hang:** 1 of 4 rendered autopilot runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`.
-  - It happened in the TAA pass, right after a screenshot capture.
+- **Phase C performance cost:** the rendered run dropped from 19.53 to 18.01 FPS (GPU +4.4 ms). It has not been profiled yet (see TEST_PLAN).
+- **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
+  - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.
   - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.
-  - It did not happen in the next 3 runs. A newer Intel driver may fix it; installing one needs the user's approval.
+  - Reruns passed both times. A newer Intel driver may fix it; installing one needs the user's approval.
 - **Art fidelity:** hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin. They are clean and consistent but not at concept-art detail. They can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
 - **Combat style:** energy-gauntlet melee instead of the concept's sword, because no sword animation set is available.
 - **Integrated GPU:** this GPU rules out Nanite, Lumen and Virtual Shadow Maps. Lighting is baked with Lightmass.

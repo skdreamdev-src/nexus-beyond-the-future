@@ -16,9 +16,10 @@ Created for NEXUS by project scripts or code; owned by the project.
 
 | Asset group | How it was made | Path |
 |---|---|---|
-| Master materials: surface, character, energy, portal, glass, hologram, sky, windows, planet. Plus 28 instances, using the measured style-guide palette | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
-| Environment kit: floor, wall (version 2), window wall, corridor rib, pillar, beam, railing (version 2), stairs (version 2) with ramp collision, platform, floor edge trim, chevron barrier, barrier, light strip, door frame, lamp post, reactor, holo sign, blocker. Props: crate (version 2), long crate, supply box, control panel. Built from the specs in `docs/art/specs/` | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
-| Skyline (4 towers, NEXUS spire, sky dome, planet) | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
+| Master materials: surface, character, energy, portal, glass, hologram, sky, windows (facade version 2), beam, planet. Plus 43 instances, using the measured style-guide palette | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
+| Environment kit: floor, wall (version 2), window wall, corridor rib, pillar, beam, railing (version 2), stairs (version 2) with ramp collision, platform, floor edge trim, chevron barrier, barrier, light strip, door frame, lamp post (version 2), hub reactor version 2 (base, glass, core, halo ring), holo sign, blocker. Props: crate (version 2), long crate, supply box, control panel. Built from the specs in `docs/art/specs/` | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
+| Skyline version 2: towers A, B, D, E; NEXUS spire with halo and beam; research facility; modular blocks A and B; sky dome; planet | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
+| Street props: bench, planter with tree (green, pink), vending kiosk, info pillar, portrait holo board | Geometry Script | `Content/NEXUS/Environment/Street/` |
 | Gateway, version 2: threshold base, front stairs, block ring, inner ring, portal, beacon | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
 | Power station version 2 (base, core, glass, ring, console, screen), kiosk terminal version 2, health pack, pickup ring, light fixture | Geometry Script | `Content/NEXUS/Interactables/` |
 | Drone parts, version 2 (body, Ø80 ring rotor, lens) and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |

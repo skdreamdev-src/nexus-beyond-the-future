@@ -26,9 +26,9 @@ Tests are marked only after they have actually been run.
 |---|---|---|
 | Compile | `Nexus.ps1 compile` | **Pass:** 0 errors (2026-11-26) |
 | Asset load | `Nexus.ps1 verify` | **Pass:** template project 197/197 (2026-11-25); NEXUS content: see the latest run |
-| Unit/integration | `Nexus.ps1 tests` | **6/6 pass** (2026-11-26, after Phase A) |
-| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 91.9 s (2026-11-26, characters version 2; robots at 1.1 scale): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown |
-| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 89.4 s (2026-11-26, characters version 2, baked lighting). Earlier on the same day: PASS in 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
+| Unit/integration | `Nexus.ps1 tests` | **7/7 pass** (2026-11-26, after Phase C) |
+| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 88.0 s (2026-11-26, after Phase C): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown. The hub reactor logged 0.30 → 0.50 → 1.00 as the stations came on. Earlier: PASS in 91.9 s (after Phase B) |
+| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 94.3 s (2026-11-26, after Phase C, baked lighting). Earlier on the same day: PASS in 89.4 s and 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
 
 Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.NodeActivationCountsOnce`: Pass
@@ -36,6 +36,9 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.AnyOrderActivation`: Pass
 - `Nexus.Gateway.LockedUntilAllNodesActive`: Pass
 - `Nexus.AI.StateTransitions` (25 assertions): Pass
+- `Nexus.World.HubReactorFollowsPower`: Pass. Checks:
+  - the station-to-level mapping: dormant at 0/3, rising at 1/3 and 2/3, at most half power at 2/3, full at 3/3 (and at 1/1)
+  - the delegate wiring: a reactor in a test world with 3 stations steps up on each activation and reaches 1.0 only at 3/3
 - `Nexus.Pickups.HealthPackHealsOnce`: Pass. Checks:
   - a full-health player does not consume the pack
   - an injured player is healed by 4
@@ -73,6 +76,7 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | Kit, props, station, terminal and gateway, version 2 | Pass (visual) | [captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md) |
 | District zones, baked | Pass (visual) | Same folder (`Shot_*`, `InGame_*`) |
 | Hero, robot and drone, version 2 turnarounds | Pass (visual); design lock pending | [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
+| Skyline v2, spire halo, backdrop, street props, hub reactor v2 | Pass (visual) | [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
 
 ## Performance (measured on the dev PC)
 
@@ -81,3 +85,4 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | 2026-11-26 | Before Phase A, unbaked lighting | 1280×720, Epic, over RDP | 16.86 FPS average; GPU 54.6 ms |
 | 2026-11-26 | After Phase A, baked lighting | 1280×720, Epic, over RDP | **19.55 FPS** average; GPU 46.5 ms; game thread ~8 ms |
 | 2026-11-26 | After Phase B (characters version 2) | 1280×720, Epic, over RDP | **19.53 FPS** average; GPU 46.2 ms |
+| 2026-11-26 | After Phase C (skyline v2, backdrop, street props, reactor v2) | 1280×720, Epic, over RDP | **18.01 FPS** average; GPU 50.6 ms; game thread 7.8 ms; 96 % GPU-bound. The added GPU cost is about 4.4 ms. Likely sources, not yet profiled: the facade shader across the larger white skyline, more material slots per tower (4 instead of 2) and per tree (7), the reactor's additive glass column and movable core light |

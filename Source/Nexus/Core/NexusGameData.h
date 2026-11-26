@@ -119,6 +119,21 @@ public:
 	UPROPERTY(EditAnywhere, Category="World|Power Node")
 	TObjectPtr<UStaticMesh> NodeGlassMesh;
 
+	/** Hub reactor (ENV-06): stepped dais, rib frame and crown. Slot 2 = energy trims (runtime-driven) */
+	UPROPERTY(EditAnywhere, Category="World|Hub Reactor")
+	TObjectPtr<UStaticMesh> ReactorBaseMesh;
+
+	/** Hub reactor glass column (MAT-GLASS, runtime-driven); its collision fills the gaps between the ribs */
+	UPROPERTY(EditAnywhere, Category="World|Hub Reactor")
+	TObjectPtr<UStaticMesh> ReactorGlassMesh;
+
+	UPROPERTY(EditAnywhere, Category="World|Hub Reactor")
+	TObjectPtr<UStaticMesh> ReactorCoreMesh;
+
+	/** Halo ring used twice (6 m and 9 m). Slot 2 = energy inner edge (runtime-driven) */
+	UPROPERTY(EditAnywhere, Category="World|Hub Reactor")
+	TObjectPtr<UStaticMesh> ReactorRingMesh;
+
 	UPROPERTY(EditAnywhere, Category="World|Gateway")
 	TObjectPtr<UStaticMesh> GatewayStairsMesh;
 

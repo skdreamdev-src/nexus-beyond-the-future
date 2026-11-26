@@ -12,6 +12,7 @@
 #include "NexusAIStateLogic.h"
 #include "NexusCharacter.h"
 #include "NexusHealthPickup.h"
+#include "NexusHubReactor.h"
 #include "NexusDeveloperSettings.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -179,6 +180,46 @@ bool FNexusPowerNodeActivationSkippedNodeOrderTest::RunTest(const FString& Param
 	TestEqual(TEXT("Activating a node skips the terminal stage"), Objectives->GetStage(), ENexusObjectiveStage::RestorePower);
 	B->ActivateImmediately(nullptr);
 	TestTrue(TEXT("Complete in any order"), Objectives->AreAllNodesActive());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Hub reactor
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusHubReactorTest, "Nexus.World.HubReactorFollowsPower", NexusTest::Flags)
+bool FNexusHubReactorTest::RunTest(const FString& Parameters)
+{
+	// Pure mapping: dim until every station is active, full only at 3/3
+	const float Dormant = 0.1f;
+	TestEqual(TEXT("No stations registered stays dormant"), ANexusHubReactor::LevelForProgress(0, 0, Dormant), Dormant);
+	TestEqual(TEXT("0/3 is dormant"), ANexusHubReactor::LevelForProgress(0, 3, Dormant), Dormant);
+	TestTrue(TEXT("1/3 is brighter than dormant"), ANexusHubReactor::LevelForProgress(1, 3, Dormant) > Dormant);
+	TestTrue(TEXT("2/3 is brighter than 1/3"), ANexusHubReactor::LevelForProgress(2, 3, Dormant) > ANexusHubReactor::LevelForProgress(1, 3, Dormant));
+	TestTrue(TEXT("2/3 stays at half power or less"), ANexusHubReactor::LevelForProgress(2, 3, Dormant) <= 0.5f + KINDA_SMALL_NUMBER);
+	TestEqual(TEXT("3/3 is full power"), ANexusHubReactor::LevelForProgress(3, 3, Dormant), 1.0f);
+	TestEqual(TEXT("Single-station map: 1/1 is full power"), ANexusHubReactor::LevelForProgress(1, 1, Dormant), 1.0f);
+
+	// Wired to the objective subsystem through its progress delegate
+	NexusTest::FScopedGameWorld W;
+	ANexusPowerNode* A = W.Spawn<ANexusPowerNode>(FVector(0, 0, 0));
+	ANexusPowerNode* B = W.Spawn<ANexusPowerNode>(FVector(500, 0, 0));
+	ANexusPowerNode* C = W.Spawn<ANexusPowerNode>(FVector(1000, 0, 0));
+	ANexusHubReactor* Reactor = W.Spawn<ANexusHubReactor>(FVector(3000, 0, 0));
+	if (!TestNotNull(TEXT("Reactor spawned"), Reactor))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Dormant before any station"), Reactor->GetTargetLevel(), Reactor->DormantLevel);
+	A->ActivateImmediately(nullptr);
+	const float AfterOne = Reactor->GetTargetLevel();
+	TestTrue(TEXT("Steps up after the first station"), AfterOne > Reactor->DormantLevel);
+	B->ActivateImmediately(nullptr);
+	const float AfterTwo = Reactor->GetTargetLevel();
+	TestTrue(TEXT("Steps up again after the second station"), AfterTwo > AfterOne);
+	TestTrue(TEXT("Still dim at 2/3"), AfterTwo < 1.0f);
+	C->ActivateImmediately(nullptr);
+	TestEqual(TEXT("Full power at 3/3"), Reactor->GetTargetLevel(), 1.0f);
 	return true;
 }
 

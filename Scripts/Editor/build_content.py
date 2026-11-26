@@ -259,6 +259,7 @@ def build_glass_material():
     """MAT-GLASS shell for the power-station tube: additive fresnel edge glow plus a fixed vertical highlight.
     Color/Intensity are driven at runtime (NexusVisuals::SetEnergy), so the glass follows the station state."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Glass")
+    mat.set_editor_property("used_with_static_lighting", True)   # hub reactor glass column is a baked static component
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     c = vparam(mat, "Color", color(0.05, 0.258, 0.776), -900, 0)
@@ -288,14 +289,17 @@ def build_holo_material():
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_static_lighting", True)   # screens on baked street props (kiosk, pillar, board)
     lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
     t = expr(mat, unreal.MaterialExpressionTime, -900, 150)
     c = vparam(mat, "Color", color(0.08, 0.38, 1.0), -900, 300)
     i = sparam(mat, "Intensity", 2.0, -900, 450)
     size = vparam(mat, "Size", color(300.0, 160.0, 0.0), -900, 600)
     cells = vparam(mat, "Cells", color(18.0, 9.0, 0.0), -900, 750)
+    # Screen centre in mesh-local (Y, Z): lets one mesh carry its screen anywhere (default = mesh origin)
+    center = vparam(mat, "Center", color(0.0, 0.0, 0.0), -900, 900)
     code = r"""
-float2 uv = float2(LP.y / max(Size.x, 1.0) + 0.5, LP.z / max(Size.y, 1.0) + 0.5);
+float2 uv = float2((LP.y - Center.x) / max(Size.x, 1.0) + 0.5, (LP.z - Center.y) / max(Size.y, 1.0) + 0.5);
 float border = (uv.x < 0.015 || uv.x > 0.985 || uv.y < 0.03 || uv.y > 0.97) ? 1.0 : 0.0;
 float scan = 0.65 + 0.35 * sin(uv.y * 160.0 - T * 6.0);
 float2 grid = uv * Cells.xy;
@@ -308,8 +312,8 @@ float title = step(0.8, uv.y) * step(uv.y, 0.9) * step(0.06, uv.x) * step(uv.x, 
 float v = border * 1.6 + glyph * 0.7 + title * 1.3 + 0.06;
 return Color * v * scan * Intensity;
 """
-    out = custom(mat, code, ["LP", "T", "Color", "Intensity", "Size", "Cells"], F3, -450, 150, "Hologram")
-    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity"), (size, "Size"), (cells, "Cells")):
+    out = custom(mat, code, ["LP", "T", "Color", "Intensity", "Size", "Cells", "Center"], F3, -450, 150, "Hologram")
+    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity"), (size, "Size"), (cells, "Cells"), (center, "Center")):
         link(src, out, name)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
@@ -349,36 +353,89 @@ return col * Brightness;
     return mat
 
 
-def build_windows_material():
-    """Skyline facades: reflective dark glass with sparse lit windows (the district is mostly without power)."""
-    mat = new_material(ROOT + "/Materials/M_Nexus_Windows")
-    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 0)
-    n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 150)
-    dens = sparam(mat, "Density", 0.12, -900, 300)
-    inten = sparam(mat, "Intensity", 5.0, -900, 400)
-    code = r"""
+WINDOW_COMMON = r"""
 float3 an = abs(N);
-if (an.z > 0.7) return float3(0, 0, 0);
+float vert = step(an.z, 0.7);
 float2 uv = (an.x > an.y) ? float2(WP.y, WP.z) : float2(WP.x, WP.z);
-uv /= float2(320.0, 400.0);
+uv /= max(WinSize.xy, float2(1.0, 1.0));
 float2 cell = floor(uv);
 float2 f = frac(uv);
-float win = step(0.12, f.x) * step(f.x, 0.88) * step(0.22, f.y) * step(f.y, 0.86);
+float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.32, f.y) * step(f.y, 0.82) * vert;
 float h = frac(sin(dot(cell, float2(41.31, 289.17))) * 15731.743);
-float lit = step(1.0 - Density, h);
-float3 col = lerp(float3(0.25, 0.6, 1.0), float3(1.0, 0.72, 0.45), step(0.6, frac(h * 7.13)));
-return win * lit * col * Intensity;
+float floorLine = (1.0 - smoothstep(0.0, 0.035, f.y)) * vert;
 """
-    out = custom(mat, code, ["WP", "N", "Density", "Intensity"], F3, -450, 100, "Windows")
-    for src, name in ((wp, "WP"), (n, "N"), (dens, "Density"), (inten, "Intensity")):
-        link(src, out, name)
-    base = vparam(mat, "BaseColor", color(0.012, 0.016, 0.024), -450, 400)
-    metal = expr(mat, unreal.MaterialExpressionConstant, -450, 550, r=0.8)
-    rough = expr(mat, unreal.MaterialExpressionConstant, -450, 650, r=0.18)
+
+
+def build_windows_material():
+    """Skyline facades v2 (spec ARC-01): panel-white facade with floor lines and dark glass window slots, a few
+    of them lit (the district is mostly without power). Movable, unshadowed skyline meshes only."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_Windows")
+    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -1200, 0)
+    n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1200, 150)
+    size = vparam(mat, "WinSize", color(320.0, 400.0, 0.0), -1200, 300)
+    dens = sparam(mat, "Density", 0.10, -1200, 450)
+    inten = sparam(mat, "Intensity", 4.0, -1200, 550)
+    warm = sparam(mat, "WarmMix", 0.25, -1200, 650)
+    base = vparam(mat, "BaseColor", color(0.61, 0.644, 0.738), -1200, 800)
+    glass = vparam(mat, "GlassColor", color(0.012, 0.018, 0.03), -1200, 950)
+    metal = sparam(mat, "Metallic", 0.15, -1200, 1100)
+    rough = sparam(mat, "Roughness", 0.45, -1200, 1200)
+    glow = sparam(mat, "FacadeGlow", 0.09, -1200, 1300)
+
+    col = custom(mat, WINDOW_COMMON + "return lerp(Base * (1.0 - floorLine * 0.45), Glass, win);",
+                 ["WP", "N", "WinSize", "Base", "Glass"], F3, -700, 0, "FacadeColor")
+    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize"), (base, "Base"), (glass, "Glass")):
+        link(src, col, nm)
+    # Emissive = lit windows + "FacadeGlow": city uplight on the panels, stronger near the city floor (z -3500) and
+    # fading with height. Without it the faces turned away from the moon read as dark navy, not white (2026-11-26).
+    emis = custom(mat, WINDOW_COMMON + """
+float lit = step(1.0 - Density, h);
+float3 c = lerp(float3(0.25, 0.6, 1.0), float3(1.0, 0.72, 0.45), step(1.0 - WarmMix, frac(h * 7.13)));
+float uplight = lerp(1.3, 0.6, saturate((WP.z + 3500.0) / 25000.0));
+float3 panel = Base * (1.0 - floorLine * 0.45) * (1.0 - win) * Glow * uplight;
+return win * lit * c * Intensity + panel;""", ["WP", "N", "WinSize", "Density", "Intensity", "WarmMix", "Base", "Glow"], F3, -700, 300, "FacadeWindows")
+    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize"), (dens, "Density"), (inten, "Intensity"), (warm, "WarmMix"),
+                    (base, "Base"), (glow, "Glow")):
+        link(src, emis, nm)
+    mask = custom(mat, WINDOW_COMMON + "return win;", ["WP", "N", "WinSize"], F1, -700, 600, "WindowMask")
+    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize")):
+        link(src, mask, nm)
+    m_lerp = expr(mat, unreal.MaterialExpressionLinearInterpolate, -350, 800)
+    link(metal, m_lerp, "A")
+    link(expr(mat, unreal.MaterialExpressionConstant, -700, 850, r=0.85), m_lerp, "B")
+    link(mask, m_lerp, "Alpha")
+    r_lerp = expr(mat, unreal.MaterialExpressionLinearInterpolate, -350, 1000)
+    link(rough, r_lerp, "A")
+    link(expr(mat, unreal.MaterialExpressionConstant, -700, 1050, r=0.12), r_lerp, "B")
+    link(mask, r_lerp, "Alpha")
+    to_prop(col, unreal.MaterialProperty.MP_BASE_COLOR)
+    to_prop(emis, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    to_prop(m_lerp, unreal.MaterialProperty.MP_METALLIC)
+    to_prop(r_lerp, unreal.MaterialProperty.MP_ROUGHNESS)
+    finish_material(mat)
+    return mat
+
+
+def build_beam_material():
+    """Vertical light beam from the NEXUS spire (ARC-02): additive, brightest on the axis, fades out with height."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_Beam")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 0)
+    v = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 150)
+    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 300)
+    c = vparam(mat, "Color", color(0.05, 0.258, 0.776), -900, 450)
+    i = sparam(mat, "Intensity", 3.0, -900, 600)
+    hgt = sparam(mat, "Height", 60000.0, -900, 700)
+    code = r"""
+float ndv = saturate(abs(dot(normalize(N), normalize(V))));
+float fade = saturate(1.0 - LP.z / max(Height, 1.0));
+return Color * Intensity * pow(ndv, 2.5) * fade * fade;
+"""
+    out = custom(mat, code, ["N", "V", "LP", "Color", "Intensity", "Height"], F3, -450, 200, "SpireBeam")
+    for src, nm in ((n, "N"), (v, "V"), (lp, "LP"), (c, "Color"), (i, "Intensity"), (hgt, "Height")):
+        link(src, out, nm)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    to_prop(base, unreal.MaterialProperty.MP_BASE_COLOR)
-    to_prop(metal, unreal.MaterialProperty.MP_METALLIC)
-    to_prop(rough, unreal.MaterialProperty.MP_ROUGHNESS)
     finish_material(mat)
     return mat
 
@@ -608,6 +665,36 @@ def build_materials():
     m["holo"] = material_instance(mi + "MI_Holo_Cyan", m["holo_src"], {"Color": color(0.08, 0.38, 1.0)}, {"Intensity": 2.0})
     m["holo_terminal"] = material_instance(mi + "MI_Holo_Terminal", m["holo_src"], {"Color": color(0.06, 0.30, 0.95), "Size": color(52.0, 88.0, 0.0), "Cells": color(9.0, 16.0, 0.0)}, {"Intensity": 2.5})
     m["holo_magenta"] = material_instance(mi + "MI_Holo_Magenta", m["holo_src"], {"Color": color(0.9, 0.15, 0.65)}, {"Intensity": 1.6})
+
+    # Phase C (specs ARC-01..05, ST-01..06)
+    W = m["windows"]
+    m["facade"] = material_instance(mi + "MI_Sky_Facade", W, {"BaseColor": color(0.61, 0.644, 0.738)}, {"Density": 0.10, "WarmMix": 0.2})
+    m["facade_grey"] = material_instance(mi + "MI_Sky_FacadeGrey", W, {"BaseColor": color(0.30, 0.32, 0.38), "WinSize": color(260.0, 380.0, 0.0)},
+                                         {"Density": 0.14, "WarmMix": 0.35, "Metallic": 0.35, "Roughness": 0.4})
+    m["energy_soft"] = material_instance(mi + "MI_Energy_AzureSoft", E, {"Color": AZURE}, {"Intensity": 3.0})   # large emissive areas in the skyline
+    m["beam_src"] = build_beam_material()
+    m["beam"] = material_instance(mi + "MI_Beam_Azure", m["beam_src"], {"Color": color(0.06, 0.32, 1.0)}, {"Intensity": 2.5, "Height": 60000.0})
+    m["wood"] = material_instance(mi + "MI_Char_Wood", C, {"BaseColor": color(0.30, 0.13, 0.05)}, {"Metallic": 0.0, "Roughness": 0.55, "RimStrength": 0.0})
+    m["bark"] = material_instance(mi + "MI_Char_Bark", C, {"BaseColor": color(0.045, 0.03, 0.022)}, {"Metallic": 0.0, "Roughness": 0.85, "RimStrength": 0.0})
+    m["soil"] = material_instance(mi + "MI_Char_Soil", C, {"BaseColor": color(0.02, 0.018, 0.016)}, {"Metallic": 0.0, "Roughness": 0.95, "RimStrength": 0.0})
+    m["leaf_green"] = material_instance(mi + "MI_Char_FoliageGreen", C, {"BaseColor": color(0.05, 0.16, 0.035), "RimColor": color(0.2, 0.5, 0.15)},
+                                        {"Metallic": 0.0, "Roughness": 0.75, "RimStrength": 0.06})
+    m["leaf_pink"] = material_instance(mi + "MI_Char_FoliagePink", C, {"BaseColor": color(0.55, 0.06, 0.30), "RimColor": color(1.0, 0.3, 0.7)},
+                                       {"Metallic": 0.0, "Roughness": 0.7, "RimStrength": 0.08})
+    m["leaf_green_dark"] = material_instance(mi + "MI_Char_FoliageGreenDark", C, {"BaseColor": color(0.022, 0.07, 0.016), "RimColor": color(0.2, 0.5, 0.15)},
+                                             {"Metallic": 0.0, "Roughness": 0.8, "RimStrength": 0.04})
+    m["leaf_pink_dark"] = material_instance(mi + "MI_Char_FoliagePinkDark", C, {"BaseColor": color(0.28, 0.025, 0.14), "RimColor": color(1.0, 0.3, 0.7)},
+                                            {"Metallic": 0.0, "Roughness": 0.75, "RimStrength": 0.05})
+    H = m["holo_src"]
+    # Screens carried inside prop meshes: Size/Center in mesh-local (Y, Z) cm
+    m["holo_kiosk"] = material_instance(mi + "MI_Holo_Kiosk", H, {"Color": color(0.06, 0.30, 0.95), "Size": color(62.0, 52.0, 0.0),
+                                                                   "Cells": color(6.0, 5.0, 0.0), "Center": color(0.0, 148.0, 0.0)}, {"Intensity": 2.2})
+    m["holo_pillar"] = material_instance(mi + "MI_Holo_Pillar", H, {"Color": color(0.06, 0.30, 0.95), "Size": color(34.0, 150.0, 0.0),
+                                                                     "Cells": color(4.0, 14.0, 0.0), "Center": color(0.0, 150.0, 0.0)}, {"Intensity": 2.2})
+    m["holo_board"] = material_instance(mi + "MI_Holo_Portrait", H, {"Color": color(0.08, 0.38, 1.0), "Size": color(160.0, 300.0, 0.0),
+                                                                      "Cells": color(7.0, 15.0, 0.0), "Center": color(0.0, 290.0, 0.0)}, {"Intensity": 1.8})
+    m["holo_board_magenta"] = material_instance(mi + "MI_Holo_PortraitMagenta", H, {"Color": color(0.9, 0.15, 0.65), "Size": color(160.0, 300.0, 0.0),
+                                                                                    "Cells": color(7.0, 15.0, 0.0), "Center": color(0.0, 290.0, 0.0)}, {"Intensity": 1.5})
     return m
 
 
@@ -766,24 +853,67 @@ def build_environment_meshes(m):
         add(df, part_box(4, 6, 480, 1), (46, y, 260))
     mesh["doorframe"] = save_mesh(df, env + "SM_DoorFrame_600", [m["steel"], m["energy_cyan"]], 64)
 
-    # Lamp post 450 tall with an emissive head
+    # Lamp post v2 (spec ST-01): slim steel pole, curved neck, elongated head with an azure underside light.
+    # The head reaches +X; level lights sit 60 cm out at z 430-440, under the head. Slots: 0 steel, 1 energy, 2 graphite, 3 white
     lp = dm()
-    add(lp, part_cyl(10, 450, 12, 0, 0, BASE))
-    add(lp, part_box(140, 30, 14, 0, 2), (45, 0, 450))
-    add(lp, part_box(110, 20, 3, 1), (55, 0, 442))
-    mesh["lamp"] = save_mesh(lp, env + "SM_LampPost", [m["steel"], m["energy_cyan"]], 32, "box")
+    add(lp, part_box(44, 44, 6, 2, 1.5), (0, 0, 3))                             # base plate
+    add(lp, part_cyl(12, 34, 16, 2, 1, BASE), (0, 0, 6))                         # base collar
+    add(lp, part_cyl(7, 362, 12, 0, 0, BASE), (0, 0, 40))                        # pole
+    add(lp, part_box(2, 2.5, 220, 1), (7.2, 0, 220))                             # azure strip up the pole (faces +X)
+    arc = [(60.0 + 60.0 * math.cos(math.radians(a)), 400.0 + 60.0 * math.sin(math.radians(a))) for a in (180, 157.5, 135, 112.5, 90)]
+    for (x0, z0), (x1, z1) in zip(arc, arc[1:]):
+        seg = math.hypot(x1 - x0, z1 - z0)
+        add(lp, part_cyl(6, seg + 3, 10, 0), ((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5), (pitch_to(z1 - z0, -(x1 - x0)), 0, 0))
+    add(lp, part_box(110, 24, 12, 2, 4), (78, 0, 458))                           # head (graphite)
+    add(lp, part_box(96, 20, 3, 3, 1), (80, 0, 465))                             # white top cap
+    add(lp, part_box(86, 14, 1.5, 1), (80, 0, 451.5))                            # azure underside light
+    mesh["lamp"] = save_mesh(lp, env + "SM_LampPost", [m["steel"], m["energy_cyan"], m["char_frame"], m["char_panel"]], 32, "box")
 
-    # Hub reactor centerpiece (dormant core powered by the network)
+    # Hub reactor v2 (spec ENV-06), used by ANexusHubReactor: PR-01 at monumental scale.
+    # Base: 3-tier dais (r 460/380/300) with azure lips, column collar, 6 ribs (r 215) from 180 to 1050, crown.
+    # Slots: 0 graphite, 1 white panel, 2 energy (runtime-driven), 3 steel. Radius stays under 520 so the hub
+    # robot's patrol chords (r 650 hexagon, capsule 44) keep clear.
     rx = dm()
-    add(rx, part_cyl(320, 100, 32, 0, 6), (0, 0, 50))
-    add(rx, part_cyl(140, 1000, 32, 1, 0, BASE), (0, 0, 100))
-    for z, r in ((300, 240), (600, 220), (900, 200)):
-        add(rx, part_torus(r, 18, 48, 8, 0), (0, 0, z))
-    add(rx, part_cyl(200, 60, 32, 0, 6), (0, 0, 1120))
+    for r, z in ((460, 0), (380, 40), (300, 80)):
+        add(rx, part_cyl(r, 40, 48, 0, 2, BASE), (0, 0, z))
+        add(rx, part_cyl(r + 1.5, 6, 48, 1, 0, BASE), (0, 0, z + 30))            # white edge band
+        add(rx, part_torus(r - 6, 2.2, 64, 6, 2), (0, 0, z + 40.5))               # azure lip light
+    for a in range(0, 360, 45):                                                   # access steps into the dais
+        ca, sa = math.cos(math.radians(a + 22.5)), math.sin(math.radians(a + 22.5))
+        add(rx, part_box(30, 90, 8, 3, 1), (ca * 470, sa * 470, 4), (0, a + 22.5, 0))
+    add(rx, part_cyl(200, 60, 48, 3, 2, BASE), (0, 0, 120))                       # column collar
+    add(rx, part_torus(196, 4, 64, 6, 2), (0, 0, 176))
     for a in range(0, 360, 60):
-        x, y = math.cos(math.radians(a)) * 260, math.sin(math.radians(a)) * 260
-        add(rx, part_box(40, 40, 1050, 0, 3), (x, y, 600))
-    mesh["reactor"] = save_mesh(rx, env + "SM_Reactor", [m["steel"], m["energy_cyan"]], 128)
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        add(rx, part_box(44, 36, 870, 0, 3), (ca * 215, sa * 215, 615), (0, a, 0))    # rib
+        add(rx, part_box(6, 8, 700, 2), (ca * 238, sa * 238, 615), (0, a, 0))         # rib light
+        add(rx, part_box(60, 50, 70, 1, 4), (ca * 220, sa * 220, 220), (0, a, 0))     # white rib foot
+    add(rx, part_cyl(250, 70, 48, 0, 3, BASE), (0, 0, 1050))                      # crown
+    add(rx, part_cyl(252, 10, 48, 1, 0, BASE), (0, 0, 1080))
+    add(rx, part_cone(240, 120, 90, 48, 0), (0, 0, 1120))
+    add(rx, part_torus(105, 6, 48, 6, 2), (0, 0, 1212))                          # crown light on the cone top
+    add(rx, part_cyl(70, 50, 24, 3, 2, BASE), (0, 0, 1210))
+    mesh["reactor"] = save_mesh(rx, env + "SM_Reactor", [m["char_frame"], m["char_panel"], m["energy_cyan"], m["char_steel"]], 256)
+
+    rg = dm()   # glass column r 165, 870 tall (component at z 180); collision fills the gaps between the ribs
+    add(rg, part_cyl(165, 870, 48, 0, 0, BASE))
+    mesh["reactor_glass"] = save_mesh(rg, env + "SM_Reactor_Glass", [m["glass"]], 64, "complex")
+
+    rc = dm()   # energy core: column r 60 plus 4 filaments (component at z 180)
+    add(rc, part_cyl(60, 870, 24, 0, 0, BASE))
+    for a in range(0, 360, 90):
+        add(rc, part_cyl(5, 870, 8, 0, 0, BASE), (math.cos(math.radians(a + 45)) * 105, math.sin(math.radians(a + 45)) * 105, 0))
+    for z in (120, 435, 750):
+        add(rc, part_torus(105, 4, 32, 6, 0), (0, 0, z))
+    mesh["reactor_core"] = save_mesh(rc, env + "SM_Reactor_Core", [m["energy_cyan"]], 32, "none")
+
+    rr = dm()   # halo ring r 430 (white band, graphite rim, azure inner edge, 4 pods). Slots: 0 white, 1 graphite, 2 energy
+    add(rr, part_torus(430, 24, 96, 10, 0), scale=(1, 1, 0.45))
+    add(rr, part_torus(455, 6, 96, 6, 1))
+    add(rr, part_torus(404, 3.5, 96, 6, 2))
+    for a in range(0, 360, 90):
+        add(rr, part_box(50, 34, 26, 1, 3), (math.cos(math.radians(a)) * 432, math.sin(math.radians(a)) * 432, 0), (0, a, 0))
+    mesh["reactor_ring"] = save_mesh(rr, env + "SM_Reactor_Ring", [m["char_panel"], m["char_frame"], m["energy_cyan"]], 32, "none")
 
     # Holo sign panel
     hs = dm()
@@ -836,42 +966,249 @@ def build_environment_meshes(m):
         add(cp, part_box(8, 8, 26, 0, 1), (-24, sy * 27, 92))                     # screen stands
     mesh["control_panel"] = save_mesh(cp, env + "SM_ControlPanel", [m["graphite"], m["panel"], m["energy_cyan"]], 32)
 
+    # --- Street props (specs ST-02..ST-05). Pivot at the floor centre, front = +X.
+    st = ROOT + "/Environment/Street/"
+
+    # Bench (ST-02): 180 long (Y), seat 50 deep at 45 cm, graphite frames, warm wood slats (the only warm material),
+    # backrest leaning back 12 deg. Slots: 0 graphite, 1 wood, 2 steel
+    bn = dm()
+    lean = pitch_to(math.cos(math.radians(12)), math.sin(math.radians(12)))      # Z-up parts lean their top toward -X
+    back = lambda h: (-22.0 - h * math.tan(math.radians(12)), 50.0 + h)           # noqa: E731 - point on the backrest line
+    for sy in (-1, 1):
+        add(bn, part_box(52, 8, 6, 2, 1), (0, sy * 80, 3))                        # steel foot
+        add(bn, part_box(8, 8, 36, 0, 1), (4, sy * 80, 24))                       # upright
+        add(bn, part_box(54, 8, 6, 0, 1), (0, sy * 80, 41))                       # seat rail
+        add(bn, part_box(44, 8, 5, 0, 1), (4, sy * 86, 64))                       # armrest
+        add(bn, part_box(6, 8, 22, 0, 1), (20, sy * 86, 52))                      # armrest post
+        bx, bz = back(26.0)
+        add(bn, part_box(5, 8, 56, 0, 1), (bx, sy * 80, bz), (lean, 0, 0))       # backrest post
+    for x in (-18, -6, 6, 18):
+        add(bn, part_box(10, 176, 4, 1, 1), (x, 0, 46))                           # seat slats
+    for h in (16, 30, 44):
+        bx, bz = back(h)
+        add(bn, part_box(3, 176, 11, 1, 1), (bx + 2.5, 0, bz), (lean, 0, 0))     # back slats
+    mesh["bench"] = save_mesh(bn, st + "SM_Bench", [m["char_frame"], m["wood"], m["char_steel"]], 64)
+
+    # Planter with stylized tree (ST-03): octagonal graphite planter Ø160 x 56 with a white rim and azure base strip,
+    # tapered trunk with 3 branches, canopy of 11 smooth spheres in two foliage tones. Level adds a hidden blocker;
+    # no own collision. Slots: 0 graphite, 1 bark, 2 energy, 3 white, 4 soil, 5 foliage, 6 foliage (dark tone)
+    def planter_tree():
+        t = dm()
+        add(t, part_cyl(80, 56, 8, 0, 2, BASE))
+        add(t, part_cyl(83, 6, 8, 3, 1, BASE), (0, 0, 54))
+        add(t, part_cyl(81.5, 3, 8, 2, 0, BASE), (0, 0, 9))
+        add(t, part_cyl(75, 2, 8, 4, 0, BASE), (0, 0, 59.5))                 # soil sits on the rim disc, leaving a 8 cm white edge
+        add(t, part_cone(11, 6, 215, 8, 1), (0, 0, 56))
+        for yaw, tilt, length in ((20, 42, 80), (150, 38, 75), (265, 46, 70)):
+            dx, dz = math.sin(math.radians(tilt)), math.cos(math.radians(tilt))
+            cx, cz = dx * length * 0.5, 200 + dz * length * 0.5
+            add(t, part_cyl(3.5, length, 6, 1), (cx * math.cos(math.radians(yaw)), cx * math.sin(math.radians(yaw)), cz),
+                (pitch_to(dz, -dx), yaw, 0))
+        blobs = ((0, 0, 315, 80), (55, 20, 268, 58), (-50, 35, 276, 56), (15, -55, 268, 60), (-25, -35, 300, 55),
+                 (40, -28, 345, 52), (-38, -20, 352, 50), (-10, 30, 370, 50), (5, 5, 398, 44), (62, -10, 310, 46), (-60, -5, 318, 44))
+        for k, (x, y, z, r) in enumerate(blobs):
+            add(t, part_sphere(r, 10, 14, 5 if k % 2 == 0 else 6), (x, y, z))
+        return t
+    tree_mats = [m["char_frame"], m["bark"], m["energy_cyan"], m["char_panel"], m["soil"]]
+    mesh["tree_green"] = save_mesh(planter_tree(), st + "SM_Planter_Tree_Green", tree_mats + [m["leaf_green"], m["leaf_green_dark"]], 64, "none")
+    mesh["tree_pink"] = save_mesh(planter_tree(), st + "SM_Planter_Tree_Pink", tree_mats + [m["leaf_pink"], m["leaf_pink_dark"]], 64, "none")
+
+    # Vending kiosk (ST-04a): 120 W (Y) x 70 D x 200 H. Upper holo screen (MI_Holo_Kiosk: centre z 148, 62 x 52),
+    # dark product window, slot and keypad, azure edge strips. Slots: 0 graphite, 1 white, 2 energy, 3 holo, 4 dark glass, 5 steel
+    kv = dm()
+    add(kv, part_box(70, 120, 200, 0, 3), (0, 0, 100))
+    for sy in (-1, 1):
+        add(kv, part_box(60, 2, 180, 1, 0.5), (0, sy * 60.5, 100))
+        add(kv, part_box(2, 2.5, 170, 2), (35.5, sy * 57, 100))
+    add(kv, part_box(74, 126, 14, 1, 2), (0, 0, 207))
+    add(kv, part_box(2, 110, 3, 2), (37.5, 0, 197))
+    add(kv, part_box(3, 74, 64, 0, 1), (35.5, 0, 148))
+    add(kv, part_box(1, 62, 52, 3), (37.5, 0, 148))
+    add(kv, part_box(2, 70, 54, 4), (35.5, -14, 78))
+    add(kv, part_box(3, 30, 12, 5, 1), (36, 34, 58))
+    add(kv, part_box(2, 16, 24, 1, 0.5), (36, 34, 92))
+    mesh["kiosk"] = save_mesh(kv, st + "SM_Kiosk_Vending", [m["char_frame"], m["char_panel"], m["energy_cyan"], m["holo_kiosk"], m["glass_env"], m["char_steel"]], 64)
+
+    # Info pillar (ST-04b): 50 x 50 x 260 white pillar, vertical holo screen on the front (MI_Holo_Pillar: centre z 150,
+    # 34 x 150), azure edge strips. Slots: 0 graphite, 1 white, 2 energy, 3 holo
+    ip = dm()
+    add(ip, part_box(62, 62, 10, 0, 2), (0, 0, 5))
+    add(ip, part_box(46, 46, 240, 1, 3), (0, 0, 130))
+    add(ip, part_box(54, 54, 14, 0, 2), (0, 0, 255))
+    add(ip, part_box(2, 40, 160, 0, 0.5), (23.5, 0, 150))
+    add(ip, part_box(1, 34, 150, 3), (24.8, 0, 150))
+    for sy in (-1, 1):
+        add(ip, part_box(2, 2, 200, 2), (23.5, sy * 22, 140))
+    mesh["info_pillar"] = save_mesh(ip, st + "SM_InfoPillar", [m["char_frame"], m["char_panel"], m["energy_cyan"], m["holo_pillar"]], 32)
+
+    # Portrait holo board (ST-05): 160 x 300 panel (bottom at 140) in a graphite frame on a slim steel post.
+    # Slot 0 is the panel so the level can swap in the rare magenta variant. Slots: 0 holo, 1 graphite, 2 energy, 3 steel
+    hb = dm()
+    add(hb, part_box(2, 160, 300, 0), (0, 0, 290))
+    add(hb, part_box(8, 176, 8, 1, 1), (0, 0, 444))
+    add(hb, part_box(8, 176, 8, 1, 1), (0, 0, 136))
+    for sy in (-1, 1):
+        add(hb, part_box(8, 8, 316, 1, 1), (0, sy * 84, 290))
+    add(hb, part_box(2, 150, 2, 2), (4.5, 0, 136))
+    add(hb, part_cyl(7, 134, 12, 3, 0, BASE), (0, 0, 6))
+    add(hb, part_box(50, 50, 6, 1, 1.5), (0, 0, 3))
+    mesh["holo_board"] = save_mesh(hb, st + "SM_HoloBoard", [m["holo_board"], m["char_frame"], m["energy_cyan"], m["char_steel"]], 32)
+
     # Invisible blocker (hidden in game by the level builder)
     bl = dm()
     add(bl, part_box(100, 100, 100), (0, 0, 50))
     mesh["blocker"] = save_mesh(bl, env + "SM_Blocker_100", [m["energy_amber"]], 16, "box")
 
-    # --- Skyline (no collision, tiny lightmaps)
+    # --- Skyline v2 (specs ARC-01..05): movable, no collision, no shadows, tiny lightmaps. Facades use the
+    # world-aligned M_Nexus_Windows instances, so any level scale keeps 3-4 m floors.
+    # Slots for every skyline piece: 0 facade, 1 graphite, 2 energy azure, 3 soft energy (large glowing areas)
     sk = ROOT + "/Environment/Skyline/"
+    sky_mats = lambda facade: [facade, m["graphite"], m["energy_cyan"], m["energy_soft"]]   # noqa: E731
+
+    def frame_box(t, w, d, z0, z1, ox=0.0, oy=0.0, fin=140, strips="faces"):
+        """Facade block with graphite corner fins, a graphite band on top and azure strips"""
+        h = z1 - z0
+        zc = (z0 + z1) * 0.5
+        add(t, part_box(w, d, h, 0), (ox, oy, zc))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                add(t, part_box(fin, fin, h, 1), (ox + sx * w * 0.5, oy + sy * d * 0.5, zc))
+        add(t, part_box(w + 100, d + 100, 90, 1), (ox, oy, z1))
+        if strips == "faces":         # full-height vertical strips at the face centres
+            for sx in (-1, 1):
+                add(t, part_box(36, 36, h - 200, 2), (ox + sx * (w * 0.5 + 6), oy, zc))
+            for sy in (-1, 1):
+                add(t, part_box(36, 36, h - 200, 2), (ox, oy + sy * (d * 0.5 + 6), zc))
+        elif strips == "band":        # horizontal strip ring under the top band
+            for sy in (-1, 1):
+                add(t, part_box(w, 30, 30, 2), (ox, oy + sy * (d * 0.5 + 18), z1 - 90))
+            for sx in (-1, 1):
+                add(t, part_box(30, d, 30, 2), (ox + sx * (w * 0.5 + 18), oy, z1 - 90))
+
+    # ARC-01 Tower A: square setback tower, corner fins, full-height strips, satellite shafts, needle tops
     ta = dm()
-    add(ta, part_box(1600, 1600, 6000, 0, 20), (0, 0, 3000))
-    add(ta, part_box(1200, 1200, 3000, 0, 20), (0, 0, 7500))
-    add(ta, part_box(700, 700, 2500, 0, 20), (0, 0, 10250))
-    add(ta, part_cone(220, 10, 3500, 12, 1), (0, 0, 11500))
-    for z in (6000, 9000, 11500):
-        add(ta, part_box(1700 if z == 6000 else (1300 if z == 9000 else 800), 30, 30, 1), (0, 0, z))
-    mesh["tower_a"] = save_mesh(ta, sk + "SM_Tower_A", [m["windows"], m["energy_cyan"]], 16, "none")
+    add(ta, part_box(2300, 2300, 800, 1), (0, 0, 400))
+    for w, z0, z1 in ((1400, 800, 7000), (1000, 7000, 10500), (620, 10500, 13000)):
+        frame_box(ta, w, w, z0, z1)
+    add(ta, part_cone(260, 15, 4000, 12, 1), (0, 0, 13000))
+    for sx in (-1, 1):
+        frame_box(ta, 520, 520, 800, 9000, ox=sx * 950, fin=90, strips="none")
+        add(ta, part_box(30, 30, 7800, 2), (sx * 1216, 0, 4900))
+        add(ta, part_cone(170, 10, 2200, 10, 1), (sx * 950, 0, 9045))
+    mesh["tower_a"] = save_mesh(ta, sk + "SM_Tower_A", sky_mats(m["facade"]), 16, "none")
 
+    # ARC-01 Tower B: round shaft with 8 graphite fins, azure strips between them, saucer deck, crown and needle
     tb = dm()
-    add(tb, part_cyl(900, 9000, 24, 0, 0, BASE))
-    for z in range(1500, 9000, 1500):
-        add(tb, part_cyl(1150, 60, 32, 1, 0), (0, 0, z))
-    add(tb, part_cone(900, 200, 1600, 24, 0), (0, 0, 9000))
-    mesh["tower_b"] = save_mesh(tb, sk + "SM_Tower_B", [m["windows"], m["steel"]], 16, "none")
+    add(tb, part_cyl(1100, 700, 24, 1, 0, BASE))
+    add(tb, part_cyl(800, 8300, 24, 0, 0, BASE), (0, 0, 700))
+    for k in range(8):
+        a, a2 = k * 45.0, k * 45.0 + 22.5
+        add(tb, part_box(260, 150, 8300, 1), (math.cos(math.radians(a)) * 820, math.sin(math.radians(a)) * 820, 4850), (0, a, 0))
+        add(tb, part_box(30, 30, 7600, 2), (math.cos(math.radians(a2)) * 803, math.sin(math.radians(a2)) * 803, 4700), (0, a2, 0))
+    add(tb, part_cyl(1650, 120, 48, 0, 0), (0, 0, 6800))                          # saucer deck
+    add(tb, part_torus(1650, 60, 64, 6, 1), (0, 0, 6800))
+    add(tb, part_torus(1450, 22, 64, 6, 2), (0, 0, 6735))                        # azure underside ring
+    add(tb, part_cyl(830, 120, 24, 1, 0, BASE), (0, 0, 9000))
+    add(tb, part_cone(800, 300, 1400, 24, 0), (0, 0, 9120))
+    add(tb, part_torus(320, 26, 32, 6, 2), (0, 0, 10500))
+    add(tb, part_cyl(60, 2600, 8, 1, 0, BASE), (0, 0, 10520))
+    add(tb, part_cone(60, 5, 600, 8, 1), (0, 0, 13120))
+    mesh["tower_b"] = save_mesh(tb, sk + "SM_Tower_B", sky_mats(m["facade"]), 16, "none")
 
-    tc = dm()  # the Nexus Spire: far landmark behind the gateway
-    add(tc, part_cyl(1400, 1500, 32, 0, 0, BASE))
-    add(tc, part_cone(900, 40, 26000, 24, 0), (0, 0, 1500))
-    for z, r in ((5000, 1600), (9000, 1200), (13000, 900)):
-        add(tc, part_torus(r, 60, 64, 8, 1), (0, 0, z))
-    add(tc, part_cyl(60, 6000, 12, 1, 0, BASE), (0, 0, 22000))
-    mesh["spire"] = save_mesh(tc, sk + "SM_Nexus_Spire", [m["windows"], m["energy_cyan"]], 16, "none")
-
+    # ARC-05 Tower D: wide mid-rise, two framed blocks with azure band strips, roof plant and masts (grey variant)
     td = dm()
-    add(td, part_box(3000, 2000, 3500, 0, 20), (0, 0, 1750))
-    add(td, part_box(2200, 1400, 1500, 0, 20), (0, 0, 4250))
-    add(td, part_box(3100, 2100, 40, 1), (0, 0, 3500))
-    mesh["tower_d"] = save_mesh(td, sk + "SM_Tower_D", [m["windows"], m["energy_cyan"]], 16, "none")
+    frame_box(td, 3000, 2000, 0, 3500, fin=160, strips="band")
+    frame_box(td, 2200, 1400, 3500, 5300, ox=-200, fin=160, strips="band")
+    add(td, part_box(600, 600, 400, 1), (350, 300, 5500))
+    for x, y in ((-900, 400), (-700, -450)):
+        add(td, part_cyl(30, 1800, 8, 1, 0, BASE), (x, y, 5300))
+        add(td, part_sphere(45, 6, 8, 2), (x, y, 7100))
+    mesh["tower_d"] = save_mesh(td, sk + "SM_Tower_D", sky_mats(m["facade_grey"]), 16, "none")
+
+    # ARC-01 Tower E: glowing azure core between 4 diagonal white wings that step back, needle top
+    te = dm()
+    add(te, part_box(1800, 1800, 600, 1), (0, 0, 300))
+    add(te, part_box(600, 600, 10400, 3), (0, 0, 5800))
+    for k in range(4):
+        a = 45.0 + k * 90.0
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        for z0, z1, r1 in ((600, 6500, 1000), (6500, 9500, 760), (9500, 11000, 520)):
+            rm, depth = (300 + r1) * 0.5, r1 - 300
+            add(te, part_box(depth, 200, z1 - z0, 0), (ca * rm, sa * rm, (z0 + z1) * 0.5), (0, a, 0))
+            add(te, part_box(60, 230, z1 - z0, 1), (ca * (r1 + 25), sa * (r1 + 25), (z0 + z1) * 0.5), (0, a, 0))
+    add(te, part_box(700, 700, 160, 1), (0, 0, 11000))
+    add(te, part_cone(330, 10, 4500, 12, 1), (0, 0, 11080))
+    mesh["tower_e"] = save_mesh(te, sk + "SM_Tower_E", sky_mats(m["facade"]), 16, "none")
+
+    # ARC-02 NEXUS spire: the landmark behind the gateway. 280 m tapered white shaft in 3 sections with leaning
+    # graphite buttress fins (azure edge strips), a 120 m halo ring on 6 struts at 120 m, crown ring and needle.
+    sp = dm()
+    add(sp, part_cyl(2400, 600, 32, 1, 0, BASE))
+    add(sp, part_cyl(1900, 900, 32, 0, 0, BASE), (0, 0, 600))
+    add(sp, part_torus(1912, 40, 64, 6, 2), (0, 0, 1440))
+    for r0, r1, z0, z1 in ((1500, 1100, 1500, 9000), (1100, 700, 9000, 16000), (700, 300, 16000, 23000)):
+        add(sp, part_cone(r0, r1, z1 - z0, 32, 0), (0, 0, z0))
+        add(sp, part_cyl(r1 + 90, 200, 32, 1, 0), (0, 0, z1))
+        lean_deg = math.degrees(math.atan2(r0 - r1, z1 - z0))
+        length = (z1 - z0) / math.cos(math.radians(lean_deg))
+        fin_pitch = pitch_to(math.cos(math.radians(lean_deg)), math.sin(math.radians(lean_deg)))   # top leans inward (-X)
+        for k in range(6):
+            a = k * 60.0
+            ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+            rm = (r0 + r1) * 0.5 + 150
+            add(sp, part_box(450, 180, length, 1), (ca * rm, sa * rm, (z0 + z1) * 0.5), (fin_pitch, a, 0))
+            add(sp, part_box(30, 40, length - 300, 2), (ca * (rm + 240), sa * (rm + 240), (z0 + z1) * 0.5), (fin_pitch, a, 0))
+    add(sp, part_torus(6000, 320, 96, 8, 0), (0, 0, 12000), scale=(1, 1, 0.28))      # halo
+    add(sp, part_torus(6320, 50, 96, 6, 1), (0, 0, 12000))
+    add(sp, part_torus(5620, 110, 96, 6, 2), (0, 0, 12000))                       # azure inner edge, ~7 px thick from the plaza
+    for k in range(6):
+        a = k * 60.0 + 30.0
+        add(sp, part_box(4900, 150, 200, 1), (math.cos(math.radians(a)) * 3300, math.sin(math.radians(a)) * 3300, 12000), (0, a, 0))
+    add(sp, part_torus(820, 60, 48, 6, 3), (0, 0, 19500))
+    add(sp, part_cone(300, 20, 5000, 16, 1), (0, 0, 23100))
+    add(sp, part_sphere(90, 8, 10, 2), (0, 0, 28100))      # needle tip (the beam starts here)
+    mesh["spire"] = save_mesh(sp, sk + "SM_Nexus_Spire", sky_mats(m["facade"]), 16, "none")
+
+    bm = dm()   # spire light beam (placed on the needle tip), fades out over 600 m
+    add(bm, part_cyl(260, 60000, 16, 0, 0, BASE))
+    mesh["spire_beam"] = save_mesh(bm, sk + "SM_Nexus_Beam", [m["beam"]], 16, "none")
+
+    # ARC-03 Research facility backdrop: plinth, main drum with 3 wraparound balcony decks, upper drum, crown and
+    # mast, framed side tower and side block. 68 m tall (placed on the city floor 35 m below the district).
+    fa = dm()
+    frame_box(fa, 3400, 2600, 0, 1400, fin=160, strips="band")
+    add(fa, part_cyl(1150, 3000, 32, 0, 0, BASE), (0, 0, 1400))
+    for z, r in ((2400, 1450), (3400, 1450), (4400, 1450), (5700, 1050)):
+        add(fa, part_cyl(r, 70, 48, 1, 0), (0, 0, z))
+        add(fa, part_torus(r, 18, 64, 6, 2), (0, 0, z - 20))
+    add(fa, part_cyl(800, 1300, 32, 0, 0, BASE), (0, 0, 4400))
+    add(fa, part_cone(800, 200, 500, 32, 1), (0, 0, 5735))
+    add(fa, part_cyl(40, 1500, 8, 1, 0, BASE), (0, 0, 6235))
+    add(fa, part_sphere(60, 6, 8, 2), (0, 0, 7735))
+    for k in range(8):
+        a = math.radians(k * 45 + 22.5)
+        add(fa, part_box(30, 30, 2700, 2), (math.cos(a) * 1153, math.sin(a) * 1153, 2850), (0, k * 45 + 22.5, 0))
+    frame_box(fa, 1000, 1000, 0, 5200, ox=1500, oy=-900, fin=100, strips="faces")
+    frame_box(fa, 1200, 1000, 0, 3200, ox=-1600, oy=700, fin=100, strips="band")
+    mesh["facility"] = save_mesh(fa, sk + "SM_Facility", sky_mats(m["facade"]), 16, "none")
+
+    # ARC-05 modular blocks for the district edges (about 60 m from the city floor, 20-25 m above the district)
+    ba = dm()
+    frame_box(ba, 2600, 2000, 0, 2600, strips="band")
+    frame_box(ba, 2200, 1700, 2600, 4600, ox=-150, strips="band")
+    frame_box(ba, 1500, 1200, 4600, 6000, ox=200, strips="faces")
+    add(ba, part_box(600, 500, 300, 1), (0, 300, 6150))
+    add(ba, part_cyl(25, 1200, 8, 1, 0, BASE), (-400, -300, 6045))
+    add(ba, part_sphere(40, 6, 8, 2), (-400, -300, 7250))
+    mesh["block_a"] = save_mesh(ba, sk + "SM_Block_A", sky_mats(m["facade"]), 16, "none")
+
+    bb = dm()   # L-shaped grey block with vertical azure strips on the tall wing
+    frame_box(bb, 3200, 1300, 0, 4200, strips="band")
+    frame_box(bb, 1300, 2600, 0, 5600, ox=950, oy=650, strips="none")
+    for y in (250, 1050):
+        add(bb, part_box(30, 30, 5000, 2), (950 + 656, y, 2900))
+    add(bb, part_box(500, 500, 280, 1), (950, 650, 5785))
+    mesh["block_b"] = save_mesh(bb, sk + "SM_Block_B", sky_mats(m["facade_grey"]), 16, "none")
 
     sky = dm()
     GP.append_sphere_lat_long(sky, popt(0, True), T(), 400000.0, 32, 64, CENTER)
@@ -1337,6 +1674,10 @@ def build_data_asset(m, env, gp, sounds, att):
     set_("node_console_mesh", gp["node_console"])
     set_("node_glass_mesh", gp["node_glass"])
     set_("gateway_stairs_mesh", gp["gate_stairs"])
+    set_("reactor_base_mesh", env["reactor"])
+    set_("reactor_glass_mesh", env["reactor_glass"])
+    set_("reactor_core_mesh", env["reactor_core"])
+    set_("reactor_ring_mesh", env["reactor_ring"])
     set_("health_pack_mesh", gp["health_pack"])
     set_("pickup_ring_mesh", gp["pickup_ring"])
     set_("gateway_base_mesh", gp["gate_base"])

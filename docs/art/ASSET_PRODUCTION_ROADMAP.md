@@ -72,11 +72,11 @@ Evidence is in [captures/2026-11-26_phaseA](captures/2026-11-26_phaseA/README.md
 
 | # | Item | Spec | Effort | Status |
 |---|---|---|---|---|
-| C1 | Spire towers v2: white facades, fins, full-height azure strips, needle tops | ARC-01 | M | Planned |
-| C2 | NEXUS spire with halo ring and beam | ARC-02 | S | Planned |
-| C3 | Research facility and modular blocks backdrop | ARC-03/05 | M | Planned |
-| C4 | Street props: bench, planters with trees (pink/green), kiosks, portrait holo boards, lamp v2 | ST-01–06 | M | Planned |
-| C5 | Hub reactor v2 with power-state hook | ENV-06 | S | Planned |
+| C1 | Spire towers v2: white facades, fins, full-height azure strips, needle tops | ARC-01 | M | **Built** (A, B, D, E) |
+| C2 | NEXUS spire with halo ring and beam | ARC-02 | S | **Built** |
+| C3 | Research facility and modular blocks backdrop | ARC-03/05 | M | **Built** (6 backdrop pieces) |
+| C4 | Street props: bench, planters with trees (pink/green), kiosks, portrait holo boards, lamp v2 | ST-01–06 | M | **Built** (placed at arrival, hub, plaza) |
+| C5 | Hub reactor v2 with power-state hook | ENV-06 | S | **Built** (`ANexusHubReactor`, tested) |
 
 ## Phase D: Approval-gated upgrades (stretch)
 

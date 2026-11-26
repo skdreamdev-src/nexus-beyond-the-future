@@ -72,6 +72,6 @@ See the door entry in [PR-03_Props.md](PR-03_Props.md). Standalone window frame 
 | ENV-02 corridor | **Reduced:** `SM_Corridor_Rib` frames (graphite, azure inner edge) stand over the v2 walls instead of full arch modules, so the station ALPHA opening stays clear |
 | ENV-04 stairs and railing | Built: `SM_Stairs_300` version 2 (white treads, azure nosings, handrails) and `SM_Railing_400` version 2 (dark glass panel, azure strip) |
 | ENV-05 edge trim and barrier | Built: `SM_Floor_Edge_400` (plaza perimeter) and `SM_Chevron_Barrier` (beside the gateway stairs) |
-| ENV-06 reactor | Version 1 (Phase C) |
+| ENV-06 reactor | **Version 2 built (Phase C):** `ANexusHubReactor`. 3-tier dais with azure lips, column collar, 6 ribs with light strips, glass column, energy core with filaments, 2 rotating halo rings at 6 m and 9 m, crown. Hooked to the power network: dim until 3/3, full at 3/3 (ADR-016) |
 
 Known issue: Lightmass reports 1.9–2.9 % lightmap-UV overlap on the wall modules. No artifacts are visible in the baked captures.

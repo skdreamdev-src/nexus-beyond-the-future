@@ -70,3 +70,24 @@ References: `docs/art/reference/architecture_skyline/` and `docs/art/reference/s
 |---|---|
 | References | `E__street_props_details` |
 | Form | Reuses PR-03 and PR-04 with scale variants |
+
+## Status (2026-11-26): Phase C built
+
+| Spec | As built | Asset |
+|---|---|---|
+| ARC-01 towers | 4 variants on a white facade material with floor lines and dark glass window slots (10–14 % lit). A: square setback tower, corner fins, full-height azure strips, two satellite shafts, needle tops. B: round shaft, 8 fins, saucer deck with azure underside ring, crown, needle. D: wide grey mid-rise, banded strips, roof masts. E: glowing azure core between 4 stepped diagonal wings, needle | `SM_Tower_A/B/D/E`, `MI_Sky_Facade`, `MI_Sky_FacadeGrey` |
+| ARC-02 NEXUS spire | 280 m, 3 tapered sections with leaning buttress fins and azure edge strips, **120 m halo ring on 6 struts at 120 m**, crown ring, needle, plus a 600 m additive light beam that fades with height | `SM_Nexus_Spire`, `SM_Nexus_Beam`, `M_Nexus_Beam` |
+| ARC-03 research facility | Plinth, main drum with 3 wraparound balcony decks (azure edge lights), upper drum, crown and mast, framed side tower and side block. 68 m tall from the city floor | `SM_Facility` (×2 in the district, one far) |
+| ARC-05 modular blocks | A: three stacked framed blocks with band strips. B: grey L-shape with vertical strips. 4 placed around the district edges | `SM_Block_A`, `SM_Block_B` |
+| ST-01 lamp post | Version 2: slim pole with an azure strip, curved 5-segment neck, long graphite head with a white cap and azure underside light. Same light anchor as version 1, so level lights still line up | `SM_LampPost` |
+| ST-02 bench | 180 × 50, graphite frames, 4 warm wood seat slats, 3 back slats leaning 12°, armrests | `SM_Bench`, `MI_Char_Wood` |
+| ST-03 planter with tree | Octagonal graphite planter, white rim, azure base strip, tapered trunk, 3 branches, 11-sphere canopy in two foliage tones. Pink and green variants, 6 in the district. Each has a hidden 170 × 170 × 420 blocker | `SM_Planter_Tree_Green/Pink` |
+| ST-04 kiosk and info pillar | Vending kiosk 120 × 70 × 200 with a holo screen, dark product window, slot and keypad. Info pillar 50 × 50 × 260 with a vertical holo screen | `SM_Kiosk_Vending`, `SM_InfoPillar` |
+| ST-05 portrait holo board | 160 × 300 panel in a graphite frame on a steel post. Slot 0 is the panel, so a magenta instance can be swapped in | `SM_HoloBoard`, `MI_Holo_Portrait(_Magenta)` |
+| ST-06 cargo | Reuses PR-03/PR-04 (unchanged) | — |
+
+Facade material: `FacadeGlow` adds a faint city uplight to the panels. It is strongest near the city floor and fades with height. Without it, faces turned away from the moon read as dark navy instead of white. This is a deliberate night-scene choice for distant, unlit skyline meshes.
+
+The hologram master gained a `Center` parameter, so a screen can sit anywhere inside a prop mesh. The default is 0, which leaves the existing instances unchanged.
+
+Not done: ARC-04 landing platform (it belongs with the D4 vehicles), and balcony railings on the facility (below the resolution of the backdrop).

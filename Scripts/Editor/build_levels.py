@@ -38,7 +38,7 @@ def color(r, g, b, a=1.0):
 
 
 def mesh(name):
-    for folder in ("/Environment/Modular/", "/Environment/Skyline/", "/Environment/Gateway/", "/Interactables/"):
+    for folder in ("/Environment/Modular/", "/Environment/Street/", "/Environment/Skyline/", "/Environment/Gateway/", "/Interactables/"):
         path = ROOT + folder + name
         if EAL.does_asset_exist(path):
             return unreal.load_asset(path)
@@ -201,24 +201,55 @@ def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIO
     ppv.set_editor_property("settings", s)
 
 
-def skyline(L, rng_seed=7):
+SPIRE = (40000.0, 0.0)
+
+# ARC-03/05 backdrop on the city floor around the district edges: (mesh, (x, y), yaw, scale, label, clear radius).
+# Kept out of the gateway sightline (y within +/-1500 beyond the plaza) and at least 7 m from any walkable area.
+BACKDROP = [
+    ("SM_Facility", (5600, 4600), 15, 1.0, "Backdrop_Facility", 2600),        # north of the corridor and hub
+    ("SM_Block_A", (2400, -3300), 90, 1.0, "Backdrop_BlockSW", 1700),         # south of the corridor, seen from the lane
+    ("SM_Block_B", (11000, -4700), 180, 1.0, "Backdrop_BlockSE", 2200),       # east of the lane, south of the plaza
+    ("SM_Block_A", (12200, 4300), -90, 0.9, "Backdrop_BlockNE", 1600),        # north of the plaza
+    ("SM_Block_B", (-2600, 4200), 30, 0.9, "Backdrop_BlockNW", 2000),         # behind the arrival platform
+    ("SM_Facility", (19500, 6200), 200, 0.85, "Backdrop_FacilityFar", 2300),  # beyond the plaza, off the gateway axis
+]
+
+
+def skyline(L, rng_seed=7, keep_clear=()):
+    """Three rings of towers around the district plus the NEXUS spire. Towers whose footprint would reach the
+    spire halo, the plaza-to-spire sightline or a keep_clear circle (x, y, r) are skipped; every random draw still
+    happens, so the rest of the layout does not shift."""
     import random
     rng = random.Random(rng_seed)
-    meshes = ["SM_Tower_A", "SM_Tower_B", "SM_Tower_D", "SM_Tower_A", "SM_Tower_B"]
+    meshes = ["SM_Tower_A", "SM_Tower_B", "SM_Tower_D", "SM_Tower_E", "SM_Tower_A", "SM_Tower_B", "SM_Tower_E"]
+    clear = [(SPIRE[0], SPIRE[1], 7000.0)] + list(keep_clear)
     # Void city floor far below the elevated district
     L.mesh("SM_Floor_400", (7000, 0, -3500), scale=(400, 300, 1), folder="Skyline", label="CityFloor", mobility=MOVABLE, collide=False, shadow=False)
-    placed = 0
+    placed = skipped = 0
     for ring, (rmin, rmax, count) in enumerate(((9000, 15000, 14), (16000, 26000, 18), (28000, 45000, 16))):
         for i in range(count):
             a = (i / count) * 2 * math.pi + rng.uniform(-0.15, 0.15)
             r = rng.uniform(rmin, rmax)
             x, y = 7000 + math.cos(a) * r * 1.2, math.sin(a) * r
             s = rng.uniform(0.6, 1.3) * (1.0 + ring * 0.35)
-            L.mesh(rng.choice(meshes), (x, y, -3500), rot=(0, rng.uniform(0, 360), 0), scale=(s, s, s * rng.uniform(0.8, 1.4)),
-                   folder="Skyline", mobility=MOVABLE, collide=False, shadow=False)
+            name, yaw, sz = rng.choice(meshes), rng.uniform(0, 360), rng.uniform(0.8, 1.4)
+            in_sightline = 15000.0 < x < SPIRE[0] and abs(y) < 6500.0 + 1700.0 * s   # plaza -> spire view stays open
+            if in_sightline or any(math.hypot(x - cx, y - cy) < cr + 1700.0 * s for cx, cy, cr in clear):
+                skipped += 1
+                continue
+            L.mesh(name, (x, y, -3500), rot=(0, yaw, 0), scale=(s, s, s * sz), folder="Skyline", mobility=MOVABLE, collide=False, shadow=False)
             placed += 1
-    L.mesh("SM_Nexus_Spire", (40000, 0, -3500), folder="Skyline", label="NexusSpire", mobility=MOVABLE, collide=False, shadow=False)
-    log("skyline: {} towers".format(placed))
+    # ARC-02: the NEXUS spire stands behind the gateway; its halo frames the ring from the plaza. Beam from the needle tip.
+    L.mesh("SM_Nexus_Spire", (SPIRE[0], SPIRE[1], -3500), folder="Skyline", label="NexusSpire", mobility=MOVABLE, collide=False, shadow=False)
+    L.mesh("SM_Nexus_Beam", (SPIRE[0], SPIRE[1], -3500 + 28100), folder="Skyline", label="NexusSpire_Beam", mobility=MOVABLE, collide=False, shadow=False)
+    log("skyline: {} towers placed, {} skipped to keep the spire/backdrop clear".format(placed, skipped))
+
+
+def backdrop(L):
+    """ARC-03/05 pieces from BACKDROP: movable, no collision, no shadows"""
+    for name, (x, y), yaw, s, label, _r in BACKDROP:
+        L.mesh(name, (x, y, -3500), rot=(0, yaw, 0), scale=(s, s, s), folder="Skyline/Backdrop", label=label,
+               mobility=MOVABLE, collide=False, shadow=False)
 
 
 # =================================================================== district building blocks
@@ -278,6 +309,18 @@ def health_pack(L, loc, label):
     return L.actor(unreal.NexusHealthPickup, loc, folder="Gameplay/Pickups", label=label)
 
 
+def street_tree(L, loc, pink, folder, label=""):
+    """ST-03 planter with tree; the mesh has no collision, a hidden 170 x 170 x 420 blocker covers it"""
+    L.mesh("SM_Planter_Tree_Pink" if pink else "SM_Planter_Tree_Green", (loc[0], loc[1], 0), rot=(0, (loc[0] * 7 + loc[1] * 3) % 360, 0),
+           folder=folder, label=label, collide=False, lightmap=64)
+    L.mesh("SM_Blocker_100", (loc[0], loc[1], 0), scale=(1.7, 1.7, 4.2), folder=folder + "/Blockers", hidden=True)
+
+
+def street_prop(L, name, loc, yaw, folder, label="", material=None, lightmap=64):
+    """ST-02/04/05 props: static, baked, solid"""
+    return L.mesh(name, (loc[0], loc[1], 0), rot=(0, yaw, 0), folder=folder, label=label, lightmap=lightmap, material=material)
+
+
 def floor_edges(L, x0, y0, x1, y1, folder):
     """Yellow warning edge trims (400 modules) along a line on the floor"""
     length = math.hypot(x1 - x0, y1 - y0)
@@ -328,7 +371,8 @@ def build_district():
     ws.set_editor_property("default_game_mode", unreal.NexusGameMode.static_class())
 
     atmosphere(L)
-    skyline(L)
+    skyline(L, keep_clear=[(x, y, r) for _n, (x, y), _yaw, _s, _l, r in BACKDROP])
+    backdrop(L)
 
     # ---------------- Zone A: arrival platform (center 0,0) ----------------
     A = "A_Arrival"
@@ -348,6 +392,15 @@ def build_district():
     L.mesh("SM_Crate_120", (-470, 760, 0), rot=(0, 5, 0), folder=A)
     L.mesh("SM_SupplyBox", (-720, 500, 0), rot=(0, 15, 0), folder=A)
     L.mesh("SM_Barrier_300", (-200, -800, 0), rot=(0, 30, 0), folder=A)
+    # Street props (ST-02..05): trees frame the exit to the bridge; benches face the centre; kiosk and info pillar
+    # stand behind the player start. The walkway |y| < 400 toward the bridge stays clear.
+    AS = A + "/Street"
+    street_tree(L, (750, 650), True, AS, "Tree_ArrivalPink")
+    street_tree(L, (750, -650), False, AS, "Tree_ArrivalGreen")
+    street_prop(L, "SM_Bench", (150, 980), -90, AS, "Bench_ArrivalN")
+    street_prop(L, "SM_Bench", (150, -980), 90, AS, "Bench_ArrivalS")
+    street_prop(L, "SM_Kiosk_Vending", (-950, -350), 0, AS, "Kiosk_Arrival")
+    street_prop(L, "SM_InfoPillar", (-980, 250), 0, AS, "InfoPillar_Arrival", lightmap=32)
     checkpoint(L, (-600, 0, 200), 0, "CP_Arrival")
 
     # Bridge A -> B (x 1150..2000, 800 wide)
@@ -401,7 +454,8 @@ def build_district():
     HX = 7400
     L.mesh("SM_Platform_Round", (HX, 0, 0), scale=(1.4, 1.4, 1), folder=C, label="HubPlatform", lightmap=512)
     floor_rect(L, 5600, 5800, -400, 400, 0, C, tile=400)
-    L.mesh("SM_Reactor", (HX, 0, 0), folder=C, label="Reactor")
+    # ENV-06 reactor v2: dim until the stations come back, full brightness at 3/3 (ANexusHubReactor)
+    L.actor(unreal.NexusHubReactor, (HX, 0, 0), folder=C, label="HubReactor")
     for i in range(12):
         a = math.radians(i * 30 + 15)
         x, y = HX + math.cos(a) * 1560, math.sin(a) * 1560
@@ -432,6 +486,14 @@ def build_district():
     for i in range(4):
         a = math.radians(i * 90 + 45)
         L.point_light((HX + math.cos(a) * 700, math.sin(a) * 700, 300), (0.2, 0.75, 1.0), 14, 1300, folder=C + "/Lights")
+    # Outer ring dressing at r 1350, between the exits (west 180, south 270, east 0) and clear of the stairs (north)
+    CS = C + "/Street"
+    for ang, kind in ((135, "bench"), (45, "bench"), (225, "tree_pink"), (315, "tree_green")):
+        x, y = HX + math.cos(math.radians(ang)) * 1350, math.sin(math.radians(ang)) * 1350
+        if kind == "bench":
+            street_prop(L, "SM_Bench", (x, y), ang + 180, CS, "Bench_Hub{}".format(ang))
+        else:
+            street_tree(L, (x, y), kind == "tree_pink", CS, "Tree_Hub{}".format(ang))
     checkpoint(L, (6000, 0, 200), 0, "CP_Hub")
     health_pack(L, (6150, -650, 0), "HealthPack_Hub")
     robot_class = EAL.load_blueprint_class(ROOT + "/Characters/Enemies/BP_NexusCombatRobot")
@@ -513,6 +575,15 @@ def build_district():
     L.mesh("SM_Crate_Long", (11500, -2200, 0), rot=(0, 90, 0), folder=E)
     L.mesh("SM_SupplyBox", (11650, -2250, 0), rot=(0, 10, 0), folder=E)
     L.point_light((13200, 0, 600), (0.2, 0.6, 1.0), 30, 2500, folder=E + "/Lights")
+    ES = E + "/Street"
+    street_tree(L, (10500, 1900), True, ES, "Tree_PlazaPink")
+    street_tree(L, (14900, -1900), False, ES, "Tree_PlazaGreen")
+    street_prop(L, "SM_Bench", (11800, 2150), -90, ES, "Bench_PlazaN")
+    street_prop(L, "SM_Bench", (12200, -2150), 90, ES, "Bench_PlazaS")
+    street_prop(L, "SM_Kiosk_Vending", (10350, -1950), 90, ES, "Kiosk_Plaza")
+    street_prop(L, "SM_InfoPillar", (10300, 700), 180, ES, "InfoPillar_Plaza", lightmap=32)
+    street_prop(L, "SM_HoloBoard", (12000, -2200), 90, ES, "HoloBoard_PlazaS", lightmap=32)
+    street_prop(L, "SM_HoloBoard", (14300, 2150), -90, ES, "HoloBoard_PlazaN", lightmap=32)
 
     # ---------------- Volumes, reflection captures, showcase cameras ----------------
     L.volume(unreal.LightmassImportanceVolume, (7000, -2800, 600), (9200, 6200, 1800), label="LightmassImportance")
@@ -533,6 +604,11 @@ def build_district():
         ("Shot_10_Vista", (-1100, -900, 900), (14400, 0, 600)),
         ("Shot_11_GatewayStairs", (13050, 750, 230), (14150, 0, 520)),
         ("Shot_12_CorridorRibs", (2150, -250, 260), (4800, 150, 300)),
+        ("Shot_13_HubReactor", (6150, -800, 330), (7400, 0, 620)),
+        ("Shot_14_ArrivalStreet", (-950, -80, 230), (800, 300, 200)),
+        ("Shot_15_PlazaStreet", (10250, -1250, 280), (12600, 1900, 250)),
+        ("Shot_16_BackdropNorth", (6600, -1300, 650), (5600, 4600, 900)),
+        ("Shot_17_SpireHalo", (11200, -300, 220), (40000, 0, 9000)),
     ]
     for tag, src, dst in shots:
         L.camera(src, look_at(src, dst), ["ShowcaseCam", tag], 75.0, folder="Cameras/Showcase", label=tag)
@@ -637,6 +713,15 @@ def build_showcase():
     L.actor(unreal.NexusHealthPickup, (1300, 600, 0), folder=PROPS, label="HealthPack")
     L.mesh("SM_Chevron_Barrier", (1300, 950, 0), mobility=MOVABLE, folder=PROPS)
 
+    # Street row (y -2000, Phase C): each prop faces -Y, toward the cameras
+    STREET = "Subjects/Street"
+    for name, x in (("SM_Bench", -800), ("SM_Planter_Tree_Green", -330), ("SM_Planter_Tree_Pink", 120), ("SM_Kiosk_Vending", 560),
+                    ("SM_InfoPillar", 900), ("SM_HoloBoard", 1230), ("SM_LampPost", 1600)):
+        L.mesh(name, (x, -2000, 0), rot=(0, -90, 0), mobility=MOVABLE, folder=STREET, label="Street_" + name[3:])
+
+    # Hub reactor v2 at full power (display override; the district one follows the power network)
+    L.actor(unreal.NexusHubReactor, (-1800, 1700, 0), folder="Subjects", label="Reactor", display_level_override=1.0)
+
     def orbit(tag, target, dist, height, yaw):
         src = (target[0] + math.cos(math.radians(yaw)) * dist, target[1] + math.sin(math.radians(yaw)) * dist, height)
         L.camera(src, look_at(src, target), ["ShowcaseCam", tag], 40.0, folder="Cameras")
@@ -658,6 +743,12 @@ def build_showcase():
     orbit("Props_Row", (1300, -25, 70), 2700, 520, 8)
     orbit("Props_PanelCrates", (1300, -550, 70), 820, 260, 30)
     orbit("Props_HealthBarrier", (1300, 780, 60), 560, 180, 25)
+    orbit("Street_Row", (400, -2000, 170), 4100, 520, -90)
+    orbit("Street_BenchTrees", (-350, -2000, 210), 1450, 260, -65)
+    orbit("Street_KioskPillar", (730, -2000, 140), 720, 170, -60)
+    orbit("Street_BoardLamp", (1420, -2000, 250), 1500, 260, -70)
+    orbit("Reactor_ThreeQuarter", (-1800, 1700, 620), 3600, 650, 215)
+    orbit("Reactor_Base", (-1800, 1700, 250), 1100, 230, 240)
     L.actor(unreal.NexusShowcaseDirector, (0, 0, 300), folder="Dev", label="ShowcaseDirector", settle_time=1.5)
     L.actor(unreal.PlayerStart, (2100, 0, 120), folder="Stage")
     save_map(world, path)
