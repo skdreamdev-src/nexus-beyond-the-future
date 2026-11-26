@@ -51,6 +51,12 @@ Phase C evidence:
 - Rendered autopilot: PASS in 94.3 s, at 18.01 FPS average (Phase B: 19.53).
 - Captures: [docs/art/captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md).
 
+Performance pass (ADR-018), evidence:
+- New tool: `Nexus.ps1 perfprobe` measures GPU time per asset group and per console variable on fixed district views.
+- Compile: 0 errors. Tests: 7/7 pass. Bake: success, 0 errors, the same 79 warnings.
+- Headless autopilot: PASS in 92.7 s. Rendered autopilot: PASS in 94.0 s at **21.31 FPS** (Phase C: 18.01; Phase B: 19.53), 0 errors.
+- Visual check: district and showcase captures compared with the Phase C set. The skyline, reactor (dormant and full power) and street views match; see [captures/2026-11-26_perf](art/captures/2026-11-26_perf/README.md).
+
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
 - [ ] Q/R energy abilities
@@ -62,7 +68,7 @@ Phase C evidence:
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
 - **Robot attack poses** have not been captured yet, so combat clipping is only partly checked.
-- **Phase C performance cost:** the rendered run dropped from 19.53 to 18.01 FPS (GPU +4.4 ms). It has not been profiled yet (see TEST_PLAN).
+- **Performance headroom:** the rendered run is 21.31 FPS at 720p Epic on the UHD 630. SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
 - **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.
   - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.

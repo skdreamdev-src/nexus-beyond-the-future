@@ -26,9 +26,10 @@ Tests are marked only after they have actually been run.
 |---|---|---|
 | Compile | `Nexus.ps1 compile` | **Pass:** 0 errors (2026-11-26) |
 | Asset load | `Nexus.ps1 verify` | **Pass:** template project 197/197 (2026-11-25); NEXUS content: see the latest run |
-| Unit/integration | `Nexus.ps1 tests` | **7/7 pass** (2026-11-26, after Phase C) |
-| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 88.0 s (2026-11-26, after Phase C): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown. The hub reactor logged 0.30 → 0.50 → 1.00 as the stations came on. Earlier: PASS in 91.9 s (after Phase B) |
-| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 94.3 s (2026-11-26, after Phase C, baked lighting). Earlier on the same day: PASS in 89.4 s and 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
+| Unit/integration | `Nexus.ps1 tests` | **7/7 pass** (2026-11-26, after the performance pass) |
+| End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 92.7 s (2026-11-26, after the performance pass). Earlier: PASS in 88.0 s (after Phase C): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown. The hub reactor logged 0.30 → 0.50 → 1.00 as the stations came on. Earlier: PASS in 91.9 s (after Phase B) |
+| GPU perf probe | `Nexus.ps1 perfprobe` | 7 fixed district views, GPU time per asset group (see ADR-018). Average 36.14 ms after the performance pass (43.4 ms before) |
+| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 94.0 s (2026-11-26, after the performance pass, baked lighting, 0 errors). Earlier on the same day: PASS in 89.6 s, 94.3 s, 89.4 s and 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
 
 Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.NodeActivationCountsOnce`: Pass
@@ -85,4 +86,5 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | 2026-11-26 | Before Phase A, unbaked lighting | 1280×720, Epic, over RDP | 16.86 FPS average; GPU 54.6 ms |
 | 2026-11-26 | After Phase A, baked lighting | 1280×720, Epic, over RDP | **19.55 FPS** average; GPU 46.5 ms; game thread ~8 ms |
 | 2026-11-26 | After Phase B (characters version 2) | 1280×720, Epic, over RDP | **19.53 FPS** average; GPU 46.2 ms |
-| 2026-11-26 | After Phase C (skyline v2, backdrop, street props, reactor v2) | 1280×720, Epic, over RDP | **18.01 FPS** average; GPU 50.6 ms; game thread 7.8 ms; 96 % GPU-bound. The added GPU cost is about 4.4 ms. Likely sources, not yet profiled: the facade shader across the larger white skyline, more material slots per tower (4 instead of 2) and per tree (7), the reactor's additive glass column and movable core light |
+| 2026-11-26 | After Phase C (skyline v2, backdrop, street props, reactor v2) | 1280×720, Epic, over RDP | **18.01 FPS** average; GPU 50.6 ms; game thread 7.8 ms; 96 % GPU-bound. The added GPU cost was about 4.4 ms |
+| 2026-11-26 | After the performance pass (ADR-018) | 1280×720, Epic, over RDP | **21.31 FPS** average; GPU 42.5 ms; game thread 6.6 ms; 97 % GPU-bound. A second run measured 21.22 FPS. Changes: translucency lighting volume off, SSR cut-off on distant facades, smaller reactor core light |

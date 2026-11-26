@@ -10,13 +10,15 @@
     .\Scripts\Build\Nexus.ps1 autopilot          # play the mission end-to-end headless (PASS/FAIL)
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
     .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase)
+    .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
 
   Logs go to Saved/Logs/Nexus_<step>.log. Exit code 0 = success.
 #>
 param(
   [Parameter(Mandatory=$true, Position=0)][string]$Step,
-  [Parameter(Position=1)][string]$Arg = ""
+  [Parameter(Position=1)][string]$Arg = "",
+  [Parameter(Position=2)][string]$Extra = ""
 )
 $ErrorActionPreference = "Stop"
 $Project = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -87,6 +89,17 @@ switch ($Step) {
     $map = if ($Arg) { $Arg } else { "L_Showcase" }
     $code = Invoke-Editor @("/Game/NEXUS/Maps/$map", "-game", "-windowed", "-ResX=1600", "-ResY=900", "-NexusShowcase", "-NexusShowcaseQuit") $Editor
     Show-Log "NEXUS_SHOWCASE"
+    exit $code
+  }
+  "perfprobe" {
+    # GPU cost per asset group on fixed district cameras, same resolution as autopilot-visual.
+    # Optional camera filter and extra switches, e.g.:
+    #   perfprobe "Shot_04,Shot_10" "NexusPerfProfile=HubReactor NexusPerfCVars=r.TranslucencyLightingVolume=0"
+    # (switches without the leading dash: powershell -File would read "-Name" as a parameter of this script)
+    $cams = if ($Arg) { $Arg } else { "Shot_01,Shot_04,Shot_06,Shot_08,Shot_10,Shot_14,Shot_17" }
+    $more = if ($Extra) { @($Extra -split " " | Where-Object { $_ } | ForEach-Object { "-" + $_.TrimStart("-") }) } else { @() }
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/L_ResearchDistrict", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-NexusShowcase", "-NexusShowcaseQuit", "-NexusPerfProbe", "-NexusPerfCams=$cams") + $more) $Editor
+    Show-Log "NEXUS_PERF"
     exit $code
   }
   "package" {

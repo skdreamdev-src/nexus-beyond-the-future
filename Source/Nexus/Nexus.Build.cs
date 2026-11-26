@@ -24,6 +24,9 @@ public class Nexus : ModuleRules
 			"Niagara"
 		});
 
+		// GPU frame timings for the showcase director's perf probe (Dev/NexusShowcaseDirector)
+		PrivateDependencyModuleNames.Add("RHI");
+
 		// Editor-only helpers used by the headless level builder (Dev/NexusEditorScriptLibrary)
 		if (Target.bBuildEditor)
 		{

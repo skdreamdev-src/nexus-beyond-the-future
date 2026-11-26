@@ -224,6 +224,8 @@ def skyline(L, rng_seed=7, keep_clear=()):
     meshes = ["SM_Tower_A", "SM_Tower_B", "SM_Tower_D", "SM_Tower_E", "SM_Tower_A", "SM_Tower_B", "SM_Tower_E"]
     clear = [(SPIRE[0], SPIRE[1], 7000.0)] + list(keep_clear)
     # Void city floor far below the elevated district
+    # The city floor keeps the glossy floor material: its screen-space reflections of the towers are part of the vista.
+    # A matte version showed no measurable saving in the perf probe and flattened the view (2026-11-26).
     L.mesh("SM_Floor_400", (7000, 0, -3500), scale=(400, 300, 1), folder="Skyline", label="CityFloor", mobility=MOVABLE, collide=False, shadow=False)
     placed = skipped = 0
     for ring, (rmin, rmax, count) in enumerate(((9000, 15000, 14), (16000, 26000, 18), (28000, 45000, 16))):

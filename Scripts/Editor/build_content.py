@@ -408,10 +408,20 @@ return win * lit * c * Intensity + panel;""", ["WP", "N", "WinSize", "Density", 
     link(rough, r_lerp, "A")
     link(expr(mat, unreal.MaterialExpressionConstant, -700, 1050, r=0.12), r_lerp, "B")
     link(mask, r_lerp, "Alpha")
+    # SSR cut-off: from SSRFadeStart to SSRFadeStart + SSRFadeLength (view depth) the roughness rises to 0.62, past the
+    # screen-space reflection max roughness (0.6), so the SSR ray march exits early on distant facades. Those rays mostly
+    # reach the sky, which SSR cannot sample. Perf probe 2026-11-26: SSR was the largest single share of the Phase C cost.
+    depth = expr(mat, unreal.MaterialExpressionPixelDepth, -700, 1150)
+    fade_start = sparam(mat, "SSRFadeStart", 2500.0, -700, 1250)
+    fade_len = sparam(mat, "SSRFadeLength", 2000.0, -700, 1350)
+    r_far = custom(mat, "return lerp(R, max(R, 0.62), saturate((D - Start) / max(Len, 1.0)));",
+                   ["R", "D", "Start", "Len"], F1, -150, 1100, "SSRCutoff")
+    for src, nm in ((r_lerp, "R"), (depth, "D"), (fade_start, "Start"), (fade_len, "Len")):
+        link(src, r_far, nm)
     to_prop(col, unreal.MaterialProperty.MP_BASE_COLOR)
     to_prop(emis, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     to_prop(m_lerp, unreal.MaterialProperty.MP_METALLIC)
-    to_prop(r_lerp, unreal.MaterialProperty.MP_ROUGHNESS)
+    to_prop(r_far, unreal.MaterialProperty.MP_ROUGHNESS)
     finish_material(mat)
     return mat
 

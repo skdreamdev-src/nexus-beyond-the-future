@@ -54,7 +54,10 @@ ANexusHubReactor::ANexusHubReactor()
 	CoreLight->SetRelativeLocation(FVector(0, 0, 620));
 	CoreLight->SetMobility(EComponentMobility::Movable);
 	CoreLight->SetCastShadows(false);
-	CoreLight->SetAttenuationRadius(2000.0f);
+	// Radius covers the dais. 2000 also reached the lane and mezzanine, where the camera sat inside the light volume and
+	// paid for it on every pixel (perf probe 2026-11-26: up to 1.5 ms on the lane view, 1.0 ms on the hub view).
+	CoreLight->SetAttenuationRadius(850.0f);
+	CoreLight->SetAffectTranslucentLighting(false);
 	CoreLight->SetIntensityUnits(ELightUnits::Candelas);
 	CoreLight->SetIntensity(3.0f);
 }
@@ -179,4 +182,6 @@ void ANexusHubReactor::ApplyLevel(float InLevel)
 	}
 	CoreLight->SetLightColor(EnergyColor * 0.6f + FLinearColor(0.2f, 0.3f, 0.4f));
 	CoreLight->SetIntensity(FMath::Lerp(2.0f, 70.0f, L));
+	// Dormant, the light is faint (about 9 cd) next to the baked hub lights but still costs a deferred light pass
+	CoreLight->SetVisibility(L > DormantLevel + 0.02f);
 }
