@@ -23,7 +23,7 @@ _Last updated: 2026-11-26 (Phase A art pass). Verified results are in [TEST_PLAN
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
 | M7 Art, lighting, VFX, audio pass | Version 2 in progress | Library Phase A done (kit, props, stations, terminal, gateway); characters are Phase B |
 | M8 QA and optimization | See TEST_PLAN | Performance measured on the dev PC |
-| M9 Package and portfolio capture | See TEST_PLAN | Shipping build; real in-engine screenshots |
+| M9 Package and portfolio capture | Shipping build done (2026-11-26) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Portfolio capture set: see the dated folders in `docs/art/captures/` |
 
 ## Art direction from the image library
 Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/ASSET_PRODUCTION_ROADMAP.md).
@@ -57,6 +57,12 @@ Performance pass (ADR-018), evidence:
 - Headless autopilot: PASS in 92.7 s. Rendered autopilot: PASS in 94.0 s at **21.31 FPS** (Phase C: 18.01; Phase B: 19.53), 0 errors.
 - Visual check: district and showcase captures compared with the Phase C set. The skyline, reactor (dormant and full power) and street views match; see [captures/2026-11-26_perf](art/captures/2026-11-26_perf/README.md).
 
+Packaged build (ADR-020), evidence:
+- `Nexus.ps1 package`: Win64 Shipping, 707 packages cooked, 0 errors, 0 warnings, 636 MB, built in about 2–4 min.
+- `Nexus.ps1 package-test`: PASS twice. Boot, then the menu, the warm-up (8.5 s), Start Mission, the mission (80–84 s) and the end screen, at 22.5–22.8 FPS.
+- Found and fixed through this test: the packaged world stayed empty for about 10 s after each map load (pipeline compilation), and Shipping ignores a map on the command line.
+- Editor regression after the change: tests 7/7; headless autopilot PASS in 88.0 s; rendered autopilot PASS in 90.9 s at 21.34 FPS.
+
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
 - [ ] Q/R energy abilities
@@ -68,6 +74,7 @@ Performance pass (ADR-018), evidence:
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
 - **Combat clipping (checked 2026-11-26):** the robot is clean in all 5 strike frames. In the hero's charged strike, the right shin plate tucks into the boot plate, which reads as a greave over a boot. A 4 cm shorter shin plate is an optional tweak for the design-lock review ([captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md)).
+- **Packaged warm-up:** on this GPU the first menu is black behind the UI for about 8.5 s after every launch, while pipelines compile; the 2020 driver keeps no cache between runs. A bundled pipeline cache, or a newer driver (needs approval), could shorten it.
 - **Performance headroom:** the rendered run is 21.31 FPS at 720p Epic on the UHD 630. SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
 - **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.

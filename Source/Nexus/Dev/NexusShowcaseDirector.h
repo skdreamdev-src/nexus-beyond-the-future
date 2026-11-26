@@ -86,6 +86,11 @@ private:
 	bool bCaptured = false;
 	bool bQuitWhenDone = false;
 
+	/** Packaged builds: wait until the warm-up gate is open (or the pipeline queue is empty) and faded in */
+	bool bSceneWarm = false;
+	float WarmClock = 0.0f;
+	float WarmTotal = 0.0f;
+
 	bool bPerfProbe = false;
 	TArray<FProbeGroup> ProbeGroups;
 	TArray<FProbeCVar> ProbeCVars;

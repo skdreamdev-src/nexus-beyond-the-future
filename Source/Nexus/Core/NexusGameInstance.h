@@ -57,6 +57,20 @@ private:
 	void LoadPlayerSettings();
 	void SavePlayerSettings() const;
 	void HandlePostLoadMap(UWorld* LoadedWorld);
+	void HandlePreLoadMap(const FString& MapName);
+	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& Error);
+
+public:
+	/**
+	 *  Boot trace for packaged-build QA (-NexusTrace, or -NexusAutopilot): timestamped lines in
+	 *  Saved/Autopilot/BootTrace.txt, because Shipping builds write no log. Records the command line, every map
+	 *  load and travel failure, and who asked for a map change.
+	 */
+	void Trace(const FString& Line) const;
+
+private:
+	bool bTrace = false;
+	FString TracePath;
 
 	UPROPERTY()
 	FNexusPlayerSettings PlayerSettings;

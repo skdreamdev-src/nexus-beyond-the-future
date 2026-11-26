@@ -12,6 +12,7 @@
     .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
+    .\Scripts\Build\Nexus.ps1 package-test [menu] # Shipping end to end: boot, menu, Start Mission, autopilot, end screen
 
   Logs go to Saved/Logs/Nexus_<step>.log. Exit code 0 = success.
 #>
@@ -106,6 +107,27 @@ switch ($Step) {
     $out = Join-Path $Project "Packaged"
     & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output
     exit $LASTEXITCODE
+  }
+  "package-test" {
+    # Runs the packaged Shipping build end to end, the way a player starts it: Shipping ignores a map on the command
+    # line (engine rule, ADR-020), so it boots into the main menu and the autopilot presses Start Mission there.
+    # Shipping writes no log. The verdict is the exit code (0 only after the end screen, 15 min watchdog otherwise)
+    # plus two files the game writes for this: Saved/Autopilot/BootTrace.txt and AutopilotResult.txt.
+    # "package-test menu" captures the main menu (ShowcaseCam) instead. Output goes to %LOCALAPPDATA%\Nexus\Saved\.
+    $exe = Join-Path $Project "Packaged\Windows\Nexus.exe"
+    if (-not (Test-Path $exe)) { Write-Error "No packaged build at $exe (run: package)"; exit 2 }
+    $saved = Join-Path $env:LOCALAPPDATA "Nexus\Saved"
+    Remove-Item (Join-Path $saved "Autopilot\*.txt") -ErrorAction SilentlyContinue
+    $mode = if ($Arg -eq "menu") { @("-NexusShowcase", "-NexusShowcaseQuit") } else { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotShots=6") }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $p = Start-Process -FilePath $exe -ArgumentList (@("-windowed", "-ResX=1280", "-ResY=720", "-unattended") + $mode) -PassThru
+    if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; Get-Process -Name "Nexus-Win64-Shipping" -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Host "[package-test] timed out"; exit 3 }
+    Write-Host ("[package-test] {0}: exit {1} in {2:N0}s" -f $(if ($Arg) { $Arg } else { "autopilot" }), $p.ExitCode, $sw.Elapsed.TotalSeconds)
+    foreach ($f in @("BootTrace.txt", "AutopilotResult.txt")) {
+      $path = Join-Path $saved "Autopilot\$f"
+      if (Test-Path $path) { Write-Host "--- $f"; Get-Content $path | ForEach-Object { Write-Host $_ } }
+    }
+    exit $p.ExitCode
   }
   default { Write-Error "Unknown step '$Step'"; exit 2 }
 }

@@ -17,6 +17,11 @@ class UNexusMainMenuWidget : public UNexusMenuWidgetBase
 {
 	GENERATED_BODY()
 
+public:
+
+	/** Same path as clicking Start Mission (click sound, fade, StartMission). Used by the autopilot. */
+	void PressStart() { HandleStart(); }
+
 protected:
 
 	virtual void Build() override;

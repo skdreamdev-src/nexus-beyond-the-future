@@ -8,6 +8,7 @@
 #include "NexusPauseMenuWidget.h"
 #include "NexusEndScreenWidget.h"
 #include "NexusAutopilotComponent.h"
+#include "NexusWarmupComponent.h"
 #include "Nexus.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedInputComponent.h"
@@ -20,6 +21,9 @@
 ANexusPlayerController::ANexusPlayerController()
 {
 	Autopilot = CreateDefaultSubobject<UNexusAutopilotComponent>(TEXT("Autopilot"));
+	Warmup = CreateDefaultSubobject<UNexusWarmupComponent>(TEXT("Warmup"));
+	Warmup->FadeInTime = 2.0f;
+	Warmup->bPauseWhileWarming = true;
 }
 
 void ANexusPlayerController::BeginPlay()
@@ -38,9 +42,12 @@ void ANexusPlayerController::BeginPlay()
 			}
 		}
 		ApplyGameInputMode();
-		PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 2.0f, FLinearColor::Black, false, false);
-		ShowBanner(NSLOCTEXT("Nexus", "IntroTitle", "NEXUS RESEARCH DISTRICT"),
-			NSLOCTEXT("Nexus", "IntroSub", "Power grid offline. Security system still active."), 5.0f);
+		// The warm-up gate fades in; the intro title waits until the district is actually visible
+		Warmup->WhenSceneReady(FSimpleDelegate::CreateWeakLambda(this, [this]()
+		{
+			ShowBanner(NSLOCTEXT("Nexus", "IntroTitle", "NEXUS RESEARCH DISTRICT"),
+				NSLOCTEXT("Nexus", "IntroSub", "Power grid offline. Security system still active."), 5.0f);
+		}));
 	}
 }
 
@@ -192,9 +199,9 @@ void ANexusPlayerController::HandlePauseAction()
 
 void ANexusPlayerController::TogglePause()
 {
-	if (bInCinematic || bMissionEnded)
+	if (bInCinematic || bMissionEnded || (Warmup && !Warmup->IsSceneReady()))
 	{
-		return;
+		return;   // the warm-up owns the pause until the district is visible
 	}
 	if (IsPaused())
 	{

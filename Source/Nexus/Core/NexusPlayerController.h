@@ -62,6 +62,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category="Dev")
 	TObjectPtr<UNexusAutopilotComponent> Autopilot;
 
+	/** Pauses and holds the screen black after load until the district can be drawn (ADR-020) */
+	UPROPERTY(VisibleAnywhere, Category="NEXUS")
+	TObjectPtr<class UNexusWarmupComponent> Warmup;
+
 private:
 
 	void HandlePauseAction();

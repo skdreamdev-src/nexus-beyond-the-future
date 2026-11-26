@@ -42,6 +42,7 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 .\Scripts\Build\Nexus.ps1 tests       # automation tests
 .\Scripts\Build\Nexus.ps1 autopilot   # headless end-to-end playthrough
 .\Scripts\Build\Nexus.ps1 package     # Win64 Shipping build into Packaged/
+.\Scripts\Build\Nexus.ps1 package-test  # run the Shipping build end to end (menu, mission, end screen)
 ```
 
 Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `L_ResearchDistrict` is the mission.

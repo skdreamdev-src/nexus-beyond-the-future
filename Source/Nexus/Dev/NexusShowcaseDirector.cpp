@@ -13,12 +13,15 @@
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PrimitiveComponent.h"
 #include "Misc/App.h"
 #include "DynamicRHI.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "NexusHubReactor.h"
+#include "NexusWarmupComponent.h"
 
 ANexusShowcaseDirector::ANexusShowcaseDirector()
 {
@@ -38,6 +41,8 @@ void ANexusShowcaseDirector::BeginPlay()
 		return;
 	}
 	bQuitWhenDone = FParse::Param(Cmd, TEXT("NexusShowcaseQuit"));
+	// Packaged builds can need longer on the first camera (shader and pipeline warm-up)
+	FParse::Value(Cmd, TEXT("NexusShowcaseSettle="), SettleTime);
 
 	for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
 	{
@@ -108,6 +113,23 @@ void ANexusShowcaseDirector::Tick(float DeltaSeconds)
 		PC->SetShowMouseCursor(false);
 	}
 
+	if (!bSceneWarm)
+	{
+		// Real time: the warm-up pauses gameplay maps
+		const float Step = FApp::GetDeltaTime();
+		const UNexusWarmupComponent* Warmup = PC->FindComponentByClass<UNexusWarmupComponent>();
+		const bool bReady = Warmup ? Warmup->IsSceneReady() : UNexusWarmupComponent::ArePipelinesReady();
+		WarmClock = bReady ? WarmClock + Step : 0.0f;
+		WarmTotal += Step;
+		const float Needed = Warmup ? Warmup->FadeInTime + 0.2f : 0.5f;
+		if (WarmClock < Needed && WarmTotal < 40.0f)
+		{
+			return;
+		}
+		bSceneWarm = true;
+		UE_LOG(LogNexus, Log, TEXT("NEXUS_SHOWCASE: scene warm after %.1f s%s"), WarmTotal, WarmClock < Needed ? TEXT(" (gave up waiting)") : TEXT(""));
+	}
+
 	if (bPerfProbe)
 	{
 		TickPerfProbe(DeltaSeconds, PC);
@@ -134,7 +156,24 @@ void ANexusShowcaseDirector::Tick(float DeltaSeconds)
 		ACameraActor* Cam = Cameras[Index];
 		const FString Tag = Cam->Tags.Num() > 1 ? Cam->Tags[1].ToString() : Cam->GetName();
 		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Showcase_%s.png"), *Tag), bCaptureUI, false);
-		UE_LOG(LogNexus, Log, TEXT("NEXUS_SHOWCASE: captured %s"), *Tag);
+		// Render evidence for packaged-build QA: where the view is, and how many visible primitives the renderer
+		// actually drew in the last half second (0 means the frame shows no scene geometry at all)
+		int32 Visible = 0, Drawn = 0;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			for (const UActorComponent* Component : It->GetComponents())
+			{
+				const UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Component);
+				if (Primitive && Primitive->IsRegistered() && Primitive->IsVisible() && !It->IsHidden())
+				{
+					++Visible;
+					Drawn += Primitive->WasRecentlyRendered(0.5f) ? 1 : 0;
+				}
+			}
+		}
+		const FVector ViewLoc = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+		UE_LOG(LogNexus, Log, TEXT("NEXUS_SHOWCASE: captured %s (view %s, %d of %d visible primitives drawn in the last 0.5 s)"),
+			*Tag, *ViewLoc.ToCompactString(), Drawn, Visible);
 		bCaptured = true;
 		Elapsed = 0.0f;
 	}

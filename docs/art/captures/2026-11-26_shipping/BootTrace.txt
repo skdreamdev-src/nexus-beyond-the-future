@@ -1,0 +1,11 @@
+[    2.0 s] boot: build Shipping, command line: -windowed -ResX=1280 -ResY=720 -unattended -NexusAutopilot -NexusAutopilotQuit -NexusAutopilotShots=6
+[    2.0 s] loading map /Game/NEXUS/Maps/L_MainMenu
+[    2.1 s] loaded map L_MainMenu (URL /Game/NEXUS/Maps/L_MainMenu?Name=Player)
+[   10.6 s] warm-up gate open on L_MainMenu after 8.5 s (peak 2992 requests)
+[   13.6 s] autopilot: pressing Start Mission on the main menu
+[   14.3 s] StartMission requested
+[   14.3 s] loading map /Game/NEXUS/Maps/L_ResearchDistrict
+[   14.5 s] autopilot enabled on L_ResearchDistrict
+[   14.5 s] loaded map L_ResearchDistrict (URL /Game/NEXUS/Maps/L_ResearchDistrict)
+[   15.0 s] warm-up gate open on L_ResearchDistrict after 0.5 s (peak 2 requests)
+[  108.2 s] autopilot PASS: end screen shown; nodes 3/3, logs 1/4, mission time 84.1s

@@ -11,6 +11,12 @@
 #include "NexusEnemyCharacter.h"
 #include "Nexus.h"
 #include "EngineUtils.h"
+#include "NexusWarmupComponent.h"
+#include "NexusGameInstance.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/App.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "NavigationSystem.h"
@@ -44,6 +50,11 @@ void UNexusAutopilotComponent::BeginPlay()
 	}
 	bQuitWhenDone = FParse::Param(Cmd, TEXT("NexusAutopilotQuit"));
 	FParse::Value(Cmd, TEXT("NexusAutopilotShots="), ShotInterval);
+	ProcessSecondsAtBeginPlay = FPlatformTime::Seconds() - GStartTime;
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->Trace(FString::Printf(TEXT("autopilot enabled on %s"), *GetNameSafe(GetWorld())));
+	}
 
 	UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: enabled (quit=%d, shots every %.1fs)"), bQuitWhenDone ? 1 : 0, ShotInterval);
 	SetComponentTickEnabled(true);
@@ -152,6 +163,11 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	}
 
 	TotalTime += DeltaTime;
+	++Frames;
+	if (FirstTickTime <= 0.0)
+	{
+		FirstTickTime = FPlatformTime::Seconds();
+	}
 	StepTime += DeltaTime;
 
 	if (ShotInterval > 0.0f)
@@ -366,7 +382,12 @@ void UNexusAutopilotComponent::NotifyEndScreenShown(const FNexusMissionStats& St
 	{
 		return;
 	}
-	TakeScreenshot(TEXT("endscreen"));
+	// The end screen fades in over 1.2 s; capture it once it is legible (the quit timer in Finish waits for this)
+	FTimerHandle ShotHandle;
+	GetWorld()->GetTimerManager().SetTimer(ShotHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		TakeScreenshot(TEXT("endscreen"));
+	}), 1.5f, false);
 	const bool bAllNodes = Stats.NodesTotal > 0 && Stats.NodesActivated == Stats.NodesTotal;
 	Finish(bAllNodes, FString::Printf(TEXT("end screen shown; nodes %d/%d, logs %d/%d, mission time %.1fs"),
 		Stats.NodesActivated, Stats.NodesTotal, Stats.LogsFound, Stats.LogsTotal, Stats.ElapsedSeconds));
@@ -380,13 +401,30 @@ void UNexusAutopilotComponent::Finish(bool bPass, const FString& Reason)
 		PC->ConsoleCommand(TEXT("stopfpschart"), false);
 	}
 	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT RESULT: %s after %.1fs - %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), TotalTime, *Reason);
+
+	// The same verdict as a file, because Shipping builds write no log
+	const UNexusWarmupComponent* Warmup = GetOwner() ? GetOwner()->FindComponentByClass<UNexusWarmupComponent>() : nullptr;
+	const double RealSeconds = FirstTickTime > 0.0 ? FPlatformTime::Seconds() - FirstTickTime : 0.0;
+	const FString Report = FString::Printf(TEXT(
+		"result=%s\nreason=%s\nbuild=%s\nprocess_seconds_at_level_begin_play=%.1f\nwarmup_seconds=%.1f\nwarmup_peak_pipeline_requests=%u\n"
+		"warmup_timed_out=%d\nprocess_seconds_at_first_autopilot_tick=%.1f\nmission_game_seconds=%.1f\nrun_real_seconds=%.1f\nframes=%d\naverage_fps=%.2f\n"),
+		bPass ? TEXT("PASS") : TEXT("FAIL"), *Reason, LexToString(FApp::GetBuildConfiguration()), ProcessSecondsAtBeginPlay,
+		Warmup ? Warmup->GetWarmupSeconds() : 0.0f, Warmup ? Warmup->GetPeakRequests() : 0u, Warmup && Warmup->TimedOut() ? 1 : 0,
+		FirstTickTime > 0.0 ? FirstTickTime - GStartTime : 0.0, TotalTime, RealSeconds, Frames, RealSeconds > 0.0 ? Frames / RealSeconds : 0.0);
+	const FString ReportPath = FPaths::ProjectSavedDir() / TEXT("Autopilot/AutopilotResult.txt");
+	FFileHelper::SaveStringToFile(Report, *ReportPath);
+	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT report written to %s"), *ReportPath);
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->Trace(FString::Printf(TEXT("autopilot %s: %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), *Reason));
+	}
 	if (bQuitWhenDone)
 	{
 		FTimerHandle Handle;
 		GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, bPass]()
 		{
 			FPlatformMisc::RequestExitWithStatus(false, bPass ? 0 : 1);
-		}), 2.0f, false);
+		}), 3.0f, false);
 	}
 }
 

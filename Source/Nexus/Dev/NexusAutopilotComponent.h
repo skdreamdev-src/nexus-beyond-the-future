@@ -55,6 +55,11 @@ private:
 	EStep Step = EStep::Starting;
 	float StepTime = 0.0f;
 	float TotalTime = 0.0f;
+
+	/** Report data, also written in Shipping (which has no log): Saved/Autopilot/AutopilotResult.txt */
+	double ProcessSecondsAtBeginPlay = 0.0;
+	double FirstTickTime = 0.0;
+	int32 Frames = 0;
 	float RepathTimer = 0.0f;
 	bool bFighting = false;
 	float InteractAttemptTimer = 0.0f;

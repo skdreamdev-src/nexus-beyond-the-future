@@ -38,6 +38,10 @@ protected:
 
 private:
 
+	/** Keeps the backdrop black until the scene can be drawn, then fades in */
+	UPROPERTY(VisibleAnywhere, Category="NEXUS")
+	TObjectPtr<class UNexusWarmupComponent> Warmup;
+
 	UPROPERTY(Transient) TObjectPtr<UNexusMainMenuWidget> MenuWidget;
 	UPROPERTY(Transient) TObjectPtr<AActor> MenuCamera;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;

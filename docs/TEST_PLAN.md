@@ -29,7 +29,9 @@ Tests are marked only after they have actually been run.
 | Unit/integration | `Nexus.ps1 tests` | **7/7 pass** (2026-11-26, after the performance pass) |
 | End-to-end autopilot | `Nexus.ps1 autopilot` (headless) | **PASS** in 92.7 s (2026-11-26, after the performance pass). Earlier: PASS in 88.0 s (after Phase C): 3/3 stations, the mezzanine stairs and the gateway stairs climbed, end screen shown. The hub reactor logged 0.30 → 0.50 → 1.00 as the stations came on. Earlier: PASS in 91.9 s (after Phase B) |
 | GPU perf probe | `Nexus.ps1 perfprobe` | 7 fixed district views, GPU time per asset group (see ADR-018). Average 36.14 ms after the performance pass (43.4 ms before) |
-| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 94.0 s (2026-11-26, after the performance pass, baked lighting, 0 errors). Earlier on the same day: PASS in 89.6 s, 94.3 s, 89.4 s and 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
+| Packaged build | `Nexus.ps1 package` | **Pass:** Win64 Shipping, 707 packages cooked, 0 errors, 0 warnings, 636 MB (2026-11-26) |
+| Packaged end to end | `Nexus.ps1 package-test` | **PASS** twice (2026-11-26): Shipping boots into the menu, the autopilot presses Start Mission and plays to the end screen. Runs took 113 s and 125 s. The verdict comes from the exit code plus `BootTrace.txt` and `AutopilotResult.txt` (ADR-020) |
+| Rendered autopilot | `Nexus.ps1 autopilot-visual` | **PASS** in 90.9 s at 21.34 FPS (2026-11-26, after the warm-up gate). Earlier: PASS in 94.0 s (after the performance pass, baked lighting, 0 errors). Earlier on the same day: PASS in 89.6 s, 94.3 s, 89.4 s and 91.4 s, and 1 run stopped with a GPU hang (see IMPLEMENTATION_STATUS) |
 
 Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 - `Nexus.Objectives.NodeActivationCountsOnce`: Pass
@@ -51,8 +53,8 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | ID | Test | Expected | Status | Evidence |
 |---|---|---|---|---|
 | T01 | Open project | No blocking load/module errors | Pass (auto) | Headless editor loads; asset verify |
-| T02 | Main menu | Appears; buttons respond | Pending | |
-| T03 | Start game | Player spawns at the arrival platform | Pending | |
+| T02 | Main menu | Appears; buttons respond | Partial (auto) | Packaged Shipping: the menu appears with its 3D backdrop and Start Mission works through the button's handler. Settings, Controls and Quit still need a human pass |
+| T03 | Start game | Player spawns at the arrival platform | Pass (auto) | Packaged Shipping: the first gameplay frame is the arrival platform, objective 0/3 |
 | T04 | Movement, camera, jump | Responsive; stable collision | Needs human | Code paths exercised by the autopilot |
 | T05 | Interaction detection | Prompt appears and disappears correctly | Pending | |
 | T06 | Activate node | Count increments once | Pass (auto) | NodeActivationCountsOnce |
@@ -67,7 +69,7 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | T15 | Restart | Fresh run state | Pending | |
 | T16 | Return to menu | Menu reloads correctly | Pending | |
 | T17 | Resolution | UI readable at the target resolution | Pending | |
-| T18 | Packaged build | Launches and completes on the target PC | Pending | |
+| T18 | Packaged build | Launches and completes on the target PC | Pass (auto) | `Nexus.ps1 package-test`: Win64 Shipping, boot to menu to end screen, PASS twice (2026-11-26). [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md) |
 
 ## Visual QA
 
@@ -88,4 +90,5 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
 | 2026-11-26 | After Phase A, baked lighting | 1280×720, Epic, over RDP | **19.55 FPS** average; GPU 46.5 ms; game thread ~8 ms |
 | 2026-11-26 | After Phase B (characters version 2) | 1280×720, Epic, over RDP | **19.53 FPS** average; GPU 46.2 ms |
 | 2026-11-26 | After Phase C (skyline v2, backdrop, street props, reactor v2) | 1280×720, Epic, over RDP | **18.01 FPS** average; GPU 50.6 ms; game thread 7.8 ms; 96 % GPU-bound. The added GPU cost was about 4.4 ms |
+| 2026-11-26 | Packaged Win64 Shipping (ADR-020) | 1280×720, Epic, over RDP | **22.49 and 22.78 FPS** over the mission. This is the autopilot's own frame count: Shipping has no FPS chart, so it is not measured the same way as the editor rows |
 | 2026-11-26 | After the performance pass (ADR-018) | 1280×720, Epic, over RDP | **21.31 FPS** average; GPU 42.5 ms; game thread 6.6 ms; 97 % GPU-bound. A second run measured 21.22 FPS. Changes: translucency lighting volume off, SSR cut-off on distant facades, smaller reactor core light |

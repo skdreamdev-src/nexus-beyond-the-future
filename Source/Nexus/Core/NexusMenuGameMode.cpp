@@ -9,6 +9,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/SpectatorPawn.h"
+#include "NexusWarmupComponent.h"
+#include "NexusGameInstance.h"
+#include "Misc/CommandLine.h"
+#include "UnrealClient.h"
 
 ANexusMenuGameMode::ANexusMenuGameMode()
 {
@@ -22,6 +26,8 @@ ANexusMenuPlayerController::ANexusMenuPlayerController()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bTickEvenWhenPaused = false;
 	bAutoManageActiveCameraTarget = false;
+	Warmup = CreateDefaultSubobject<UNexusWarmupComponent>(TEXT("Warmup"));
+	Warmup->FadeInTime = 1.5f;   // the menu stays usable during warm-up; only the backdrop waits
 }
 
 void ANexusMenuPlayerController::BeginPlay()
@@ -62,12 +68,36 @@ void ANexusMenuPlayerController::BeginPlay()
 		MenuWidget->FocusDefault();
 	}
 
+	// Autopilot from the main menu. Shipping builds ignore a map on the command line (engine rule, see ADR-020),
+	// so a packaged autopilot run starts here and presses Start Mission like a player would, once the menu is
+	// visible. In the editor the autopilot is launched straight into the district and never reaches this.
+	if (FParse::Param(FCommandLine::Get(), TEXT("NexusAutopilot")))
+	{
+		Warmup->WhenSceneReady(FSimpleDelegate::CreateWeakLambda(this, [this]()
+		{
+			FTimerHandle ShotHandle, StartHandle;
+			GetWorldTimerManager().SetTimer(ShotHandle, FTimerDelegate::CreateWeakLambda(this, []()
+			{
+				FScreenshotRequest::RequestScreenshot(TEXT("Autopilot_menu.png"), true, false);
+			}), 2.0f, false);
+			GetWorldTimerManager().SetTimer(StartHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+				{
+					GI->Trace(TEXT("autopilot: pressing Start Mission on the main menu"));
+				}
+				if (MenuWidget)
+				{
+					MenuWidget->PressStart();
+				}
+			}), 3.0f, false);
+		}));
+	}
+
 	if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->MenuMusic)
 	{
 		Music = UGameplayStatics::SpawnSound2D(this, Data->MenuMusic, 0.6f);
 	}
-
-	PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 1.5f, FLinearColor::Black, false, false);
 }
 
 void ANexusMenuPlayerController::Tick(float DeltaSeconds)
