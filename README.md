@@ -19,12 +19,14 @@ You arrive in an abandoned research district whose power grid has failed. A secu
   - **Drone:** hovers above its ground navigation path and fires a telegraphed laser. The aim tracks you, then locks for 0.4 s before firing, which gives you a fair window to dodge.
   - **Combat robot:** telegraphs each melee attack, then swings using the template's montages.
 - **Gateway:** stays locked until 3/3. It then plays an unlock sequence: rings spin up, the portal ignites, the beacon turns cyan and the barrier drops. Walking in starts a scripted ending cinematic and the end screen with mission stats.
-- **UI:** main menu, pause, settings, controls, HUD and end screen, all built in C++. Settings for volume, look sensitivity, invert Y, graphics quality and window mode apply immediately and are saved.
+- **UI:** main menu, pause, settings, controls, HUD and end screen, all built in C++. Settings for volume, look sensitivity, invert Y, graphics quality and window mode apply immediately and are saved. While the packaged game compiles its pipelines at launch, the menu shows a real capture of its own scene and then cross-fades to the live view.
 - **Input:** Enhanced Input, keyboard/mouse and gamepad. See [docs/CONTROLS.md](docs/CONTROLS.md).
 - **Tooling:**
   - automation tests
   - an end-to-end **autopilot** that plays the mission and reports PASS/FAIL
   - a **showcase director** that captures turnaround and portfolio screenshots
+  - a **UI flow driver** that presses the menu buttons by mouse, keyboard and gamepad and checks each result (the settings panel is left with Escape or gamepad B, which run the same handler as its BACK button)
+  - a content-build check that every generated part carries the material slot it was built with
   - fully scripted content and level generation
 
 ## Requirements
@@ -45,6 +47,8 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 .\Scripts\Build\Nexus.ps1 package-test  # run the Shipping build end to end (menu, mission, end screen)
 .\Scripts\Build\Nexus.ps1 uitest menus    # press every menu button (mouse, keyboard, gamepad) and check each result; also: replay
 .\Scripts\Build\Nexus.ps1 package-test menus fullscreen  # the same in the Shipping build, launched like a player (also: replay)
+.\Scripts\Build\Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"  # menu still for the warm-up backdrop
+python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
 ```
 
 Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `L_ResearchDistrict` is the mission.

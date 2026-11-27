@@ -223,32 +223,48 @@ def build_energy_material():
 
 
 def build_portal_material():
+    """MAT-PORTAL v3 (spec FX-01, style guide: azure to hot core). A vortex of logarithmic spiral filaments that wind
+    into a deep centre with a small hot core, a soft inner rim, and sparks drifting inward. Opaque unlit: the disc hides
+    the scene behind it, and as an opaque surface it also writes depth, so nothing behind it is shaded. Version 2 was
+    additive: the city showed through and the disc read as a pale blob (2026-11-27). The disc edge (r 535) sits under
+    the inner rim light (r 538, minor 9), so it needs no soft edge.
+    Runtime parameters (ANexusGateway): Color and Intensity (amber and dim when locked, azure when open) and Phase,
+    which the gateway accumulates from its swirl speed. A phase of Time x Speed jumped while the speed ramped during
+    the unlock, by an amount that grew with the time already spent in the level (code review, 2026-11-27)."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Portal")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("two_sided", True)
     lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
-    t = expr(mat, unreal.MaterialExpressionTime, -900, 150)
     c = vparam(mat, "Color", color(0.06, 0.32, 1.0), -900, 300)
-    i = sparam(mat, "Intensity", 6.0, -900, 450)
-    s = sparam(mat, "Speed", 0.5, -900, 550)
+    i = sparam(mat, "Intensity", 3.0, -900, 450)
+    ph = sparam(mat, "Phase", 0.0, -900, 550)
     rad = sparam(mat, "Radius", 535.0, -900, 650)
     code = r"""
-float2 c = LP.yz / max(Radius, 1.0);
+float2 c = LP.yz / max(Radius, 1.0) + float2(1e-5, 0.0);
 float r = length(c);
 float a = atan2(c.y, c.x);
-float t = T * Speed;
-float s1 = sin(a * 6.0 + r * 14.0 - t * 6.0) * 0.5 + 0.5;
-float s2 = sin(a * 3.0 - r * 22.0 + t * 4.3) * 0.5 + 0.5;
-float s3 = sin(a * 11.0 + r * 30.0 - t * 9.0) * 0.5 + 0.5;
-float core = saturate(1.0 - r);
-float rim = smoothstep(0.78, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r));
-float mask = 1.0 - smoothstep(0.96, 1.0, r);
-float v = (pow(s1 * s2, 1.5) * 0.7 + s3 * 0.15 + core * core * 1.1 + rim * 1.6) * mask;
-return Color * v * Intensity;
+float t = Phase;
+float lr = log(max(r, 0.015));
+float edge = 1.0 - smoothstep(0.985, 1.0, r);
+float f1 = pow(saturate(0.5 + 0.5 * sin(a * 3.0 + lr * 4.5 - t * 2.4)), 6.0);
+float f2 = pow(saturate(0.5 + 0.5 * sin(a * 5.0 + lr * 7.0 - t * 3.7 + 1.7)), 10.0);
+float f3 = pow(saturate(0.5 + 0.5 * sin(a * 2.0 - lr * 3.0 + t * 1.1)), 4.0);
+float brk = 0.55 + 0.45 * sin(lr * 11.0 + a - t * 5.0) * sin(a * 7.0 + t * 0.7);
+float fil = (f1 * 0.9 + f2 * 0.6) * brk + f3 * 0.25;
+float depth = smoothstep(0.08, 0.70, r) * (1.0 - 0.35 * smoothstep(0.75, 0.98, r));
+float core = 1.0 - smoothstep(0.0, 0.13, r);
+float rim = smoothstep(0.88, 0.965, r) * (1.0 - smoothstep(0.965, 1.0, r));
+float2 sp = float2(a * 2.8648, lr * 5.0 + t * 1.5);
+float sh = frac(sin(dot(floor(sp), float2(12.9898, 78.233))) * 43758.5453);
+float spark = step(0.86, sh) * smoothstep(0.22, 0.0, length(frac(sp) - 0.5)) * depth;
+float3 hot = lerp(Color, float3(1.0, 1.0, 1.0), 0.35);
+float3 col = Color * (0.025 + 0.06 * depth + fil * depth * 1.1 + rim * 0.5 + spark * 1.6);
+col += hot * (core * core * 1.4 + saturate(fil * depth - 0.75) * 0.6);
+return col * Intensity * edge;
 """
-    out = custom(mat, code, ["LP", "T", "Color", "Intensity", "Speed", "Radius"], F3, -450, 250, "PortalSwirl")
-    for src, name in ((lp, "LP"), (t, "T"), (c, "Color"), (i, "Intensity"), (s, "Speed"), (rad, "Radius")):
+    out = custom(mat, code, ["LP", "Phase", "Color", "Intensity", "Radius"], F3, -450, 250, "PortalVortex")
+    for src, name in ((lp, "LP"), (ph, "Phase"), (c, "Color"), (i, "Intensity"), (rad, "Radius")):
         link(src, out, name)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
@@ -353,6 +369,14 @@ return col * Brightness;
     return mat
 
 
+# Facade v3 (2026-11-27). Version 2 drew one dark square per cell, which read as identical black holes in a flat white
+# grid. Each cell (WinSize: one bay wide, one floor high) now has a white spandrel band and a glass ribbon (0.34-0.82
+# of the floor) split by mullions at the bay edge and mid-bay. Per building (actor position seed): about 18 % of the
+# bay columns are solid piers and 8 % of the floors are plant floors with louvers. The window head sits in the
+# spandrel's shadow, lit rooms vary in level, and unlit panes catch a faint sky reflection. Edges are filtered with
+# the screen-space footprint (fwidth): a line is drawn at least one footprint wide and dimmed by its true width over
+# the drawn width, so its average coverage stays the same at any distance instead of growing (code review,
+# 2026-11-27); each axis gets at least half the larger footprint, against moire on faces seen at a grazing angle.
 WINDOW_COMMON = r"""
 float3 an = abs(N);
 float vert = step(an.z, 0.7);
@@ -360,18 +384,39 @@ float2 uv = (an.x > an.y) ? float2(WP.y, WP.z) : float2(WP.x, WP.z);
 uv /= max(WinSize.xy, float2(1.0, 1.0));
 float2 cell = floor(uv);
 float2 f = frac(uv);
-float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.32, f.y) * step(f.y, 0.82) * vert;
-float h = frac(sin(dot(cell, float2(41.31, 289.17))) * 15731.743);
-float floorLine = (1.0 - smoothstep(0.0, 0.035, f.y)) * vert;
+float2 fw = clamp(fwidth(uv), 0.0005, 0.5);
+fw = max(fw, max(fw.x, fw.y) * 0.5);
+float seed = frac(sin(dot(floor(OP.xy * 0.001), float2(12.9898, 78.233))) * 43758.5453);
+float hCol = frac(sin((cell.x + seed * 97.0) * 91.17) * 47453.21);
+float hRow = frac(sin((cell.y + seed * 57.0) * 37.71) * 23421.63);
+float pane = step(0.5, f.x);
+float h = frac(sin(dot(cell + float2(pane * 0.5, 0.0) + seed * 13.0, float2(41.31, 289.17))) * 15731.743);
+float inBand = smoothstep(0.34 - fw.y, 0.34 + fw.y, f.y) * (1.0 - smoothstep(0.82 - fw.y, 0.82 + fw.y, f.y));
+float bandT = saturate((f.y - 0.34) / 0.48);
+float pier = step(hCol, 0.18);
+float plant = step(0.92, hRow);
+float dm = min(min(f.x, 1.0 - f.x), abs(f.x - 0.5));
+float wm = max(0.018, fw.x);
+float mull = (1.0 - smoothstep(wm - fw.x, wm + fw.x, dm)) * (0.018 / wm);
+float win = inBand * (1.0 - mull) * (1.0 - pier) * (1.0 - plant) * vert;
+float louver = inBand * plant * (1.0 - pier) * vert;
+float frameMask = inBand * mull * (1.0 - pier) * (1.0 - plant) * vert;
+float wl = max(0.01, fw.y);
+float floorLine = (1.0 - smoothstep(wl - fw.y, wl + fw.y, abs(frac(uv.y + 0.49) - 0.5))) * (0.01 / wl) * vert;
+float ws = max(0.004, fw.x);
+float seam = (1.0 - smoothstep(ws - fw.x, ws + fw.x, min(f.x, 1.0 - f.x))) * (0.004 / ws) * (1.0 - inBand) * vert;
+float3 panel = Base * (1.0 + (hRow - 0.5) * 0.06) * (1.0 - floorLine * 0.45) * (1.0 - seam * 0.2);
 """
 
 
 def build_windows_material():
-    """Skyline facades v2 (spec ARC-01): panel-white facade with floor lines and dark glass window slots, a few
-    of them lit (the district is mostly without power). Movable, unshadowed skyline meshes only."""
+    """Skyline facades v3 (spec ARC-01): panel-white spandrels and blue glass ribbons with mullions, solid pier
+    columns and louvered plant floors per building, a few rooms lit (the district is mostly without power).
+    See WINDOW_COMMON. Movable, unshadowed skyline meshes only."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Windows")
     wp = expr(mat, unreal.MaterialExpressionWorldPosition, -1200, 0)
     n = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1200, 150)
+    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -1200, 225)
     size = vparam(mat, "WinSize", color(320.0, 400.0, 0.0), -1200, 300)
     dens = sparam(mat, "Density", 0.10, -1200, 450)
     inten = sparam(mat, "Intensity", 4.0, -1200, 550)
@@ -381,24 +426,33 @@ def build_windows_material():
     metal = sparam(mat, "Metallic", 0.15, -1200, 1100)
     rough = sparam(mat, "Roughness", 0.45, -1200, 1200)
     glow = sparam(mat, "FacadeGlow", 0.09, -1200, 1300)
+    refl = sparam(mat, "GlassReflect", 1.0, -1200, 1400)
+    common = ((wp, "WP"), (n, "N"), (op, "OP"), (size, "WinSize"), (base, "Base"))
+    common_in = ["WP", "N", "OP", "WinSize", "Base"]
 
-    col = custom(mat, WINDOW_COMMON + "return lerp(Base * (1.0 - floorLine * 0.45), Glass, win);",
-                 ["WP", "N", "WinSize", "Base", "Glass"], F3, -700, 0, "FacadeColor")
-    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize"), (base, "Base"), (glass, "Glass")):
+    col = custom(mat, WINDOW_COMMON + """
+float3 glassC = Glass * (1.0 - 0.6 * smoothstep(0.80, 1.0, bandT));
+float slat = 0.5 + 0.5 * sin(f.y * 62.831853) * saturate(1.0 - fw.y * 20.0);
+float3 c = lerp(panel, Base * 0.82, frameMask);
+c = lerp(c, Base * lerp(0.10, 0.28, slat), louver);
+return lerp(c, glassC, win);""", common_in + ["Glass"], F3, -700, 0, "FacadeColor")
+    for src, nm in common + ((glass, "Glass"),):
         link(src, col, nm)
-    # Emissive = lit windows + "FacadeGlow": city uplight on the panels, stronger near the city floor (z -3500) and
-    # fading with height. Without it the faces turned away from the moon read as dark navy, not white (2026-11-26).
+    # Emissive = lit windows + sky reflection on unlit glass + "FacadeGlow": city uplight on the panels, stronger near
+    # the city floor (z -3500) and fading with height. Without it the faces turned away from the moon read as dark
+    # navy, not white (2026-11-26).
     emis = custom(mat, WINDOW_COMMON + """
 float lit = step(1.0 - Density, h);
 float3 c = lerp(float3(0.25, 0.6, 1.0), float3(1.0, 0.72, 0.45), step(1.0 - WarmMix, frac(h * 7.13)));
+float level = (0.55 + 0.45 * frac(h * 13.7)) * lerp(0.8, 1.15, bandT);
+float3 sky = float3(0.008, 0.020, 0.050) * (0.55 + 0.9 * h) * lerp(0.6, 1.3, bandT) * Reflect;
 float uplight = lerp(1.3, 0.6, saturate((WP.z + 3500.0) / 25000.0));
-float3 panel = Base * (1.0 - floorLine * 0.45) * (1.0 - win) * Glow * uplight;
-return win * lit * c * Intensity + panel;""", ["WP", "N", "WinSize", "Density", "Intensity", "WarmMix", "Base", "Glow"], F3, -700, 300, "FacadeWindows")
-    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize"), (dens, "Density"), (inten, "Intensity"), (warm, "WarmMix"),
-                    (base, "Base"), (glow, "Glow")):
+return win * (lit * c * Intensity * level + (1.0 - lit) * sky) + panel * (1.0 - win - louver) * Glow * uplight;""",
+                  common_in + ["Density", "Intensity", "WarmMix", "Glow", "Reflect"], F3, -700, 300, "FacadeWindows")
+    for src, nm in common + ((dens, "Density"), (inten, "Intensity"), (warm, "WarmMix"), (glow, "Glow"), (refl, "Reflect")):
         link(src, emis, nm)
-    mask = custom(mat, WINDOW_COMMON + "return win;", ["WP", "N", "WinSize"], F1, -700, 600, "WindowMask")
-    for src, nm in ((wp, "WP"), (n, "N"), (size, "WinSize")):
+    mask = custom(mat, WINDOW_COMMON + "return win;", common_in, F1, -700, 600, "WindowMask")
+    for src, nm in common:
         link(src, mask, nm)
     m_lerp = expr(mat, unreal.MaterialExpressionLinearInterpolate, -350, 800)
     link(metal, m_lerp, "A")
@@ -450,23 +504,97 @@ return Color * Intensity * pow(ndv, 2.5) * fade * fade;
     return mat
 
 
+# Planet light (world space, pointing from the planet toward its light). The planet hangs in the sky at
+# (2600, -900, 1200) m; the moon light shines from behind it as seen from the district, so the version 1 material showed
+# only the night side, a flat fog-navy disc (2026-11-27). This direction keeps the light on the moon light's side of the
+# frame (upper right from the district) but swings it round toward the viewer, about 85 degrees from the moon light, so
+# it is 55 degrees from the direction to the viewer: about 79 % of the visible disc is lit.
+PLANET_LIGHT = color(-0.42, 0.89, 0.15)
+PLANET_RADIUS, PLANET_ATMO_RADIUS = 40000.0, 42400.0
+
+
 def build_planet_material():
+    """Gas giant (MAT sky element, style guide 2.5 colours): warped latitude bands, pale streaks, two storm ovals, a
+    soft terminator, limb darkening and a thin day-side atmosphere rim. Bands follow the planet's own axis (local
+    position); the light is in world space, so rotating the planet never turns its lit side away again."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Planet")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
-    b = sparam(mat, "Brightness", 0.6, -900, 150)
+    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 120)
+    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 240)
+    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 360)
+    ld = vparam(mat, "LightDir", PLANET_LIGHT, -900, 480)
+    b = sparam(mat, "Brightness", 0.6, -900, 630)
+    ac = vparam(mat, "AtmoColor", color(0.30, 0.55, 1.0), -900, 730)
+    rs = sparam(mat, "RimStrength", 0.45, -900, 880)
     code = r"""
-float3 n = normalize(LP);
-float bands = sin(n.z * 18.0 + sin(n.x * 5.0 + n.y * 3.0) * 1.6) * 0.5 + 0.5;
-float3 base = lerp(float3(0.08, 0.15, 0.32), float3(0.30, 0.45, 0.70), bands);
-float3 L = normalize(float3(0.7, -0.3, 0.45));
-float lit = saturate(dot(n, L) * 1.3 + 0.05);
-float rim = pow(1.0 - saturate(abs(n.x)), 6.0) * 0.0;
-return base * lit * Brightness + rim;
+float3 nl = normalize(LP);
+float3 nw = normalize(WP - OP);
+float3 L = normalize(LightDir);
+float lat = nl.z;
+float lon = atan2(nl.y, nl.x + 1e-6);
+float warp = 0.050 * sin(lon * 3.0 + lat * 8.0) + 0.022 * sin(lon * 7.0 - lat * 19.0 + 1.3) + 0.010 * sin(lon * 15.0 + lat * 41.0);
+float y = lat + warp;
+float b1 = 0.5 + 0.5 * sin(y * 21.0);
+float b2 = 0.5 + 0.5 * sin(y * 53.0 + 1.1);
+float b3 = 0.5 + 0.5 * sin(y * 117.0 + 2.3 + sin(lon * 4.0) * 1.5);
+float calm = 1.0 - smoothstep(0.62, 0.86, abs(lat));
+float bands = lerp(0.45, b1 * 0.62 + b2 * 0.28 + b3 * 0.10, calm);
+float3 deep = float3(0.015, 0.076, 0.258);
+float3 haze = float3(0.238, 0.337, 0.571);
+float3 pale = float3(0.638, 0.723, 0.855);
+float3 col = lerp(deep, haze, smoothstep(0.2, 0.8, bands));
+col = lerp(col, pale, smoothstep(0.80, 0.97, b2) * 0.32 * calm);
+float2 o1 = float2(lon - 1.9, lat + 0.12);
+float2 o2 = float2(lon - 2.6, lat - 0.18);
+o1.x -= 6.2831853 * round(o1.x / 6.2831853);
+o2.x -= 6.2831853 * round(o2.x / 6.2831853);
+float d1 = length(o1 * float2(1.0, 2.6)) / 0.22;
+float d2 = length(o2 * float2(1.0, 2.6)) / 0.13;
+float ring = smoothstep(0.55, 0.85, d1) * (1.0 - smoothstep(0.85, 1.1, d1)) + smoothstep(0.55, 0.85, d2) * (1.0 - smoothstep(0.85, 1.1, d2));
+float eye = (1.0 - smoothstep(0.0, 0.6, d1)) + (1.0 - smoothstep(0.0, 0.6, d2));
+col = lerp(col, pale, saturate(ring) * 0.55);
+col = lerp(col, deep * 1.3, saturate(eye) * 0.5);
+float ndl = dot(nw, L);
+float ndv = saturate(dot(nw, normalize(V)));
+float lit = smoothstep(-0.10, 0.45, ndl) * (0.55 + 0.45 * saturate(ndl));
+float limbDark = lerp(0.7, 1.0, sqrt(ndv));
+float rim = pow(1.0 - ndv, 3.5) * smoothstep(-0.30, 0.50, ndl);
+return col * (lit * limbDark + 0.025) * Brightness + AtmoColor * rim * RimStrength;
 """
-    out = custom(mat, code, ["LP", "Brightness"], F3, -450, 50, "Planet")
-    link(lp, out, "LP")
-    link(b, out, "Brightness")
+    out = custom(mat, code, ["LP", "WP", "OP", "V", "LightDir", "Brightness", "AtmoColor", "RimStrength"], F3, -450, 50, "Planet")
+    for src, nm in ((lp, "LP"), (wp, "WP"), (op, "OP"), (cv, "V"), (ld, "LightDir"), (b, "Brightness"), (ac, "AtmoColor"), (rs, "RimStrength")):
+        link(src, out, nm)
+    to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
+def build_planet_atmo_material():
+    """Additive atmosphere shell around the planet (slot 1 of SM_Planet): glow from the planet's limb outward to the
+    shell's edge, on the day side only. A rim drawn on the planet alone cannot reach outside its disc."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_PlanetAtmo")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 0)
+    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 120)
+    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 240)
+    ld = vparam(mat, "LightDir", PLANET_LIGHT, -900, 360)
+    ac = vparam(mat, "AtmoColor", color(0.30, 0.55, 1.0), -900, 510)
+    i = sparam(mat, "Intensity", 0.8, -900, 660)
+    # On the shell, the planet's limb lies where dot(normal, view) = sqrt(1 - (Rplanet / Rshell)^2)
+    k = sparam(mat, "LimbNdv", math.sqrt(1.0 - (PLANET_RADIUS / PLANET_ATMO_RADIUS) ** 2), -900, 760)
+    code = r"""
+float3 nw = normalize(WP - OP);
+float ndv = saturate(dot(nw, normalize(V)));
+float outer = smoothstep(0.0, LimbNdv, ndv);
+float inner = 1.0 - smoothstep(LimbNdv, LimbNdv + 0.10, ndv);
+float day = smoothstep(-0.35, 0.45, dot(nw, normalize(LightDir)));
+return AtmoColor * (outer * outer * inner * day * Intensity);
+"""
+    out = custom(mat, code, ["WP", "OP", "V", "LightDir", "AtmoColor", "Intensity", "LimbNdv"], F3, -450, 50, "PlanetAtmosphere")
+    for src, nm in ((wp, "WP"), (op, "OP"), (cv, "V"), (ld, "LightDir"), (ac, "AtmoColor"), (i, "Intensity"), (k, "LimbNdv")):
+        link(src, out, nm)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
     return mat
@@ -504,49 +632,79 @@ def popt(mat_id=0, flip=False):
     return o
 
 
-def bevel(mesh, dist):
+def bevel(mesh, dist, mat=0):
     if dist > 0:
         b = unreal.GeometryScriptMeshBevelOptions()
         b.bevel_distance = dist
         unreal.GeometryScript_MeshModeling.apply_mesh_polygroup_bevel(mesh, b)
+        if mat:
+            # The bevel gives its new chamfer faces material ID 0 (the original faces keep theirs), so until
+            # 2026-11-27 chamfers rendered in the mesh's first material, e.g. navy edges on the steel crate corners
+            api(MATS, "RemapMaterialIDs")(mesh, 0, mat)
 
 
 def part_box(dx, dy, dz, mat=0, bev=0.0):
     p = dm()
     GP.append_box(p, popt(mat), T(), dx, dy, dz, 0, 0, 0, CENTER)
-    bevel(p, bev)
-    return p
+    bevel(p, bev, mat)
+    return checked(p, mat, "box {}x{}x{} bevel {}".format(dx, dy, dz, bev))
 
 
 def part_cyl(radius, height, steps=16, mat=0, bev=0.0, origin=CENTER):
     p = dm()
     GP.append_cylinder(p, popt(mat), T(), radius, height, steps, 0, True, origin)
-    bevel(p, bev)
-    return p
+    bevel(p, bev, mat)
+    return checked(p, mat, "cylinder r{} h{} bevel {}".format(radius, height, bev))
 
 
 def part_cone(r0, r1, height, steps=16, mat=0):
     p = dm()
     GP.append_cone(p, popt(mat), T(), r0, r1, height, steps, 1, True, BASE)
+    return checked(p, mat, "cone")
+
+
+MATS = getattr(unreal, "GeometryScript_MeshMaterialFunctions", None) or unreal.GeometryScript_Materials
+# The list-utility library's Python name differs between engine versions: find it by the function it provides
+LIST_TO_ARRAY = next(api(getattr(unreal, n), "ConvertIndexListToArray") for n in dir(unreal)
+                     if n.startswith("GeometryScript") and "List" in n and
+                     any(a.replace("_", "").lower() == "convertindexlisttoarray" for a in dir(getattr(unreal, n))))
+
+
+def triangle_material_ids(mesh):
+    result = api(MATS, "GetAllTriangleMaterialIDs")(mesh)
+    ids = next(r for r in (result if isinstance(result, tuple) else (result,)) if isinstance(r, unreal.GeometryScriptIndexList))
+    return LIST_TO_ARRAY(ids)
+
+
+def checked(p, mat, kind):
+    """Every primitive must carry the material ID it was built with. AppendTorus ignores it in UE 5.8 (see part_torus),
+    which no capture review caught in three art phases (A to C)."""
+    ids = sorted(set(triangle_material_ids(p)))
+    if ids != [mat]:
+        unreal.log_warning("NEXUS_BUILD {} part has material IDs {} instead of only {}".format(kind, ids, mat))
     return p
 
 
 def part_torus(major, minor, msteps=32, nsteps=8, mat=0):
     p = dm()
     GP.append_torus(p, popt(mat), T(), unreal.GeometryScriptRevolveOptions(), major, minor, msteps, nsteps, CENTER)
-    return p
+    if mat:
+        # AppendTorus ignores PrimitiveOptions.MaterialID in UE 5.8: until 2026-11-27 every torus came out in slot 0,
+        # so the azure rings (reactor lips, halo edge, tower rings) rendered in the mesh's first material.
+        api(MATS, "RemapMaterialIDs")(p, 0, mat)
+    return checked(p, mat, "torus")
 
 
 def part_sphere(radius, phi=12, theta=20, mat=0, flip=False):
     p = dm()
     GP.append_sphere_lat_long(p, popt(mat, flip), T(), radius, phi, theta, CENTER)
-    return p
+    return checked(p, mat, "sphere")
 
 
 def part_disc(radius, steps=48, mat=0):
     p = dm()
     GP.append_disc(p, popt(mat), T(), radius, steps, 0, 0.0, 360.0, 0.0)
-    return p
+    return checked(p, mat, "disc")
 
 
 def part_wedge(length, height, width, mat=0):
@@ -554,7 +712,7 @@ def part_wedge(length, height, width, mat=0):
     p = dm()
     poly = [unreal.Vector2D(-length * 0.5, 0.0), unreal.Vector2D(length * 0.5, 0.0), unreal.Vector2D(-length * 0.3, height)]
     GP.append_simple_extrude_polygon(p, popt(mat), T(rot=(0, 0, 90)), poly, width, 0, True, CENTER)
-    return p
+    return checked(p, mat, "wedge")
 
 
 def _axis_signs():
@@ -588,8 +746,17 @@ def finalize_geometry(mesh, uv_scale=100.0):
     unreal.GeometryScript_Normals.compute_split_normals(mesh, split, unreal.GeometryScriptCalculateNormalsOptions())
 
 
+def check_material_slots(mesh, path, materials):
+    """Warns when triangles use a material ID beyond the mesh's declared slot list (they would render with the
+    engine's default material). Unused slots are fine: skyline pieces share one 4-slot palette."""
+    extra = sorted(set(i for i in triangle_material_ids(mesh) if i >= len(materials)))
+    if extra:
+        unreal.log_warning("NEXUS_BUILD {}: triangles use undeclared material IDs {}".format(path.rsplit("/", 1)[-1], extra))
+
+
 def save_mesh(mesh, path, materials, lightmap=64, collision="complex"):
     """collision: 'complex' (complex-as-simple), 'box' (simple box), 'none'"""
+    check_material_slots(mesh, path, materials)
     finalize_geometry(mesh)
     folder = path.rsplit("/", 1)[0]
     ensure_dir(folder)
@@ -636,12 +803,17 @@ def build_materials():
     m["sky"] = build_sky_material()
     m["windows"] = build_windows_material()
     m["planet"] = build_planet_material()
+    m["planet_atmo"] = build_planet_atmo_material()
 
     mi = ROOT + "/Materials/Instances/"
     S = m["surface"]
     # Style guide (docs/art/STYLE_GUIDE.md): white panels in graphite frames, azure energy, yellow warnings
     m["graphite"] = material_instance(mi + "MI_Env_Graphite", S, {"BaseColor": color(0.016, 0.020, 0.033)}, {"Metallic": 0.75, "Roughness": 0.4, "PanelSize": 200})
     m["panel"] = material_instance(mi + "MI_Env_Panel", S, {"BaseColor": color(0.61, 0.644, 0.738)}, {"Metallic": 0.1, "Roughness": 0.45, "PanelSize": 200, "LineDarken": 0.25, "Variation": 0.1})
+    # Panel white with the skyline's faint city uplight (like FacadeGlow), for skyline parts seen from below: the spire
+    # halo's unlit underside read as navy, and glossy surfaces nearby reflected it as dark blotches (review, 2026-11-27)
+    m["panel_glow"] = material_instance(mi + "MI_Env_PanelGlow", S, {"BaseColor": color(0.61, 0.644, 0.738), "EmissiveColor": color(0.61, 0.644, 0.738)},
+                                        {"Metallic": 0.1, "Roughness": 0.45, "PanelSize": 200, "LineDarken": 0.25, "Variation": 0.1, "EmissiveStrength": 0.09})
     m["steel"] = material_instance(mi + "MI_Env_Steel", S, {"BaseColor": color(0.319, 0.314, 0.402)}, {"Metallic": 0.95, "Roughness": 0.3, "PanelSize": 100, "LineDarken": 0.45})
     m["stone"] = material_instance(mi + "MI_Env_Stone", S, {"BaseColor": color(0.07, 0.075, 0.105)}, {"Metallic": 0.4, "Roughness": 0.55, "PanelSize": 60, "LineDarken": 0.55, "Variation": 0.45})
     m["glass_env"] = material_instance(mi + "MI_Env_Glass", S, {"BaseColor": color(0.022, 0.032, 0.063), "EmissiveColor": color(0.03, 0.12, 0.4)},
@@ -682,6 +854,10 @@ def build_materials():
     m["facade_grey"] = material_instance(mi + "MI_Sky_FacadeGrey", W, {"BaseColor": color(0.30, 0.32, 0.38), "WinSize": color(260.0, 380.0, 0.0)},
                                          {"Density": 0.14, "WarmMix": 0.35, "Metallic": 0.35, "Roughness": 0.4})
     m["energy_soft"] = material_instance(mi + "MI_Energy_AzureSoft", E, {"Color": AZURE}, {"Intensity": 3.0})   # large emissive areas in the skyline
+    # Tier 1 and a deeper blue, for large light surfaces seen at a distance (spire halo). The first version (intensity
+    # 1.6, a 4.6 m wide band) read as one flat pale neon hoop from the plaza and left grainy reflections on the wet
+    # floor (visual review, 2026-11-27).
+    m["energy_deep"] = material_instance(mi + "MI_Energy_AzureDeep", E, {"Color": color(0.02, 0.10, 1.0)}, {"Intensity": 1.0})
     m["beam_src"] = build_beam_material()
     m["beam"] = material_instance(mi + "MI_Beam_Azure", m["beam_src"], {"Color": color(0.06, 0.32, 1.0)}, {"Intensity": 2.5, "Height": 60000.0})
     m["wood"] = material_instance(mi + "MI_Char_Wood", C, {"BaseColor": color(0.30, 0.13, 0.05)}, {"Metallic": 0.0, "Roughness": 0.55, "RimStrength": 0.0})
@@ -804,7 +980,8 @@ def build_environment_meshes(m):
     d = dm()
     add(d, part_cyl(1200, 60, 48, 0, 4), (0, 0, -30))
     add(d, part_torus(1195, 6, 64, 6, 1), (0, 0, 0))
-    mesh["platform"] = save_mesh(d, env + "SM_Platform_Round", [m["floor"], m["energy_cyan"]], 256)
+    # Rim at the soft tier: since the torus fix it is lit, and at tier 2 its reflection glittered on the glossy floor
+    mesh["platform"] = save_mesh(d, env + "SM_Platform_Round", [m["floor"], m["energy_soft"]], 256)
 
     # Supply crates (spec PR-03): navy body, 8 chamfered steel corner caps, raised lid rim, azure band.
     # Slots: 0 navy, 1 steel, 2 energy
@@ -892,7 +1069,9 @@ def build_environment_meshes(m):
         ca, sa = math.cos(math.radians(a + 22.5)), math.sin(math.radians(a + 22.5))
         add(rx, part_box(30, 90, 8, 3, 1), (ca * 470, sa * 470, 4), (0, a + 22.5, 0))
     add(rx, part_cyl(200, 60, 48, 3, 2, BASE), (0, 0, 120))                       # column collar
-    add(rx, part_torus(196, 4, 64, 6, 2), (0, 0, 176))
+    # Light ring just below the collar top. It sits outside the 48-sided collar (r 200): at r 196 it hid inside the
+    # flat facets and showed only as dashes once tori rendered in their own slot (2026-11-27)
+    add(rx, part_torus(203, 4, 64, 6, 2), (0, 0, 176))
     for a in range(0, 360, 60):
         ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
         add(rx, part_box(44, 36, 870, 0, 3), (ca * 215, sa * 215, 615), (0, a, 0))    # rib
@@ -1168,16 +1347,26 @@ def build_environment_meshes(m):
             rm = (r0 + r1) * 0.5 + 150
             add(sp, part_box(450, 180, length, 1), (ca * rm, sa * rm, (z0 + z1) * 0.5), (fin_pitch, a, 0))
             add(sp, part_box(30, 40, length - 300, 2), (ca * (rm + 240), sa * (rm + 240), (z0 + z1) * 0.5), (fin_pitch, a, 0))
-    add(sp, part_torus(6000, 320, 96, 8, 0), (0, 0, 12000), scale=(1, 1, 0.28))      # halo
+    # Halo v2 (2026-11-27). In version 1 every torus was built in slot 0 (see part_torus), so the "azure" inner edge
+    # and the rim rendered in the white facade material and the halo read as a plain white ring. Now: white panel
+    # body (slot 4, no window grid), a deep-azure band on the underside and the inner edge (slot 5), 72 light modules
+    # around the outer face (slot 2) and azure strips under the struts. Seen from below, as from the plaza.
+    add(sp, part_torus(6000, 320, 96, 8, 4), (0, 0, 12000), scale=(1, 1, 0.28))
+    add(sp, part_torus(6000, 110, 96, 6, 5), (0, 0, 12000 - 84), scale=(1, 1, 0.12))   # underside light band, 2.2 m of the 6.4 m body
     add(sp, part_torus(6320, 50, 96, 6, 1), (0, 0, 12000))
-    add(sp, part_torus(5620, 110, 96, 6, 2), (0, 0, 12000))                       # azure inner edge, ~7 px thick from the plaza
+    add(sp, part_torus(5620, 70, 96, 6, 5), (0, 0, 12000))                        # azure inner edge
+    for k in range(72):
+        a = k * 5.0 + 2.5
+        add(sp, part_box(60, 260, 50, 2), (math.cos(math.radians(a)) * 6385, math.sin(math.radians(a)) * 6385, 12000), (0, a, 0))
     for k in range(6):
         a = k * 60.0 + 30.0
-        add(sp, part_box(4900, 150, 200, 1), (math.cos(math.radians(a)) * 3300, math.sin(math.radians(a)) * 3300, 12000), (0, a, 0))
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        add(sp, part_box(4900, 150, 200, 1), (ca * 3300, sa * 3300, 12000), (0, a, 0))
+        add(sp, part_box(4600, 40, 30, 5), (ca * 3300, sa * 3300, 12000 - 112), (0, a, 0))
     add(sp, part_torus(820, 60, 48, 6, 3), (0, 0, 19500))
     add(sp, part_cone(300, 20, 5000, 16, 1), (0, 0, 23100))
     add(sp, part_sphere(90, 8, 10, 2), (0, 0, 28100))      # needle tip (the beam starts here)
-    mesh["spire"] = save_mesh(sp, sk + "SM_Nexus_Spire", sky_mats(m["facade"]), 16, "none")
+    mesh["spire"] = save_mesh(sp, sk + "SM_Nexus_Spire", sky_mats(m["facade"]) + [m["panel_glow"], m["energy_deep"]], 16, "none")
 
     bm = dm()   # spire light beam (placed on the needle tip), fades out over 600 m
     add(bm, part_cyl(260, 60000, 16, 0, 0, BASE))
@@ -1224,9 +1413,10 @@ def build_environment_meshes(m):
     GP.append_sphere_lat_long(sky, popt(0, True), T(), 400000.0, 32, 64, CENTER)
     mesh["skydome"] = save_mesh(sky, sk + "SM_SkyDome", [m["sky"]], 16, "none")
 
-    pl = dm()
-    add(pl, part_sphere(40000, 48, 64, 0))
-    mesh["planet"] = save_mesh(pl, sk + "SM_Planet", [m["planet"]], 16, "none")
+    pl = dm()   # slot 0 planet surface, slot 1 additive atmosphere shell (6 % larger)
+    add(pl, part_sphere(PLANET_RADIUS, 48, 64, 0))
+    add(pl, part_sphere(PLANET_ATMO_RADIUS, 48, 64, 1))
+    mesh["planet"] = save_mesh(pl, sk + "SM_Planet", [m["planet"], m["planet_atmo"]], 16, "none")
     return mesh
 
 
@@ -1486,6 +1676,39 @@ def build_audio():
     return sounds, att
 
 
+def build_ui_textures():
+    """Menu warm-up backdrop (ADR-022): a real in-engine capture of the main menu view without UI, made with
+    `Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"` and copied to SourceArt/Captures/MenuBackdrop.png.
+    Optional: without the file the menu waits on black during the warm-up, as before."""
+    src = os.path.join(PROJECT_DIR, "SourceArt", "Captures", "MenuBackdrop.png")
+    if not os.path.isfile(src):
+        unreal.log_warning("NEXUS_BUILD no menu backdrop capture at " + src + " (the menu warm-up stays black)")
+        return None
+    dest = ROOT + "/UI"
+    ensure_dir(dest)
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", src)
+    task.set_editor_property("destination_path", dest)
+    task.set_editor_property("destination_name", "T_MenuBackdrop")
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("save", True)
+    TOOLS.import_asset_tasks([task])
+    tex = unreal.load_asset(dest + "/T_MenuBackdrop")
+    if tex is None:
+        unreal.log_warning("NEXUS_BUILD menu backdrop import failed")
+        return None
+    # Full-screen UI image: no mips, never streamed, BC7 (smooth night-sky gradients band in BC1)
+    tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+    tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    tex.set_editor_property("never_stream", True)
+    tex.set_editor_property("srgb", True)
+    EAL.save_loaded_asset(tex)
+    log("menu backdrop imported ({} x {})".format(tex.blueprint_get_size_x(), tex.blueprint_get_size_y()))
+    return tex
+
+
 def blueprint_class(path):
     bp = unreal.load_asset(path)
     return bp.generated_class() if bp else None
@@ -1645,7 +1868,7 @@ def robot_armor(mesh, m):
     return out
 
 
-def build_data_asset(m, env, gp, sounds, att):
+def build_data_asset(m, env, gp, sounds, att, backdrop=None):
     log("data asset")
     path = ROOT + "/Data/DA_NexusGame"
     ensure_dir(ROOT + "/Data")
@@ -1663,6 +1886,7 @@ def build_data_asset(m, env, gp, sounds, att):
     set_("dark_metal_material", m["dark_metal"])
     set_("steel_material", m["char_steel"])
     set_("portal_material", m["portal"])
+    set_("menu_backdrop", backdrop)
     set_("hero_mesh", manny)
     set_("dodge_animation", unreal.load_asset(anims + "Unarmed/Jump/MM_Dash"))
     set_("hit_react_animations", [unreal.load_asset(anims + "Rifle/HitReact/" + n) for n in ("MM_HitReact_Front_Lgt_01", "MM_HitReact_Front_Lgt_02", "MM_HitReact_Front_Med_01", "MM_HitReact_Front_Med_02")])
@@ -1722,8 +1946,9 @@ def main():
     env = build_environment_meshes(mats)
     gp = build_gameplay_meshes(mats)
     sounds, att = build_audio()
+    backdrop = build_ui_textures()
     build_blueprints()
-    build_data_asset(mats, env, gp, sounds, att)
+    build_data_asset(mats, env, gp, sounds, att, backdrop)
     log("DONE")
 
 

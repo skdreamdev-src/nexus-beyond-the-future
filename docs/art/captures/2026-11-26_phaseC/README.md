@@ -37,6 +37,7 @@ Frames from the rendered autopilot (`Nexus.ps1 autopilot-visual`, 1280×720, Epi
 
 ## Known limits (honest)
 - **Halo glow:** the spire's halo reads as a white ring with struts. Its azure inner edge tonemaps toward white at that brightness, so it does not read as a strong blue energy ring yet.
+  - **Correction (2026-11-27):** the cause was misdiagnosed. The inner edge is a torus, and every torus was built in material slot 0 (a Geometry Script material-ID bug), so it rendered in the white facade material. Fixed, with halo version 2, in ADR-022: [captures/2026-11-27_polish](../2026-11-27_polish/README.md).
 - **Skyline style:** towers are hard-surface blockouts with procedural window grids. A faint emissive "city uplight" (`FacadeGlow`) keeps the shadowed faces white at night.
 - **Performance:** the rendered run measured 18.01 FPS against 19.53 before Phase C. See `docs/TEST_PLAN.md`.
 - **GPU hang:** one district capture run stopped with the intermittent GPU hang (`DXGI_ERROR_DEVICE_HUNG`) right after a screenshot. The rerun passed.

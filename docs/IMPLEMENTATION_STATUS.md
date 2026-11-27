@@ -1,6 +1,6 @@
 # Implementation Status
 
-_Last updated: 2026-11-26 (Phase A art pass). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
+_Last updated: 2026-11-27 (polish pass, ADR-022). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
 
 ## Inspection
 - [x] Exact Unreal Engine version and path identified: 5.8.3, `C:\Program Files\Epic Games\UE_5.8`
@@ -21,9 +21,9 @@ _Last updated: 2026-11-26 (Phase A art pass). Verified results are in [TEST_PLAN
 | M4 Objectives, HUD, menu, pause | Done | Settings persist. Every menu button tested by mouse, keyboard and gamepad in Shipping; 9 UI bugs fixed (ADR-021) |
 | M5 Security drone and combat robot AI | Done | State-logic tests pass; autopilot exercises live AI |
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
-| M7 Art, lighting, VFX, audio pass | Version 2 in progress | Library Phase A done (kit, props, stations, terminal, gateway); characters are Phase B |
+| M7 Art, lighting, VFX, audio pass | Version 2 built; polish pass done | Phases A and C done and Phase B built, then the polish pass (planet, facades, portal, halo, material-ID fixes; ADR-022). The B4 character design lock is waiting on the user |
 | M8 QA and optimization | See TEST_PLAN | Performance measured on the dev PC |
-| M9 Package and portfolio capture | Shipping build done (2026-11-26) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Portfolio capture set: see the dated folders in `docs/art/captures/` |
+| M9 Package and portfolio capture | Shipping build done (2026-11-26); icon and warm-up backdrop (2026-11-27) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Since 2026-11-27 the game has its own icon, and the first menu shows a still of its scene during the pipeline warm-up. Portfolio capture set: see the dated folders in `docs/art/captures/` |
 
 ## Art direction from the image library
 Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/ASSET_PRODUCTION_ROADMAP.md).
@@ -34,6 +34,7 @@ Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/A
 | A | Done (2026-11-26) | Azure palette, kit version 2, power station version 2, kiosk terminal version 2, props, health pickup, gateway version 2 |
 | B | Built (2026-11-26); **design lock waiting on the user** | Hero, drone and robot version 2. Turnarounds: [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 | C | Done (2026-11-26) | Skyline version 2 (towers A/B/D/E, NEXUS spire with halo and beam), research facility and modular-block backdrop, street props (bench, planter trees, kiosk, info pillar, portrait holo board, lamp version 2), hub reactor version 2 (`ANexusHubReactor`, follows the power network). Captures: [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
+| Polish | Done (2026-11-27) | Planet lit toward the district, facades with glass ribbons, opaque portal vortex, halo version 2, two material-ID bugs fixed in the content build, application icon, menu warm-up backdrop (ADR-022). Captures: [captures/2026-11-27_polish](art/captures/2026-11-27_polish/README.md) |
 | D | Needs approval | Blender install (cape, mech rig), licensed NPCs and vehicles |
 
 Phase A evidence:
@@ -78,6 +79,18 @@ Menu and flow QA (ADR-021), evidence ([captures/2026-11-26_uiflow](art/captures/
   - the main menu shade had a hard edge.
 - Regression after the fixes: tests 7/7; headless autopilot PASS in 87.9 s; rendered autopilot PASS in 91.0 s at 21.68 FPS; Shipping autopilot PASS at 22.89 FPS; Shipping package 714 packages, 0 errors, 0 warnings.
 
+Polish pass (ADR-022), evidence ([captures/2026-11-27_polish](art/captures/2026-11-27_polish/README.md)):
+- Compile: 0 errors. Content build: 0 errors, 0 parts with a wrong material ID. Bake: 0 errors, the same 79 warnings.
+- Tests 7/7. Headless autopilot: PASS in 88.1 s.
+- UI flows, in the editor and in Win64 Shipping: `menus` 62/62, `replay` 18/18. The menu-ready check now also waits for the backdrop's cross-fade.
+- GPU perf probe, same 9 views, same day: 36.71 ms before, 36.25 ms after (within noise). Rendered autopilot: 21.09 FPS on the build before the last two material tweaks (21.68 FPS on 2026-11-26; no same-day rendered baseline was run). The final build's FPS runs overlapped heavy CPU load from other applications and are not comparable.
+- Win64 Shipping, final build: 718 packages, 0 errors, 0 warnings, 640 MB. Autopilot PASS at 22.69 FPS. Both packaged executables carry the new icon. The menu warm-up took 11.2–12.7 s (8.4–10.0 s before), with the backdrop on screen.
+- Found and fixed through this pass:
+  - every torus and every bevel chamfer had been built in material slot 0 since the first generated content (version 1, before Phase A);
+  - the portal's swirl phase jumped while the gateway unlocked;
+  - the facade's line filtering widened lines with distance.
+- Independent reviews: code (9 agents, each finding checked by a sceptic) and captures in three rounds (round 1 checked by hand, rounds 2 and 3 with a sceptic per finding; round 3, on the final build, found only cosmetic items). A docs-against-evidence check corrected the docs. The fixes are listed in ADR-022 and the captures README.
+
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
 - [ ] Q/R energy abilities
@@ -89,8 +102,10 @@ Menu and flow QA (ADR-021), evidence ([captures/2026-11-26_uiflow](art/captures/
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
 - **Combat clipping (checked 2026-11-26):** the robot is clean in all 5 strike frames. In the hero's charged strike, the right shin plate tucks into the boot plate, which reads as a greave over a boot. A 4 cm shorter shin plate is an optional tweak for the design-lock review ([captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md)).
-- **Packaged warm-up:** on this GPU the first menu is black behind the UI for about 8.5 s after every launch, while pipelines compile; the 2020 driver keeps no cache between runs. A bundled pipeline cache, or a newer driver (needs approval), could shorten it.
-- **Performance headroom:** the rendered run is 21.31 FPS at 720p Epic on the UHD 630. SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
+- **Packaged warm-up:** on this GPU the pipelines compile at every launch, because the 2020 driver keeps no cache between runs. The first menu waits about 11–13 s for its live scene; before the polish pass it waited 8.4–10 s, and more pipelines plus heavier shaders added about 3 s. Since ADR-022 the menu shows a real still of its scene during the wait instead of black, and its buttons work throughout. A newer driver (needs approval) might shorten the wait.
+- **Reflection grain (since ADR-022):** some newly lit azure rings show as grainy screen-space reflections on glossy surfaces at this GPU's reflection quality. The clearest case is a line at the reactor drum's foot at full power; it also shows on a few wet plaza tiles and, faintly, on the menu floor.
+- **Facade grid:** the bay grid is world-aligned, so a narrow tower face can end in a cut bay or show a blank strip beside its light strip.
+- **Performance headroom:** the rendered run is about 21 FPS at 720p Epic on the UHD 630 (21.09 FPS on 2026-11-27, on the build before the polish pass's last two material tweaks). SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
 - **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.
   - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.

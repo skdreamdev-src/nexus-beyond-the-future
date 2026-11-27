@@ -55,6 +55,9 @@ private:
 
 	void Finish();
 
+	/** -NexusShowcaseHighRes=WxH: capture each view at this size with HighResShot (scene only, no UI) */
+	FString HighResSize;
+
 	/**
 	 *  Perf probe (-NexusPerfProbe, optional -NexusPerfCams=Shot_04,Shot_10): instead of screenshots, holds each
 	 *  camera and averages the GPU frame time with everything visible, then with one asset group hidden at a

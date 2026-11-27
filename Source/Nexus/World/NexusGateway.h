@@ -114,6 +114,8 @@ private:
 	ENexusGatewayState State = ENexusGatewayState::Locked;
 	float StateElapsed = 0.0f;
 	float InnerRingSpeed = 6.0f;
+	float PortalSpeed = 0.05f;   // swirl speed set by ApplyPower
+	float PortalPhase = 0.0f;    // integrated swirl phase, the portal material's "Phase"
 	float LastLockedMessageTime = -100.0f;
 	bool bPlayerVanished = false;
 	bool bFadeStarted = false;

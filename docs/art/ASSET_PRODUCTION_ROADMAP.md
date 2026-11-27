@@ -78,6 +78,20 @@ Evidence is in [captures/2026-11-26_phaseA](captures/2026-11-26_phaseA/README.md
 | C4 | Street props: bench, planters with trees (pink/green), kiosks, portrait holo boards, lamp v2 | ST-01–06 | M | **Built** (placed at arrival, hub, plaza) |
 | C5 | Hub reactor v2 with power-state hook | ENV-06 | S | **Built** (`ANexusHubReactor`, tested) |
 
+## Polish pass (2026-11-27, ADR-022)
+
+Code-side fixes for the weakest parts of the captures. No new assets from outside the project.
+
+| # | Item | Spec | Status |
+|---|---|---|---|
+| P1 | Planet: lit face toward the district, bands and storms, atmosphere rim and shell | Style guide 2.5 | **Done** |
+| P2 | Facades v3: glass ribbons, mullions, pier columns, plant floors, filtered edges | ARC-01 | **Done** |
+| P3 | Portal v3: opaque vortex, hot core, sparks, phase integrated by the gateway | FX-01 | **Done** |
+| P4 | Spire halo v2: panel body, deep-azure underside band and edge, light modules | ARC-02 | **Done** |
+| P5 | Material-ID fixes: tori and bevel chamfers now use their slots; every part is checked at build time | All Geometry Script assets | **Done** |
+| P6 | Application icon from the gateway layout | — | **Done** |
+| P7 | Menu warm-up backdrop: real capture, cross-fade to the live scene | ADR-020 follow-up | **Done** |
+
 ## Phase D: Approval-gated upgrades (stretch)
 
 | # | Item | Route | Needs |

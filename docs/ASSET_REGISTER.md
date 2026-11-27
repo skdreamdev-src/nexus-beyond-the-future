@@ -16,7 +16,7 @@ Created for NEXUS by project scripts or code; owned by the project.
 
 | Asset group | How it was made | Path |
 |---|---|---|
-| Master materials: surface, character, energy, portal, glass, hologram, sky, windows (facade version 2), beam, planet. Plus 43 instances, using the measured style-guide palette | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
+| Master materials: surface, character, energy, portal (version 3, opaque vortex), glass, hologram, sky, windows (facade version 3), beam, planet, planet atmosphere. Plus 45 instances, using the measured style-guide palette | `Scripts/Editor/build_content.py`, procedural HLSL custom nodes, no textures | `Content/NEXUS/Materials/` |
 | Environment kit: floor, wall (version 2), window wall, corridor rib, pillar, beam, railing (version 2), stairs (version 2) with ramp collision, platform, floor edge trim, chevron barrier, barrier, light strip, door frame, lamp post (version 2), hub reactor version 2 (base, glass, core, halo ring), holo sign, blocker. Props: crate (version 2), long crate, supply box, control panel. Built from the specs in `docs/art/specs/` | Geometry Script, same script | `Content/NEXUS/Environment/Modular/` |
 | Skyline version 2: towers A, B, D, E; NEXUS spire with halo and beam; research facility; modular blocks A and B; sky dome; planet | Geometry Script | `Content/NEXUS/Environment/Skyline/` |
 | Street props: bench, planter with tree (green, pink), vending kiosk, info pillar, portrait holo board | Geometry Script | `Content/NEXUS/Environment/Street/` |
@@ -29,5 +29,7 @@ Created for NEXUS by project scripts or code; owned by the project.
 | `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |
 | Maps `L_ResearchDistrict`, `L_MainMenu`, `L_Showcase` | `Scripts/Editor/build_levels.py` | `Content/NEXUS/Maps/` |
 | Story text (briefing, data logs) | Written for this project | `build_levels.py` |
+| Application icon (16–256 px), drawn from the gateway's own seeded block layout | `Scripts/Art/make_icon.py` (Pillow and numpy, procedural) | `Build/Windows/Application.ico` |
+| Menu warm-up backdrop `T_MenuBackdrop`: a 1920×1080 in-engine render of the main menu view without UI. It shows project content plus the UE5 mannequin under the hero armour (Epic content, listed above) | `Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"`, imported by `build_content.py` | `SourceArt/Captures/MenuBackdrop.png` → `Content/NEXUS/UI/` |
 
 No third-party marketplace, Fab, Megascans or downloaded assets are used.

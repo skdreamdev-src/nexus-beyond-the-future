@@ -69,6 +69,21 @@ void ANexusMenuPlayerController::BeginPlay()
 	// visible. In the editor the autopilot is launched straight into the district and never reaches this.
 	if (FParse::Param(FCommandLine::Get(), TEXT("NexusAutopilot")))
 	{
+		// Evidence for the warm-up backdrop: a frame 4 s in, if the warm-up is still holding the live scene back
+		FTimerHandle WarmupShotHandle;
+		GetWorldTimerManager().SetTimer(WarmupShotHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (!Warmup->IsSceneReady())
+			{
+				FScreenshotRequest::RequestScreenshot(TEXT("Autopilot_menu_warmup.png"), true, false);
+				if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+				{
+					GI->Trace(FString::Printf(TEXT("autopilot: screenshot during the menu warm-up (backdrop %s)"),
+						MenuWidget && MenuWidget->IsWarmupBackdropShown() ? TEXT("shown") : TEXT("not shown")));
+				}
+			}
+		}), 4.0f, false);
+
 		Warmup->WhenSceneReady(FSimpleDelegate::CreateWeakLambda(this, [this]()
 		{
 			FTimerHandle ShotHandle, StartHandle;
@@ -100,6 +115,12 @@ void ANexusMenuPlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (!MenuCamera)
+	{
+		return;
+	}
+	// While the warm-up shows the still backdrop (captured from the start pose), hold the start pose, so the
+	// cross-fade to the live scene lines up. The drift starts from zero once the scene is ready (ADR-022).
+	if (Warmup && !Warmup->IsSceneReady())
 	{
 		return;
 	}

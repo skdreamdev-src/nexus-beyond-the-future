@@ -1,0 +1,23 @@
+FPS charts from Saved/Profiling/FPSChartStats. Editor game mode, 1280x720, Epic scalability, over Remote Desktop.
+Folder names are local time (UTC-8). The replay flow plays two full missions without screenshots;
+the rendered autopilot also writes a screenshot every 6 s.
+* Not comparable: other applications on the PC (a node process, Explorer, Chrome) used about 3.5 CPU cores
+  during these runs (measured at 17:05 UTC); the game thread rose from 5-7 ms to 10-16 ms. The final build differs
+  from 'after the review fixes' only by two material parameters (halo panel glow, softer platform rim).
+
+2026.11.26-13.29.07    2026-11-26, commit 55a690c: replay flow, mission 1                       22.91 FPS average | Average GPU frametime: 41.72 ms | Average GameThread frametime: 5.06 ms
+2026.11.26-13.30.41    2026-11-26, commit 55a690c: replay flow, mission 2                       23.08 FPS average | Average GPU frametime: 41.39 ms | Average GameThread frametime: 5.02 ms
+2026.11.26-13.35.11    2026-11-26, commit 55a690c: rendered autopilot                           21.68 FPS average | Average GPU frametime: 41.76 ms | Average GameThread frametime: 6.57 ms
+2026.11.27-06.53.57    2026-11-27, first iteration: replay flow, mission 1                      22.63 FPS average | Average GPU frametime: 42.21 ms | Average GameThread frametime: 6.43 ms
+2026.11.27-06.55.36    2026-11-27, first iteration: replay flow, mission 2                      22.43 FPS average | Average GPU frametime: 42.52 ms | Average GameThread frametime: 6.32 ms
+2026.11.27-06.57.49    2026-11-27, first iteration (alpha-composite portal): rendered autopilot, run 1 20.60 FPS average | Average GPU frametime: 43.73 ms | Average GameThread frametime: 9.21 ms
+2026.11.27-07.11.21    2026-11-27, first iteration: rendered autopilot, run 2                   20.60 FPS average | Average GPU frametime: 43.82 ms | Average GameThread frametime: 8.70 ms
+2026.11.27-07.30.27    2026-11-27, after the review fixes: replay flow, mission 1               22.35 FPS average | Average GPU frametime: 42.57 ms | Average GameThread frametime: 5.61 ms
+2026.11.27-07.32.01    2026-11-27, after the review fixes: replay flow, mission 2               22.67 FPS average | Average GPU frametime: 41.88 ms | Average GameThread frametime: 5.76 ms
+2026.11.27-07.34.13    2026-11-27, after the review fixes: rendered autopilot                   21.09 FPS average | Average GPU frametime: 43.07 ms | Average GameThread frametime: 7.25 ms
+2026.11.27-08.32.22    2026-11-27, final build: replay flow, mission 1 *                        20.06 FPS average | Average GPU frametime: 46.31 ms | Average GameThread frametime: 15.13 ms
+2026.11.27-08.34.02    2026-11-27, final build: replay flow, mission 2 *                        20.16 FPS average | Average GPU frametime: 45.38 ms | Average GameThread frametime: 14.03 ms
+2026.11.27-08.36.09    2026-11-27, final build: rendered autopilot *                            21.24 FPS average | Average GPU frametime: 42.54 ms | Average GameThread frametime: 13.13 ms
+2026.11.27-08.59.11    2026-11-27, final build, rerun: replay flow, mission 1 *                 22.52 FPS average | Average GPU frametime: 42.29 ms | Average GameThread frametime: 10.34 ms
+2026.11.27-09.00.52    2026-11-27, final build, rerun: replay flow, mission 2 *                 21.54 FPS average | Average GPU frametime: 42.87 ms | Average GameThread frametime: 12.22 ms
+2026.11.27-09.03.04    2026-11-27, final build, rerun: rendered autopilot *                     20.59 FPS average | Average GPU frametime: 43.76 ms | Average GameThread frametime: 15.57 ms

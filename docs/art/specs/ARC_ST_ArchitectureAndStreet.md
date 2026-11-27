@@ -76,7 +76,7 @@ References: `docs/art/reference/architecture_skyline/` and `docs/art/reference/s
 | Spec | As built | Asset |
 |---|---|---|
 | ARC-01 towers | 4 variants on a white facade material with floor lines and dark glass window slots (10–14 % lit). A: square setback tower, corner fins, full-height azure strips, two satellite shafts, needle tops. B: round shaft, 8 fins, saucer deck with azure underside ring, crown, needle. D: wide grey mid-rise, banded strips, roof masts. E: glowing azure core between 4 stepped diagonal wings, needle | `SM_Tower_A/B/D/E`, `MI_Sky_Facade`, `MI_Sky_FacadeGrey` |
-| ARC-02 NEXUS spire | 280 m, 3 tapered sections with leaning buttress fins and azure edge strips, **120 m halo ring on 6 struts at 120 m**, crown ring, needle, plus a 600 m additive light beam that fades with height | `SM_Nexus_Spire`, `SM_Nexus_Beam`, `M_Nexus_Beam` |
+| ARC-02 NEXUS spire | 280 m, 3 tapered sections with leaning buttress fins and azure edge strips, **120 m halo ring on 6 struts at 120 m**, crown ring, needle, plus a 600 m additive light beam that fades with height. Halo version 2 (2026-11-27): white panel body with the skyline's faint uplight, a deep-azure underside band and inner edge, 72 light modules, azure strips under the struts | `SM_Nexus_Spire`, `SM_Nexus_Beam`, `M_Nexus_Beam` |
 | ARC-03 research facility | Plinth, main drum with 3 wraparound balcony decks (azure edge lights), upper drum, crown and mast, framed side tower and side block. 68 m tall from the city floor | `SM_Facility` (×2 in the district, one far) |
 | ARC-05 modular blocks | A: three stacked framed blocks with band strips. B: grey L-shape with vertical strips. 4 placed around the district edges | `SM_Block_A`, `SM_Block_B` |
 | ST-01 lamp post | Version 2: slim pole with an azure strip, curved 5-segment neck, long graphite head with a white cap and azure underside light. Same light anchor as version 1, so level lights still line up | `SM_LampPost` |
@@ -87,6 +87,14 @@ References: `docs/art/reference/architecture_skyline/` and `docs/art/reference/s
 | ST-06 cargo | Reuses PR-03/PR-04 (unchanged) | — |
 
 Facade material: `FacadeGlow` adds a faint city uplight to the panels. It is strongest near the city floor and fades with height. Without it, faces turned away from the moon read as dark navy instead of white. This is a deliberate night-scene choice for distant, unlit skyline meshes.
+
+**Facade version 3 (2026-11-27, ADR-022):** the window slots became bays.
+- Each bay has a white spandrel and a blue glass ribbon (0.34–0.82 of the floor height), split by mullions at the bay edge and mid-bay.
+- Per building, seeded by its position: about 18 % of the bay columns are solid piers and 8 % of the floors are louvered plant floors.
+- The window head is shaded, lit rooms vary in level, and unlit glass shows a faint sky reflection.
+- Thin lines are filtered by their screen size, so they fade to their average at a distance instead of shimmering.
+
+**Material-ID fix (2026-11-27, ADR-022):** every torus in these meshes was built in slot 0 until this date, and bevel chamfers too. These azure rings first render as specified from 2026-11-27: Tower B's underside and crown rings, the facility's balcony lights, and the spire's base ring, halo edge and crown ring.
 
 The hologram master gained a `Center` parameter, so a screen can sit anywhere inside a prop mesh. The default is 0, which leaves the existing instances unchanged.
 

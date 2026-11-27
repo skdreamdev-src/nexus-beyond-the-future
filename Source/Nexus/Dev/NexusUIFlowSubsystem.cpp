@@ -4,6 +4,7 @@
 #include "NexusGameInstance.h"
 #include "NexusPlayerController.h"
 #include "NexusMenuGameMode.h"
+#include "NexusMainMenuWidget.h"
 #include "NexusGameMode.h"
 #include "NexusWarmupComponent.h"
 #include "NexusAutopilotComponent.h"
@@ -995,6 +996,11 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::MenuReady()
 		if (Warmup && !Warmup->IsSceneReady())
 		{
 			Out = TEXT("menu backdrop still warming up");
+			return false;
+		}
+		if (PC->GetMenuWidget() && PC->GetMenuWidget()->IsWarmupBackdropShown())
+		{
+			Out = TEXT("warm-up still image still cross-fading to the live scene");
 			return false;
 		}
 		const UButton* Start = FindButton(TEXT("START MISSION"));

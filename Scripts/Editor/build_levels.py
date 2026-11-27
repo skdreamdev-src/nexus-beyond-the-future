@@ -146,10 +146,11 @@ def save_map(world, path):
 
 # =================================================================== shared environment
 
-def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIONARY, sky_center=(7000, 0, 0)):
+def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIONARY, sky_center=(7000, 0, 0), planet=True):
     # Sky dome, planet and distant city lights are movable so Lightmass ignores them
     L.mesh("SM_SkyDome", sky_center, folder="Sky", label="SkyDome", mobility=MOVABLE, collide=False, shadow=False)
-    L.mesh("SM_Planet", (260000, -90000, 120000), rot=(10, 30, 0), folder="Sky", label="Planet", mobility=MOVABLE, collide=False, shadow=False)
+    if planet:
+        L.mesh("SM_Planet", (260000, -90000, 120000), rot=(10, 30, 0), folder="Sky", label="Planet", mobility=MOVABLE, collide=False, shadow=False)
 
     moon = L.actor(unreal.DirectionalLight, (0, 0, 2000), (-34, 205, 0), folder="Lighting", label="MoonLight")
     mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
@@ -629,7 +630,9 @@ def build_menu():
     world = new_map(path)
     L = Level("Menu")
     world.get_world_settings().set_editor_property("default_game_mode", unreal.NexusMenuGameMode.static_class())
-    atmosphere(L, night_intensity=1.1, fog_density=0.03, lights_mobility=MOVABLE)
+    # No planet: from the menu camera only a sliver of its lit limb would enter the top-left corner, coming and going
+    # with the camera drift (visual review, 2026-11-27)
+    atmosphere(L, night_intensity=1.1, fog_density=0.03, lights_mobility=MOVABLE, planet=False)
     skyline(L, rng_seed=11)
 
     L.mesh("SM_Platform_Round", (0, 0, 0), mobility=MOVABLE, folder="Menu")

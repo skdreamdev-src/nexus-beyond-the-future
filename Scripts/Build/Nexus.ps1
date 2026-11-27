@@ -9,7 +9,7 @@
     .\Scripts\Build\Nexus.ps1 tests              # run automation tests (Nexus.*)
     .\Scripts\Build\Nexus.ps1 autopilot          # play the mission end-to-end headless (PASS/FAIL)
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
-    .\Scripts\Build\Nexus.ps1 showcase [map]     # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
+    .\Scripts\Build\Nexus.ps1 showcase [map] [switches]  # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
     .\Scripts\Build\Nexus.ps1 uitest [menus|replay] [WxH|fullscreen]  # press every menu button (mouse, keyboard, gamepad), check each result
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
@@ -110,8 +110,11 @@ switch ($Step) {
     exit $code
   }
   "showcase" {
+    # Optional extra switches without the leading dash, e.g. the menu warm-up backdrop (ADR-022):
+    #   showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"
     $map = if ($Arg) { $Arg } else { "L_Showcase" }
-    $code = Invoke-Editor @("/Game/NEXUS/Maps/$map", "-game", "-windowed", "-ResX=1600", "-ResY=900", "-NexusShowcase", "-NexusShowcaseQuit") $Editor
+    $more = if ($Extra) { @($Extra -split " " | Where-Object { $_ } | ForEach-Object { "-" + $_.TrimStart("-") }) } else { @() }
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/$map", "-game", "-windowed", "-ResX=1600", "-ResY=900", "-NexusShowcase", "-NexusShowcaseQuit") + $more) $Editor
     Show-Log "NEXUS_SHOWCASE"
     exit $code
   }

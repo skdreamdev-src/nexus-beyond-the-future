@@ -45,9 +45,19 @@ public:
 	UPROPERTY(EditAnywhere, Category="Materials")
 	TObjectPtr<UMaterialInterface> SteelMaterial;
 
-	/** Animated portal surface. Parameters: "Color", "Intensity", "Speed" */
+	/** Animated portal surface (opaque unlit). Parameters: "Color", "Intensity", "Phase" (integrated swirl phase) */
 	UPROPERTY(EditAnywhere, Category="Materials")
 	TObjectPtr<UMaterialInterface> PortalMaterial;
+
+	// ---- UI -----------------------------------------------------------------
+
+	/**
+	 *  Real in-engine capture of the main menu view without UI (SourceArt/Captures/MenuBackdrop.png). The main menu
+	 *  shows it while the pipeline warm-up holds the live scene back (about 11-13 s in packaged builds on the target
+	 *  GPU), then cross-fades to the live scene. Optional: without it the menu waits on black as before.
+	 */
+	UPROPERTY(EditAnywhere, Category="UI")
+	TObjectPtr<class UTexture2D> MenuBackdrop;
 
 	// ---- Hero -------------------------------------------------------------
 

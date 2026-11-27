@@ -5,16 +5,22 @@
 #include "NexusGameInstance.h"
 #include "NexusPlayerController.h"
 #include "NexusGradient.h"
+#include "NexusGameData.h"
+#include "NexusWarmupComponent.h"
 #include "Blueprint/WidgetTree.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
+#include "Components/ScaleBox.h"
 #include "Components/VerticalBox.h"
 #include "Components/SizeBox.h"
 #include "Components/WidgetSwitcher.h"
+#include "Engine/Texture2D.h"
+#include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
 
@@ -42,6 +48,8 @@ void UNexusMainMenuWidget::Build()
 {
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>();
 	WidgetTree->RootWidget = Root;
+
+	BuildWarmupBackdrop(Root);   // bottom of the stack, under the shade
 
 	// Left-side readability gradient: dark behind the title and buttons, fading out over the gateway instead of the
 	// hard edge the former flat band drew through the portal
@@ -90,6 +98,81 @@ void UNexusMainMenuWidget::Build()
 	Place(Root, Text(WidgetTree,
 		LOCTEXT("Footer", "Restore three power stations. Evade district security. Open the gateway.\nUnreal Engine 5.8 vertical slice"),
 		13, Color::TextDim, TEXT("Regular")), FAnchors(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(110, -40));
+}
+
+void UNexusMainMenuWidget::BuildWarmupBackdrop(UCanvasPanel* Root)
+{
+	const UNexusGameData* Data = UNexusGameData::Get();
+	APlayerController* PC = GetOwningPlayer();
+	UNexusWarmupComponent* Warmup = PC ? PC->FindComponentByClass<UNexusWarmupComponent>() : nullptr;
+	if (!Data || !Data->MenuBackdrop || !Warmup || Warmup->IsSceneReady())
+	{
+		return;
+	}
+
+	// Framed like the camera: the engine keeps the vertical field of view (AspectRatio_MaintainYFOV), so the 16:9
+	// still is scaled to the screen height. Narrower screens crop its sides; wider ones show the live scene (black
+	// during the warm-up) beside it.
+	BackdropImage = WidgetTree->ConstructWidget<UImage>();
+	BackdropImage->SetBrushFromTexture(Data->MenuBackdrop, true);
+	UScaleBox* Fill = WidgetTree->ConstructWidget<UScaleBox>();
+	Fill->SetStretch(EStretch::ScaleToFitY);
+	Fill->SetContent(BackdropImage);
+	Fill->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UCanvasPanelSlot* FillSlot = Root->AddChildToCanvas(Fill))
+	{
+		FillSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		FillSlot->SetOffsets(FMargin(0.0f));
+	}
+	Backdrop = Fill;
+	BackdropShownAt = FPlatformTime::Seconds();
+
+	Warmup->WhenSceneReady(FSimpleDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (bStarting)
+		{
+			return;   // Start Mission was pressed first: the still keeps fading to black (NativeTick)
+		}
+		// The live view now matches the still (the menu camera holds its start pose until this moment): drop the
+		// warm-up's black camera fade at once and fade the still out instead, a cross-fade without a dip to black
+		if (APlayerController* Owner = GetOwningPlayer(); Owner && Owner->PlayerCameraManager)
+		{
+			Owner->PlayerCameraManager->StopCameraFade();
+		}
+		bBackdropRevealing = true;
+		if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+		{
+			GI->Trace(FString::Printf(TEXT("menu warm-up backdrop shown for %.1f s, cross-fading to the live scene"),
+				FPlatformTime::Seconds() - BackdropShownAt));
+		}
+	}));
+}
+
+void UNexusMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!Backdrop)
+	{
+		return;
+	}
+	if (bStarting)
+	{
+		// Start Mission while the still is up: darken it like the camera fade it covers
+		BackdropBrightness = FMath::Max(0.0f, BackdropBrightness - InDeltaTime / 0.6f);
+		BackdropImage->SetColorAndOpacity(FLinearColor(BackdropBrightness, BackdropBrightness, BackdropBrightness, 1.0f));
+	}
+	else if (bBackdropRevealing)
+	{
+		constexpr float CrossFadeTime = 1.2f;
+		BackdropOpacity = FMath::Max(0.0f, BackdropOpacity - InDeltaTime / CrossFadeTime);
+		Backdrop->SetRenderOpacity(BackdropOpacity);
+		if (BackdropOpacity <= 0.0f)
+		{
+			Backdrop->RemoveFromParent();
+			Backdrop = nullptr;
+			BackdropImage = nullptr;
+		}
+	}
 }
 
 void UNexusMainMenuWidget::ShowMain()

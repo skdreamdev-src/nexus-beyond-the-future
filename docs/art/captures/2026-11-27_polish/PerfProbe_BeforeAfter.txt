@@ -1,0 +1,33 @@
+GPU perf probe, 9 fixed district views, 1280x720, Epic, editor game mode (Nexus.ps1 perfprobe), 2026-11-27 (UTC times).
+Each base value is the mean GPU frame time with everything visible. 'saves' = what hiding that group saves.
+Single values are noisy (about +-0.8 ms); compare the 9-view averages.
+
+== BEFORE (commit 55a690c), 14:00
+NEXUS_PERF_SUMMARY: Shot_01_Arrival base 40.06 ms (drift +1.36) saves: | Towers 2.38 | SpireBeam 0.51 | Backdrop 1.87 | StreetProps 1.04 | HubReactor 1.17 | LampPosts 1.08 | SkyCityFloor 0.05 | AllPhaseC 3.74
+NEXUS_PERF_SUMMARY: Shot_04_Hub base 38.46 ms (drift -0.84) saves: | Towers 0.78 | SpireBeam 0.04 | Backdrop -0.62 | StreetProps -1.31 | HubReactor 0.71 | LampPosts -0.09 | SkyCityFloor 0.40 | AllPhaseC 4.82
+NEXUS_PERF_SUMMARY: Shot_06_Lane base 41.81 ms (drift +2.67) saves: | Towers 4.63 | SpireBeam -0.86 | Backdrop 0.64 | StreetProps -0.48 | HubReactor 0.20 | LampPosts 0.21 | SkyCityFloor 1.06 | AllPhaseC 5.02
+NEXUS_PERF_SUMMARY: Shot_08_Plaza base 36.17 ms (drift -0.28) saves: | Towers 0.99 | SpireBeam -0.14 | Backdrop -0.91 | StreetProps -0.23 | HubReactor -0.33 | LampPosts 0.06 | SkyCityFloor 1.09 | AllPhaseC 2.43
+NEXUS_PERF_SUMMARY: Shot_09_Gateway base 34.64 ms (drift -1.29) saves: | Towers 0.03 | SpireBeam -0.35 | Backdrop -0.27 | StreetProps -0.09 | HubReactor 0.23 | LampPosts -0.20 | SkyCityFloor 1.71 | AllPhaseC 2.52
+NEXUS_PERF_SUMMARY: Shot_10_Vista base 35.90 ms (drift +0.42) saves: | Towers 1.67 | SpireBeam 0.71 | Backdrop 1.16 | StreetProps -0.35 | HubReactor 0.18 | LampPosts 0.52 | SkyCityFloor 2.31 | AllPhaseC 4.22
+NEXUS_PERF_SUMMARY: Shot_11_GatewayStairs base 34.94 ms (drift +0.11) saves: | Towers 0.39 | SpireBeam 0.40 | Backdrop -0.23 | StreetProps 0.41 | HubReactor -0.12 | LampPosts -0.10 | SkyCityFloor 0.41 | AllPhaseC 1.43
+NEXUS_PERF_SUMMARY: Shot_14_ArrivalStreet base 38.20 ms (drift +0.08) saves: | Towers 1.37 | SpireBeam 0.24 | Backdrop 0.49 | StreetProps 0.04 | HubReactor 0.31 | LampPosts 0.34 | SkyCityFloor 1.16 | AllPhaseC 3.09
+NEXUS_PERF_SUMMARY: Shot_17_SpireHalo base 30.24 ms (drift +0.12) saves: | Towers 1.44 | SpireBeam 0.30 | Backdrop -0.13 | StreetProps -0.23 | HubReactor -0.41 | LampPosts -0.02 | SkyCityFloor 1.14 | AllPhaseC 2.90
+NEXUS_PERF_AVERAGE: 9 cameras, base 36.71 ms saves: | Towers 1.52 | SpireBeam 0.09 | Backdrop 0.22 | StreetProps -0.13 | HubReactor 0.22 | LampPosts 0.20 | SkyCityFloor 1.04 | AllPhaseC 3.35
+
+== FINAL build of the polish pass, 16:38
+NEXUS_PERF_SUMMARY: Shot_01_Arrival base 38.99 ms (drift -0.50) saves: | Towers 0.80 | SpireBeam -2.30 | Backdrop -0.52 | StreetProps -1.28 | HubReactor -1.20 | LampPosts -1.56 | SkyCityFloor -0.67 | AllPhaseC 3.37
+NEXUS_PERF_SUMMARY: Shot_04_Hub base 38.07 ms (drift -0.05) saves: | Towers 0.57 | SpireBeam 0.02 | Backdrop 1.39 | StreetProps -0.06 | HubReactor 0.35 | LampPosts 0.21 | SkyCityFloor 1.27 | AllPhaseC 4.15
+NEXUS_PERF_SUMMARY: Shot_06_Lane base 40.88 ms (drift +0.40) saves: | Towers 3.43 | SpireBeam -0.47 | Backdrop 1.42 | StreetProps 0.30 | HubReactor 0.61 | LampPosts 0.22 | SkyCityFloor 1.84 | AllPhaseC 5.91
+NEXUS_PERF_SUMMARY: Shot_08_Plaza base 34.27 ms (drift +0.03) saves: | Towers 0.96 | SpireBeam 0.25 | Backdrop 0.14 | StreetProps 0.15 | HubReactor -0.30 | LampPosts 0.06 | SkyCityFloor 1.09 | AllPhaseC 2.01
+NEXUS_PERF_SUMMARY: Shot_09_Gateway base 34.17 ms (drift +0.17) saves: | Towers 0.08 | SpireBeam 1.02 | Backdrop 0.19 | StreetProps 0.10 | HubReactor -0.05 | LampPosts 0.71 | SkyCityFloor 1.03 | AllPhaseC 1.35
+NEXUS_PERF_SUMMARY: Shot_10_Vista base 35.21 ms (drift +0.26) saves: | Towers 0.65 | SpireBeam 0.05 | Backdrop 0.73 | StreetProps -0.67 | HubReactor -0.80 | LampPosts -0.26 | SkyCityFloor 1.76 | AllPhaseC 4.09
+NEXUS_PERF_SUMMARY: Shot_11_GatewayStairs base 36.06 ms (drift -0.53) saves: | Towers 0.14 | SpireBeam 0.38 | Backdrop 0.07 | StreetProps -0.06 | HubReactor -0.38 | LampPosts -0.32 | SkyCityFloor 0.31 | AllPhaseC 1.20
+NEXUS_PERF_SUMMARY: Shot_14_ArrivalStreet base 38.31 ms (drift +0.58) saves: | Towers 1.42 | SpireBeam 0.31 | Backdrop 0.82 | StreetProps 0.23 | HubReactor 0.23 | LampPosts 0.13 | SkyCityFloor 1.06 | AllPhaseC 3.30
+NEXUS_PERF_SUMMARY: Shot_17_SpireHalo base 30.29 ms (drift -0.05) saves: | Towers 1.21 | SpireBeam 0.11 | Backdrop -0.34 | StreetProps -0.32 | HubReactor -0.12 | LampPosts 0.05 | SkyCityFloor 0.93 | AllPhaseC 2.20
+NEXUS_PERF_AVERAGE: 9 cameras, base 36.25 ms saves: | Towers 1.03 | SpireBeam -0.07 | Backdrop 0.43 | StreetProps -0.18 | HubReactor -0.18 | LampPosts -0.08 | SkyCityFloor 0.96 | AllPhaseC 3.07
+
+== Intermediate builds, for reference
+first iteration (alpha-composite portal, brighter halo band), 15:00:
+  NEXUS_PERF_AVERAGE: 9 cameras, base 36.21 ms saves: | Towers 0.77 | SpireBeam 0.04 | Backdrop 0.47 | StreetProps 0.08 | HubReactor 0.09 | LampPosts -0.08 | SkyCityFloor 1.05 | AllPhaseC 3.36
+after the code and capture review fixes (before the halo panel glow), 15:36:
+  NEXUS_PERF_AVERAGE: 9 cameras, base 36.44 ms saves: | Towers 1.04 | SpireBeam 0.20 | Backdrop 0.62 | StreetProps 0.13 | HubReactor 0.32 | LampPosts 0.37 | SkyCityFloor 1.55 | AllPhaseC 3.42

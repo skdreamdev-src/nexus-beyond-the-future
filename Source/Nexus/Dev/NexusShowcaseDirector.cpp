@@ -43,6 +43,9 @@ void ANexusShowcaseDirector::BeginPlay()
 	bQuitWhenDone = FParse::Param(Cmd, TEXT("NexusShowcaseQuit"));
 	// Packaged builds can need longer on the first camera (shader and pipeline warm-up)
 	FParse::Value(Cmd, TEXT("NexusShowcaseSettle="), SettleTime);
+	// Scene-only captures at a fixed size, independent of the window (e.g. the menu warm-up backdrop, ADR-022):
+	// -NexusShowcaseHighRes=1920x1080 renders each view at that size with HighResShot, which never includes UI
+	FParse::Value(Cmd, TEXT("NexusShowcaseHighRes="), HighResSize);
 
 	for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
 	{
@@ -155,7 +158,14 @@ void ANexusShowcaseDirector::Tick(float DeltaSeconds)
 	{
 		ACameraActor* Cam = Cameras[Index];
 		const FString Tag = Cam->Tags.Num() > 1 ? Cam->Tags[1].ToString() : Cam->GetName();
-		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Showcase_%s.png"), *Tag), bCaptureUI, false);
+		if (!HighResSize.IsEmpty())
+		{
+			PC->ConsoleCommand(FString::Printf(TEXT("HighResShot %s filename=Showcase_%s_HighRes.png"), *HighResSize, *Tag), false);
+		}
+		else
+		{
+			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Showcase_%s.png"), *Tag), bCaptureUI, false);
+		}
 		// Render evidence for packaged-build QA: where the view is, and how many visible primitives the renderer
 		// actually drew in the last half second (0 means the frame shows no scene geometry at all)
 		int32 Visible = 0, Drawn = 0;

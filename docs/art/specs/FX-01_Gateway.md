@@ -67,7 +67,7 @@ Unchanged from version 1:
 |---|---|
 | Block ring | `SM_Gate_Frame`: 20 seeded irregular blocks in `MI_Env_Stone`, ±8° jitter, recessed azure gap lights. Outer Ø about 1380 to 1420 |
 | Inner rim | `SM_Gate_InnerRing`, r 538 |
-| Portal | `SM_Gate_Portal`, r 535 |
+| Portal | `SM_Gate_Portal`, r 535. Version 3 (2026-11-27, ADR-022): opaque unlit vortex of spiral filaments around a deep centre with a small hot core tinted by the state colour, a soft rim and inward-drifting sparks. Its swirl phase is integrated by `ANexusGateway`. Version 2 was additive, so the city showed through it |
 | Threshold platform | `SM_Gate_Base`: 760 × 1400 × 150, white inlay, pylons in stone |
 | Front stairs | `SM_Gate_Stairs`: 5 steps × 60 run plus the platform lip. Visual only; collision is the hidden ramp box `StairsRamp` in `ANexusGateway` |
 | Ring center | 720 |

@@ -31,6 +31,8 @@ public:
 
 	ANexusMenuPlayerController();
 
+	UNexusMainMenuWidget* GetMenuWidget() const { return MenuWidget; }
+
 protected:
 
 	virtual void BeginPlay() override;

@@ -223,6 +223,14 @@ void ANexusGateway::Tick(float DeltaSeconds)
 		TickEnding(DeltaSeconds);
 		break;
 	}
+
+	// The swirl's phase integrates its speed. A phase of Time x Speed (portal v2) jumped while the speed ramped up
+	// during the unlock, by an amount that grew with the time already spent in the level.
+	PortalPhase += PortalSpeed * DeltaSeconds;
+	if (PortalMaterial)
+	{
+		PortalMaterial->SetScalarParameterValue(TEXT("Phase"), PortalPhase);
+	}
 }
 
 void ANexusGateway::TickUnlock(float DeltaSeconds)
@@ -257,11 +265,11 @@ void ANexusGateway::TickUnlock(float DeltaSeconds)
 void ANexusGateway::ApplyPower(float Alpha, float Boost)
 {
 	const FLinearColor Color = FLinearColor::LerpUsingHSV(LockedColor, OpenColor, Alpha);
+	PortalSpeed = FMath::Lerp(0.05f, 0.6f, Alpha);   // swirl speed; Tick integrates it into the portal's Phase
 	if (PortalMaterial)
 	{
 		PortalMaterial->SetVectorParameterValue(TEXT("Color"), Color);
 		PortalMaterial->SetScalarParameterValue(TEXT("Intensity"), FMath::Lerp(0.2f, 3.2f, Alpha) * Boost);
-		PortalMaterial->SetScalarParameterValue(TEXT("Speed"), FMath::Lerp(0.05f, 0.6f, Alpha));
 	}
 	NexusVisuals::SetEnergy(BeaconMaterial, Color, FMath::Lerp(1.5f, 25.0f, Alpha) * Boost);
 	NexusVisuals::SetEnergy(InnerRingMaterial, Color, FMath::Lerp(1.0f, 12.0f, Alpha) * Boost);

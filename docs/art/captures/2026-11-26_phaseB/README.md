@@ -9,6 +9,14 @@ Real in-engine renders from UE 5.8.3 (`Nexus.ps1 showcase`, map `L_Showcase`) on
 | Security drone | `Drone_Front`, `Drone_Side`, `Drone_ThreeQuarter` | [EN-01](../../specs/EN-01_SecurityDrone.md) |
 | In game | `InGame_HeroLane` (rendered autopilot, baked lighting) | — |
 
+**Update (2026-11-27):** two content-build bugs gave some drone parts the wrong material in these images (ADR-022):
+- the lens lip ring and the equator seam rendered in graphite instead of steel;
+- the rotor's inner ring rendered white instead of graphite;
+- the white arm caps had graphite chamfers;
+- the graphite rotor hub had white chamfers.
+
+The hero and the robot were not affected. Refreshed drone turnarounds: [captures/2026-11-27_polish](../2026-11-27_polish/README.md).
+
 ## How they are built
 All three are procedural (route R1). Rigid armor pieces made with Geometry Script are attached per bone to the UE5 mannequin, so every template animation works unchanged. The drone is a rigid assembly animated in code.
 
