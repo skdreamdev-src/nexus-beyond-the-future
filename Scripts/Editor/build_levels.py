@@ -38,7 +38,7 @@ def color(r, g, b, a=1.0):
 
 
 def mesh(name):
-    for folder in ("/Environment/Modular/", "/Environment/Street/", "/Environment/Skyline/", "/Environment/Gateway/", "/Interactables/"):
+    for folder in ("/Environment/Modular/", "/Environment/Street/", "/Environment/Skyline/", "/Environment/Gateway/", "/Interactables/", "/Environment/Industrial/"):
         path = ROOT + folder + name
         if EAL.does_asset_exist(path):
             return unreal.load_asset(path)
@@ -146,17 +146,30 @@ def save_map(world, path):
 
 # =================================================================== shared environment
 
-def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIONARY, sky_center=(7000, 0, 0), planet=True):
+def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIONARY, sky_center=(7000, 0, 0), planet=True,
+               moon_rot=(-34, 205, 0), moon_rgb=(0.55, 0.70, 1.0), fog_rgb=((0.035, 0.07, 0.13), (0.12, 0.18, 0.3)),
+               planet_offset=(253000, -90000, 120000), planet_rot=(10, 30, 0), sun_dir=(-0.42, 0.89, 0.15)):
+    """Sky, moon, sky light, height fog and post-process. Campaign sectors (ADR-024) pass their own moon and fog.
+    The dome and the planet follow the camera at a fixed offset (ANexusSkyAnchor, ADR-025): planet_offset is the
+    planet's place relative to the sky centre, i.e. its direction and distance as seen from anywhere in the level."""
     # Sky dome, planet and distant city lights are movable so Lightmass ignores them
-    L.mesh("SM_SkyDome", sky_center, folder="Sky", label="SkyDome", mobility=MOVABLE, collide=False, shadow=False)
+    dome = L.mesh("SM_SkyDome", sky_center, folder="Sky", label="SkyDome", mobility=MOVABLE, collide=False, shadow=False)
+    followers = [dome]
+    planet_actor = None
     if planet:
-        L.mesh("SM_Planet", (260000, -90000, 120000), rot=(10, 30, 0), folder="Sky", label="Planet", mobility=MOVABLE, collide=False, shadow=False)
+        ploc = (sky_center[0] + planet_offset[0], sky_center[1] + planet_offset[1], sky_center[2] + planet_offset[2])
+        planet_actor = L.mesh("SM_Planet", ploc, rot=planet_rot, folder="Sky", label="Planet", mobility=MOVABLE, collide=False, shadow=False)
+        # The anchor moves the planet every frame: large bounds keep it from being culled at the dome's edge
+        planet_actor.static_mesh_component.set_editor_property("bounds_scale", 4.0)
+        followers.append(planet_actor)
+    L.actor(unreal.NexusSkyAnchor, sky_center, folder="Sky", label="SkyAnchor", followers=followers, planet=planet_actor,
+            sun_direction=V(*sun_dir))
 
-    moon = L.actor(unreal.DirectionalLight, (0, 0, 2000), (-34, 205, 0), folder="Lighting", label="MoonLight")
+    moon = L.actor(unreal.DirectionalLight, (sky_center[0], sky_center[1], 2000), moon_rot, folder="Lighting", label="MoonLight")
     mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
     mc.set_mobility(lights_mobility)
     mc.set_intensity(2.2 * night_intensity)
-    mc.set_light_color(color(0.55, 0.70, 1.0))
+    mc.set_light_color(color(*moon_rgb))
     mc.set_editor_property("dynamic_shadow_distance_stationary_light", 4500.0)
     mc.set_editor_property("dynamic_shadow_distance_movable_light", 6000.0)
 
@@ -173,8 +186,8 @@ def atmosphere(L, night_intensity=1.0, fog_density=0.025, lights_mobility=STATIO
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     fc.set_editor_property("fog_density", fog_density)
     fc.set_editor_property("fog_height_falloff", 0.08)
-    fc.set_editor_property("fog_inscattering_luminance", color(0.035, 0.07, 0.13))
-    fc.set_editor_property("directional_inscattering_luminance", color(0.12, 0.18, 0.3))
+    fc.set_editor_property("fog_inscattering_luminance", color(*fog_rgb[0]))
+    fc.set_editor_property("directional_inscattering_luminance", color(*fog_rgb[1]))
     fc.set_editor_property("directional_inscattering_exponent", 6.0)
     fc.set_editor_property("start_distance", 400.0)
 
@@ -820,12 +833,25 @@ def build_pose_stage():
 
 
 def main():
+    """NEXUS_LEVELS (environment) picks the maps: "all" (default), or a comma list of map names such as
+    "L_FoundryYards,L_NexusCore". Each rebuilt map loses its bake, so building only what changed saves re-bakes."""
+    import os
+    import sys
+    import types
     if not EAL.does_directory_exist(MAPS):
         EAL.make_directory(MAPS)
-    build_showcase()
-    build_pose_stage()
-    build_menu()
-    build_district()
+    wanted = [w.strip() for w in os.environ.get("NEXUS_LEVELS", "all").split(",") if w.strip()]
+    every = "all" in wanted
+    for name, fn in (("L_Showcase", build_showcase), ("L_PoseStage", build_pose_stage), ("L_MainMenu", build_menu),
+                     ("L_ResearchDistrict", build_district)):
+        if every or name in wanted:
+            fn()
+    here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(unreal.Paths.project_dir(), "Scripts", "Editor")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import campaign_levels
+    sectors = list(campaign_levels.SECTORS) if every else [w for w in wanted if w in campaign_levels.SECTORS]
+    campaign_levels.build(types.SimpleNamespace(**globals()), sectors)
     log("DONE")
 
 

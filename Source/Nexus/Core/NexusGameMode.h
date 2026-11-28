@@ -10,7 +10,7 @@
 class UAudioComponent;
 
 /**
- *  Mission game mode for L_ResearchDistrict: spawns the hero (class from Project Settings > NEXUS),
+ *  Mission game mode for every campaign level (ADR-024): spawns the hero (class from Project Settings > NEXUS),
  *  announces progress, tracks end-screen stats and completes the mission exactly once.
  */
 UCLASS()

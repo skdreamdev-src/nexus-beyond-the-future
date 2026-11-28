@@ -19,11 +19,50 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "Engine/World.h"
 
 const FString UNexusGameInstance::SettingsSlot = TEXT("NexusSettings");
 
 void UNexusGameInstance::Init()
 {
+	const TCHAR* Cmd = FCommandLine::Get();
+	FString UIFlow;
+	const bool bUIFlow = FParse::Value(Cmd, TEXT("NexusUIFlow="), UIFlow);
+
+	// Campaign (ADR-024), set up before Super::Init: that call initialises the game instance subsystems, and the UI
+	// flow QA builds its step lists from the level count there (code review: with the list still empty, the replay
+	// flow was built for a one-level game and failed on the sector-cleared screen)
+	const UNexusDeveloperSettings* Settings = GetDefault<UNexusDeveloperSettings>();
+	Levels = Settings->CampaignLevels;
+	Levels.RemoveAll([](const FNexusCampaignLevel& L) { return L.Map.IsNull(); });
+	if (Levels.Num() == 0 && !Settings->GameplayMap.IsNull())
+	{
+		FNexusCampaignLevel Single;
+		Single.Map = Settings->GameplayMap;
+		Single.Title = TEXT("Research District");
+		Single.Intro = TEXT("Power grid offline. Security system still active.");
+		Levels.Add(Single);
+	}
+	int32 StartLevel1Based = 0;
+	if (FParse::Value(Cmd, TEXT("NexusStartLevel="), StartLevel1Based) && StartLevel1Based >= 1)
+	{
+		StartLevelOverride = StartLevel1Based - 1;
+	}
+	// QA runs keep their own progress and start from none, so automated runs never touch a player's campaign and every
+	// run sees the menu a new player sees (code review: progress left by earlier runs made CONTINUE the focused button
+	// in captures while the autopilot pressed NEW GAME)
+	if (bUIFlow || FParse::Param(Cmd, TEXT("NexusAutopilot")) || FParse::Param(Cmd, TEXT("NexusGameplayQA")))
+	{
+		ProgressSlot = TEXT("NexusProgress_QA");
+		Progress = Cast<UNexusProgressSave>(UGameplayStatics::CreateSaveGameObject(UNexusProgressSave::StaticClass()));
+		SaveProgress();
+	}
+	else
+	{
+		LoadProgress();
+	}
+
 	Super::Init();
 
 	GameData = const_cast<UNexusGameData*>(UNexusGameData::Get());
@@ -32,9 +71,7 @@ void UNexusGameInstance::Init()
 
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UNexusGameInstance::HandlePostLoadMap);
 
-	const TCHAR* Cmd = FCommandLine::Get();
-	FString UIFlow;
-	bTrace = FParse::Param(Cmd, TEXT("NexusTrace")) || FParse::Param(Cmd, TEXT("NexusAutopilot")) || FParse::Value(Cmd, TEXT("NexusUIFlow="), UIFlow);
+	bTrace = FParse::Param(Cmd, TEXT("NexusTrace")) || FParse::Param(Cmd, TEXT("NexusAutopilot")) || bUIFlow;
 	if (bTrace)
 	{
 		TracePath = FPaths::ProjectSavedDir() / TEXT("Autopilot/BootTrace.txt");
@@ -76,15 +113,212 @@ UNexusGameInstance* UNexusGameInstance::Get(const UObject* WorldContextObject)
 
 void UNexusGameInstance::StartMission()
 {
-	const UNexusDeveloperSettings* Settings = GetDefault<UNexusDeveloperSettings>();
-	if (Settings->GameplayMap.IsNull())
+	const int32 First = Levels.IsValidIndex(StartLevelOverride) ? StartLevelOverride : 0;
+	OpenCampaignLevel(First, /*bNewRun*/ true, TEXT("new game"));
+}
+
+void UNexusGameInstance::StartLevel(int32 Index)
+{
+	if (!Levels.IsValidIndex(Index) || Index > GetHighestUnlocked())
 	{
-		UE_LOG(LogNexus, Error, TEXT("GameplayMap is not configured."));
+		UE_LOG(LogNexus, Warning, TEXT("StartLevel(%d) refused: %d levels, highest unlocked %d"), Index, Levels.Num(), GetHighestUnlocked());
 		return;
 	}
-	UE_LOG(LogNexus, Log, TEXT("Starting mission: %s"), *Settings->GameplayMap.ToString());
-	Trace(TEXT("StartMission requested"));
-	UGameplayStatics::OpenLevelBySoftObjectPtr(this, Settings->GameplayMap);
+	OpenCampaignLevel(Index, /*bNewRun*/ true, TEXT("sector select"));
+}
+
+void UNexusGameInstance::ContinueCampaign()
+{
+	OpenCampaignLevel(GetContinueLevel(), /*bNewRun*/ true, TEXT("continue"));
+}
+
+void UNexusGameInstance::RestartLevel()
+{
+	const int32 Index = Levels.IsValidIndex(CurrentLevelIndex) ? CurrentLevelIndex : 0;
+	// A replay replaces the level's earlier result in this run, so totals never count a level twice
+	for (int32 i = RunLevelIndices.Num() - 1; i >= 0; --i)
+	{
+		if (RunLevelIndices[i] == Index)
+		{
+			RunLevelIndices.RemoveAt(i);
+			RunStats.RemoveAt(i);
+		}
+	}
+	OpenCampaignLevel(Index, /*bNewRun*/ false, TEXT("restart"));
+}
+
+void UNexusGameInstance::AdvanceToNextLevel()
+{
+	const int32 Next = CurrentLevelIndex + 1;
+	if (!Levels.IsValidIndex(Next))
+	{
+		UE_LOG(LogNexus, Warning, TEXT("AdvanceToNextLevel: level %d is the last; returning to the menu"), CurrentLevelIndex);
+		ReturnToMainMenu();
+		return;
+	}
+	OpenCampaignLevel(Next, /*bNewRun*/ false, TEXT("next sector"));
+}
+
+void UNexusGameInstance::OpenCampaignLevel(int32 Index, bool bNewRun, const TCHAR* Why)
+{
+	if (!Levels.IsValidIndex(Index) || Levels[Index].Map.IsNull())
+	{
+		UE_LOG(LogNexus, Error, TEXT("Campaign level %d is not configured (%d levels)."), Index, Levels.Num());
+		return;
+	}
+	if (bNewRun)
+	{
+		RunStats.Reset();
+		RunLevelIndices.Reset();
+	}
+	if (Progress && Progress->ContinueLevel != Index && Index > 0)
+	{
+		Progress->ContinueLevel = Index;   // CONTINUE resumes the level the player last entered
+		SaveProgress();
+	}
+	UE_LOG(LogNexus, Log, TEXT("Opening level %d/%d (%s): %s"), Index + 1, Levels.Num(), Why, *Levels[Index].Map.ToString());
+	Trace(FString::Printf(TEXT("open level %d/%d (%s): %s"), Index + 1, Levels.Num(), Why, *Levels[Index].Map.ToString()));
+	UGameplayStatics::OpenLevelBySoftObjectPtr(this, Levels[Index].Map);
+}
+
+int32 UNexusGameInstance::FindLevelIndex(const UWorld* World) const
+{
+	if (!World)
+	{
+		return INDEX_NONE;
+	}
+	// The loaded world's package carries a PIE prefix in the editor (UEDPIE_0_L_X); compare short map names
+	const FString Loaded = UWorld::RemovePIEPrefix(FPackageName::GetShortName(World->GetOutermost()->GetName()));
+	for (int32 i = 0; i < Levels.Num(); ++i)
+	{
+		if (FPackageName::GetShortName(Levels[i].Map.ToSoftObjectPath().GetLongPackageName()) == Loaded)
+		{
+			return i;
+		}
+	}
+	return INDEX_NONE;
+}
+
+FNexusLevelResult UNexusGameInstance::RecordLevelComplete(const FNexusMissionStats& Stats)
+{
+	FNexusLevelResult Result;
+	Result.Stats = Stats;
+	Result.LevelIndex = FMath::Max(CurrentLevelIndex, 0);
+	Result.LevelCount = FMath::Max(Levels.Num(), 1);
+	Result.bFinal = IsFinalLevel();
+	if (const FNexusCampaignLevel* Level = GetCurrentLevel())
+	{
+		Result.LevelTitle = Level->Title;
+	}
+	if (!Result.bFinal && Levels.IsValidIndex(CurrentLevelIndex + 1))
+	{
+		Result.NextTitle = Levels[CurrentLevelIndex + 1].Title;
+	}
+
+	if (!bLevelRecorded)
+	{
+		bLevelRecorded = true;
+		RunStats.Add(Stats);
+		RunLevelIndices.Add(Result.LevelIndex);
+
+		if (Progress && Levels.IsValidIndex(CurrentLevelIndex))
+		{
+			if (Progress->BestTimes.Num() < Levels.Num())
+			{
+				Progress->BestTimes.SetNumZeroed(Levels.Num());
+			}
+			float& Best = Progress->BestTimes[CurrentLevelIndex];
+			if (Stats.NodesTotal > 0 && Stats.NodesActivated >= Stats.NodesTotal && (Best <= 0.0f || Stats.ElapsedSeconds < Best))
+			{
+				Result.bNewBestTime = Best > 0.0f;
+				Best = Stats.ElapsedSeconds;
+			}
+			const int32 Next = FMath::Min(CurrentLevelIndex + 1, Levels.Num() - 1);
+			Progress->HighestUnlocked = FMath::Max(Progress->HighestUnlocked, Next);
+			Progress->ContinueLevel = Result.bFinal ? 0 : Next;
+			Progress->bCampaignComplete |= Result.bFinal;
+			SaveProgress();
+		}
+		Trace(FString::Printf(TEXT("level %d/%d complete in %.1f s (%s)"), Result.LevelIndex + 1, Result.LevelCount, Stats.ElapsedSeconds,
+			Result.bFinal ? TEXT("campaign end") : TEXT("next sector unlocked")));
+	}
+
+	for (const FNexusMissionStats& S : RunStats)
+	{
+		Result.RunTotals.ElapsedSeconds += S.ElapsedSeconds;
+		Result.RunTotals.NodesActivated += S.NodesActivated;
+		Result.RunTotals.NodesTotal += S.NodesTotal;
+		Result.RunTotals.EnemiesDisabled += S.EnemiesDisabled;
+		Result.RunTotals.LogsFound += S.LogsFound;
+		Result.RunTotals.LogsTotal += S.LogsTotal;
+		Result.RunTotals.Respawns += S.Respawns;
+	}
+	Result.LevelsPlayed = FMath::Max(RunStats.Num(), 1);
+	return Result;
+}
+
+void UNexusGameInstance::NotifyLevelStarted(const UWorld* World)
+{
+	const int32 Found = FindLevelIndex(World);
+	if (Found != CurrentLevelIndex)
+	{
+		CurrentLevelIndex = Found;
+		bLevelRecorded = false;
+	}
+}
+
+bool UNexusGameInstance::HasProgress() const
+{
+	return Progress && (Progress->HighestUnlocked > 0 || Progress->ContinueLevel > 0 || Progress->bCampaignComplete);
+}
+
+int32 UNexusGameInstance::GetHighestUnlocked() const
+{
+	return Progress ? FMath::Clamp(Progress->HighestUnlocked, 0, FMath::Max(Levels.Num() - 1, 0)) : 0;
+}
+
+int32 UNexusGameInstance::GetContinueLevel() const
+{
+	return Progress ? FMath::Clamp(Progress->ContinueLevel, 0, GetHighestUnlocked()) : 0;
+}
+
+float UNexusGameInstance::GetBestTime(int32 Index) const
+{
+	return Progress && Progress->BestTimes.IsValidIndex(Index) ? Progress->BestTimes[Index] : 0.0f;
+}
+
+bool UNexusGameInstance::IsCampaignComplete() const
+{
+	return Progress && Progress->bCampaignComplete;
+}
+
+void UNexusGameInstance::ResetProgress()
+{
+	Progress = Cast<UNexusProgressSave>(UGameplayStatics::CreateSaveGameObject(UNexusProgressSave::StaticClass()));
+	SaveProgress();
+	Trace(TEXT("progress reset"));
+}
+
+void UNexusGameInstance::LoadProgress()
+{
+	if (UGameplayStatics::DoesSaveGameExist(ProgressSlot, 0))
+	{
+		Progress = Cast<UNexusProgressSave>(UGameplayStatics::LoadGameFromSlot(ProgressSlot, 0));
+	}
+	if (!Progress)
+	{
+		Progress = Cast<UNexusProgressSave>(UGameplayStatics::CreateSaveGameObject(UNexusProgressSave::StaticClass()));
+	}
+	UE_LOG(LogNexus, Log, TEXT("Progress (%s): highest unlocked %d, continue %d, campaign complete %d"), *ProgressSlot,
+		Progress ? Progress->HighestUnlocked : 0, Progress ? Progress->ContinueLevel : 0, Progress && Progress->bCampaignComplete ? 1 : 0);
+}
+
+void UNexusGameInstance::SaveProgress() const
+{
+	if (Progress && !UGameplayStatics::SaveGameToSlot(Progress, ProgressSlot, 0))
+	{
+		UE_LOG(LogNexus, Warning, TEXT("Failed to save progress to slot %s"), *ProgressSlot);
+	}
 }
 
 void UNexusGameInstance::ReturnToMainMenu()
@@ -205,7 +439,10 @@ void UNexusGameInstance::SavePlayerSettings() const
 
 void UNexusGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
 {
-	Trace(FString::Printf(TEXT("loaded map %s (URL %s)"), LoadedWorld ? *LoadedWorld->GetMapName() : TEXT("none"),
-		LoadedWorld ? *LoadedWorld->URL.ToString() : TEXT("")));
+	const int32 Found = FindLevelIndex(LoadedWorld);
+	CurrentLevelIndex = Found;
+	bLevelRecorded = false;
+	Trace(FString::Printf(TEXT("loaded map %s (URL %s), campaign level %d/%d"), LoadedWorld ? *LoadedWorld->GetMapName() : TEXT("none"),
+		LoadedWorld ? *LoadedWorld->URL.ToString() : TEXT(""), Found == INDEX_NONE ? 0 : Found + 1, Levels.Num()));
 	ApplyAudioSettings();
 }

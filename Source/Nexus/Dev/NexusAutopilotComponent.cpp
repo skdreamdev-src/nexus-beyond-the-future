@@ -16,6 +16,7 @@
 #include "EngineUtils.h"
 #include "NexusWarmupComponent.h"
 #include "NexusGameInstance.h"
+#include "NexusPlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
@@ -54,6 +55,7 @@ void UNexusAutopilotComponent::BeginPlay()
 	bQuitWhenDone = FParse::Param(Cmd, TEXT("NexusAutopilotQuit"));
 	FParse::Value(Cmd, TEXT("NexusAutopilotShots="), ShotInterval);
 	bCinematic = FParse::Param(Cmd, TEXT("NexusAutopilotCinematic"));
+	bCampaign = FParse::Param(Cmd, TEXT("NexusAutopilotCampaign"));
 	FParse::Value(Cmd, TEXT("NexusAutopilotQuitDelay="), QuitDelay);
 	FString PhotoSize;
 	if (FParse::Value(Cmd, TEXT("NexusPhotos="), PhotoSize) && GetOwner())
@@ -476,7 +478,7 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	}
 }
 
-void UNexusAutopilotComponent::NotifyEndScreenShown(const FNexusMissionStats& Stats)
+void UNexusAutopilotComponent::NotifyEndScreenShown(const FNexusLevelResult& Result)
 {
 	if (!bEnabled || Step == EStep::Done)
 	{
@@ -488,9 +490,89 @@ void UNexusAutopilotComponent::NotifyEndScreenShown(const FNexusMissionStats& St
 	{
 		TakeScreenshot(TEXT("endscreen"));
 	}), 1.5f, false);
+
+	const FNexusMissionStats& Stats = Result.Stats;
 	const bool bAllNodes = Stats.NodesTotal > 0 && Stats.NodesActivated == Stats.NodesTotal;
+	const FString LevelLine = FString::Printf(TEXT("level %d/%d %s: %s in %.1f s game time, nodes %d/%d, logs %d/%d, %.2f fps"),
+		Result.LevelIndex + 1, Result.LevelCount, *GetNameSafe(GetWorld()), bAllNodes ? TEXT("PASS") : TEXT("FAIL"), Stats.ElapsedSeconds,
+		Stats.NodesActivated, Stats.NodesTotal, Stats.LogsFound, Stats.LogsTotal, AverageFps());
+
+	if (bCampaign && !Result.bFinal && bAllNodes && StopAfterNodes <= 0)
+	{
+		// Campaign run: keep this level's verdict and go on through NEXT SECTOR, the button a player would press
+		Step = EStep::Done;
+		UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT LEVEL: %s"), *LevelLine);
+		if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+		{
+			GI->AutopilotLevelLines.Add(LevelLine);
+			GI->Trace(FString::Printf(TEXT("autopilot %s; pressing NEXT SECTOR"), *LevelLine));
+		}
+		WriteReport(TEXT("LEVEL_PASS"), LevelLine, FString::Printf(TEXT("AutopilotResult_Level%d.txt"), Result.LevelIndex + 1));
+		const int32 NextLevel = Result.LevelIndex + 2;
+		FTimerHandle NextHandle;
+		GetWorld()->GetTimerManager().SetTimer(NextHandle, FTimerDelegate::CreateWeakLambda(this, [this, NextLevel]()
+		{
+			ANexusPlayerController* PC = Cast<ANexusPlayerController>(GetOwner());
+			if (!PC || !PC->PressEndScreenPrimary())
+			{
+				Finish(false, TEXT("campaign: NEXT SECTOR could not be pressed"));
+				return;
+			}
+			// The map load replaces this world and its timers; if this one still fires, the next sector never opened
+			// (code review: a failed travel fell back to the menu and the run replayed sector 1 forever)
+			FTimerHandle WatchHandle;
+			GetWorld()->GetTimerManager().SetTimer(WatchHandle, FTimerDelegate::CreateWeakLambda(this, [this, NextLevel]()
+			{
+				Finish(false, FString::Printf(TEXT("campaign: NEXT SECTOR did not open level %d within 120 s"), NextLevel));
+			}), 120.0f, false);
+		}), 3.0f, false);
+		return;
+	}
+
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->AutopilotLevelLines.Add(LevelLine);
+	}
+	if (bCampaign)
+	{
+		const FNexusMissionStats& T = Result.RunTotals;
+		const bool bRunAllNodes = T.NodesTotal > 0 && T.NodesActivated == T.NodesTotal;
+		Finish(bAllNodes && bRunAllNodes && Result.bFinal, FString::Printf(TEXT("campaign end screen shown after %d levels; run nodes %d/%d, logs %d/%d, run time %.1fs%s"),
+			Result.LevelsPlayed, T.NodesActivated, T.NodesTotal, T.LogsFound, T.LogsTotal, T.ElapsedSeconds,
+			Result.bFinal ? TEXT("") : TEXT(" (stopped before the last level)")));
+		return;
+	}
 	Finish(bAllNodes, FString::Printf(TEXT("end screen shown; nodes %d/%d, logs %d/%d, mission time %.1fs"),
 		Stats.NodesActivated, Stats.NodesTotal, Stats.LogsFound, Stats.LogsTotal, Stats.ElapsedSeconds));
+}
+
+double UNexusAutopilotComponent::AverageFps() const
+{
+	const double RealSeconds = FirstTickTime > 0.0 ? FPlatformTime::Seconds() - FirstTickTime : 0.0;
+	return RealSeconds > 0.0 ? Frames / RealSeconds : 0.0;
+}
+
+void UNexusAutopilotComponent::WriteReport(const TCHAR* Verdict, const FString& Reason, const FString& FileName) const
+{
+	// The verdict as a file, because Shipping builds write no log
+	const UNexusWarmupComponent* Warmup = GetOwner() ? GetOwner()->FindComponentByClass<UNexusWarmupComponent>() : nullptr;
+	const double RealSeconds = FirstTickTime > 0.0 ? FPlatformTime::Seconds() - FirstTickTime : 0.0;
+	FString Report = FString::Printf(TEXT(
+		"result=%s\nreason=%s\nbuild=%s\nmap=%s\nprocess_seconds_at_level_begin_play=%.1f\nwarmup_seconds=%.1f\nwarmup_peak_pipeline_requests=%u\n"
+		"warmup_timed_out=%d\nprocess_seconds_at_first_autopilot_tick=%.1f\nmission_game_seconds=%.1f\nrun_real_seconds=%.1f\nframes=%d\naverage_fps=%.2f\n"),
+		Verdict, *Reason, LexToString(FApp::GetBuildConfiguration()), *GetNameSafe(GetWorld()), ProcessSecondsAtBeginPlay,
+		Warmup ? Warmup->GetWarmupSeconds() : 0.0f, Warmup ? Warmup->GetPeakRequests() : 0u, Warmup && Warmup->TimedOut() ? 1 : 0,
+		FirstTickTime > 0.0 ? FirstTickTime - GStartTime : 0.0, TotalTime, RealSeconds, Frames, RealSeconds > 0.0 ? Frames / RealSeconds : 0.0);
+	if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this); GI && bCampaign)
+	{
+		for (int32 i = 0; i < GI->AutopilotLevelLines.Num(); ++i)
+		{
+			Report += FString::Printf(TEXT("campaign_level_%d=%s\n"), i + 1, *GI->AutopilotLevelLines[i]);
+		}
+	}
+	const FString ReportPath = FPaths::ProjectSavedDir() / TEXT("Autopilot") / FileName;
+	FFileHelper::SaveStringToFile(Report, *ReportPath);
+	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT report written to %s"), *ReportPath);
 }
 
 void UNexusAutopilotComponent::Finish(bool bPass, const FString& Reason)
@@ -502,18 +584,7 @@ void UNexusAutopilotComponent::Finish(bool bPass, const FString& Reason)
 	}
 	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT RESULT: %s after %.1fs - %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), TotalTime, *Reason);
 
-	// The same verdict as a file, because Shipping builds write no log
-	const UNexusWarmupComponent* Warmup = GetOwner() ? GetOwner()->FindComponentByClass<UNexusWarmupComponent>() : nullptr;
-	const double RealSeconds = FirstTickTime > 0.0 ? FPlatformTime::Seconds() - FirstTickTime : 0.0;
-	const FString Report = FString::Printf(TEXT(
-		"result=%s\nreason=%s\nbuild=%s\nprocess_seconds_at_level_begin_play=%.1f\nwarmup_seconds=%.1f\nwarmup_peak_pipeline_requests=%u\n"
-		"warmup_timed_out=%d\nprocess_seconds_at_first_autopilot_tick=%.1f\nmission_game_seconds=%.1f\nrun_real_seconds=%.1f\nframes=%d\naverage_fps=%.2f\n"),
-		bPass ? TEXT("PASS") : TEXT("FAIL"), *Reason, LexToString(FApp::GetBuildConfiguration()), ProcessSecondsAtBeginPlay,
-		Warmup ? Warmup->GetWarmupSeconds() : 0.0f, Warmup ? Warmup->GetPeakRequests() : 0u, Warmup && Warmup->TimedOut() ? 1 : 0,
-		FirstTickTime > 0.0 ? FirstTickTime - GStartTime : 0.0, TotalTime, RealSeconds, Frames, RealSeconds > 0.0 ? Frames / RealSeconds : 0.0);
-	const FString ReportPath = FPaths::ProjectSavedDir() / TEXT("Autopilot/AutopilotResult.txt");
-	FFileHelper::SaveStringToFile(Report, *ReportPath);
-	UE_LOG(LogNexus, Display, TEXT("NEXUS_AUTOPILOT report written to %s"), *ReportPath);
+	WriteReport(bPass ? TEXT("PASS") : TEXT("FAIL"), Reason, TEXT("AutopilotResult.txt"));
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
 		GI->Trace(FString::Printf(TEXT("autopilot %s: %s"), bPass ? TEXT("PASS") : TEXT("FAIL"), *Reason));
@@ -534,7 +605,9 @@ void UNexusAutopilotComponent::TakeScreenshot(const TCHAR* Tag)
 	{
 		return;
 	}
-	const FString Name = FString::Printf(TEXT("Autopilot_%03d_%s.png"), ShotIndex++, Tag);
+	const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+	const int32 Level = GI && GI->GetCurrentLevelIndex() != INDEX_NONE ? GI->GetCurrentLevelIndex() + 1 : 0;
+	const FString Name = FString::Printf(TEXT("Autopilot_L%d_%03d_%s.png"), Level, ShotIndex++, Tag);
 	FScreenshotRequest::RequestScreenshot(Name, true, false);
 }
 

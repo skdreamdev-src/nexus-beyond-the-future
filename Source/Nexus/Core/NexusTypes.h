@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "NexusTypes.generated.h"
 
+class UWorld;
+
 /** States of the shared security AI state machine (drone and combat robot) */
 UENUM(BlueprintType)
 enum class ENexusAIState : uint8
@@ -83,6 +85,72 @@ struct FNexusMissionStats
 
 	UPROPERTY(BlueprintReadOnly, Category="Stats")
 	int32 Respawns = 0;
+};
+
+/**
+ *  One level of the campaign (ADR-024). The list lives in Project Settings > NEXUS (DefaultGame.ini), so the menu's
+ *  sector select can show every level without loading it. Titles are plain strings: the game is not localised.
+ */
+USTRUCT(BlueprintType)
+struct FNexusCampaignLevel
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	TSoftObjectPtr<UWorld> Map;
+
+	/** Shown on the HUD, the intro banner, the loading card and the sector select ("Research District") */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	FString Title;
+
+	/** Intro banner subtitle when the level starts */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	FString Intro;
+
+	/** One line for the sector select and the loading card */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	FString Summary;
+};
+
+/** What the player controller shows when a level's gateway ending finishes */
+USTRUCT(BlueprintType)
+struct FNexusLevelResult
+{
+	GENERATED_BODY()
+
+	/** This level's stats */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	FNexusMissionStats Stats;
+
+	/** Sum over the levels played in this run (used on the final screen) */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	FNexusMissionStats RunTotals;
+
+	/** Levels played in this run, including this one */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	int32 LevelsPlayed = 1;
+
+	/** 0-based index of the level just finished, and the campaign length */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	int32 LevelIndex = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	int32 LevelCount = 1;
+
+	/** True when this was the last level: the campaign ending, not a sector-cleared screen */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	bool bFinal = true;
+
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	FString LevelTitle;
+
+	/** Title of the level that NEXT SECTOR opens (empty when final) */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	FString NextTitle;
+
+	/** True when this run beat the stored best time for the level */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	bool bNewBestTime = false;
 };
 
 /**

@@ -29,8 +29,12 @@ public:
 
 	UNexusAutopilotComponent();
 
-	/** The player controller calls this when the end screen appears */
-	void NotifyEndScreenShown(const FNexusMissionStats& Stats);
+	/**
+	 *  The player controller calls this when a level's end screen appears. On the last level (or without
+	 *  -NexusAutopilotCampaign) this is the verdict; otherwise the level's result is written and the run presses
+	 *  NEXT SECTOR and carries on in the next map (ADR-024).
+	 */
+	void NotifyEndScreenShown(const FNexusLevelResult& Result);
 
 	bool IsActive() const { return bEnabled; }
 
@@ -52,6 +56,9 @@ private:
 	void BuildPlan();
 	void StartNextTarget();
 	void Finish(bool bPass, const FString& Reason);
+	/** Writes Saved/Autopilot/<FileName> (Shipping has no log); campaign runs append each level's line */
+	void WriteReport(const TCHAR* Verdict, const FString& Reason, const FString& FileName) const;
+	double AverageFps() const;
 	void TakeScreenshot(const TCHAR* Tag);
 	/** Turns the camera towards Desired: at once in test runs, eased in cinematic runs */
 	void AimCamera(APlayerController* PC, const FRotator& Desired, float DeltaTime, float Speed);
@@ -63,6 +70,8 @@ private:
 	bool bEnabled = false;
 	bool bQuitWhenDone = false;
 	bool bCinematic = false;
+	/** -NexusAutopilotCampaign: carry on through NEXT SECTOR until the last level's end screen (ADR-024) */
+	bool bCampaign = false;
 	float QuitDelay = 3.0f;
 	/** Photo runs: how long to stay at an interactable before moving on, so its photo shows it (0 otherwise) */
 	float HoldTime = 0.0f;

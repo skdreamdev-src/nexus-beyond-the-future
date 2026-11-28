@@ -438,7 +438,7 @@ void UNexusUIFlowSubsystem::AddQuit(const FString& Name, const FString& ButtonLa
 
 void UNexusUIFlowSubsystem::BuildMenusFlow()
 {
-	Add(TEXT("boot: main menu up, backdrop warmed up, START MISSION focused"), nullptr, MenuReady(), 90.0f);
+	Add(TEXT("boot: main menu up, backdrop warmed up, NEW GAME focused"), nullptr, MenuReady(), 90.0f);
 	Add(TEXT("snapshot the player's settings (restored before the mission)"), [this](FString& Out)
 	{
 		TakeSnapshot();
@@ -454,7 +454,7 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 
 	// ---- Mouse: settings -----------------------------------------------------------
 	Add(TEXT("main menu: click SETTINGS opens the settings panel"), Click(TEXT("SETTINGS")),
-		All({ TextShown(TEXT("Master volume")), ButtonGone(TEXT("START MISSION")) }));
+		All({ TextShown(TEXT("Master volume")), ButtonGone(TEXT("NEW GAME")) }));
 	AddShot(TEXT("UI_02_Settings.png"));
 	AddAudit(TEXT("settings (main menu)"));
 
@@ -566,17 +566,18 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 		return ClickWidget(DisplayButton(), FVector2D(0.5f, 0.5f), Out);
 	}, [this, DisplayMatches](FString& Out) { return DisplayMatches(Snap.bWindowFullscreen, true)(Out); }, 10.0f, 1.5f).bSoft = true;
 
-	Add(TEXT("keyboard: Escape leaves settings, focus back on START MISSION"), Press({ EKeys::Escape }),
-		All({ ButtonShown(TEXT("START MISSION")), Focused(TEXT("START MISSION")) }), 8.0f, 1.0f);
+	Add(TEXT("keyboard: Escape leaves settings, focus back on NEW GAME"), Press({ EKeys::Escape }),
+		All({ ButtonShown(TEXT("NEW GAME")), Focused(TEXT("NEW GAME")) }), 8.0f, 1.0f);
 
 	// ---- Mouse: controls --------------------------------------------------------------
 	Add(TEXT("main menu: click CONTROLS opens the controls list"), Click(TEXT("CONTROLS")), TextShown(TEXT("KEYBOARD / MOUSE")));
 	AddShot(TEXT("UI_04_Controls.png"));
 	AddAudit(TEXT("controls (main menu)"));
 	Add(TEXT("controls: click BACK returns to the main buttons"), Click(TEXT("BACK")),
-		All({ ButtonShown(TEXT("START MISSION")), Focused(TEXT("START MISSION")) }));
+		All({ ButtonShown(TEXT("NEW GAME")), Focused(TEXT("NEW GAME")) }));
 
 	// ---- Gamepad and keyboard navigation ------------------------------------------------
+	Add(TEXT("gamepad: D-pad down moves focus to SELECT SECTOR"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("SELECT SECTOR")));
 	Add(TEXT("gamepad: D-pad down moves focus to SETTINGS"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("SETTINGS")));
 	AddShot(TEXT("UI_05_GamepadFocus.png"));
 	Add(TEXT("gamepad: D-pad down moves focus to CONTROLS"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("CONTROLS")));
@@ -594,10 +595,43 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 		Out = FString::Printf(TEXT("volume %.2f -> %.2f"), ValueBefore, Value);
 		return FMath::IsNearlyEqual(Value, FMath::Min(ValueBefore + 0.05f, 1.0f), 0.011f);
 	});
-	Add(TEXT("gamepad: B leaves settings, focus back on START MISSION"), Press({ EKeys::Gamepad_FaceButton_Right }),
-		All({ ButtonShown(TEXT("START MISSION")), Focused(TEXT("START MISSION")) }));
-	Add(TEXT("keyboard: Down, Down, Enter opens the controls list"), Press({ EKeys::Down, EKeys::Down, EKeys::Enter }), TextShown(TEXT("KEYBOARD / MOUSE")));
-	Add(TEXT("keyboard: Escape returns to the main buttons"), Press({ EKeys::Escape }), ButtonShown(TEXT("START MISSION")));
+	Add(TEXT("gamepad: B leaves settings, focus back on NEW GAME"), Press({ EKeys::Gamepad_FaceButton_Right }),
+		All({ ButtonShown(TEXT("NEW GAME")), Focused(TEXT("NEW GAME")) }));
+	Add(TEXT("keyboard: Down, Down, Down, Enter opens the controls list"), Press({ EKeys::Down, EKeys::Down, EKeys::Down, EKeys::Enter }), TextShown(TEXT("KEYBOARD / MOUSE")));
+	Add(TEXT("keyboard: Escape returns to the main buttons"), Press({ EKeys::Escape }), ButtonShown(TEXT("NEW GAME")));
+
+	// ---- Sector select (ADR-024): with no progress only sector 1 is open ------------------
+	Add(TEXT("main menu: click SELECT SECTOR opens the sector list, sector 1 focused"), Click(TEXT("SELECT SECTOR")), [this](FString& Out)
+	{
+		TArray<FString> Problems;
+		const int32 Count = GI()->GetLevelCount();
+		const FString First = FString::Printf(TEXT("01   %s"), *GI()->GetLevels()[0].Title.ToUpper());
+		const UButton* FirstButton = FindButton(*First);
+		if (!FirstButton || !FirstButton->GetIsEnabled() || !FirstButton->HasKeyboardFocus())
+		{
+			Problems.Add(FString::Printf(TEXT("%s: shown %d, enabled %d, focus on %s"), *First, FirstButton ? 1 : 0,
+				FirstButton && FirstButton->GetIsEnabled() ? 1 : 0, *FocusedName()));
+		}
+		int32 Locked = 0;
+		for (int32 i = 1; i < Count; ++i)
+		{
+			const UButton* Btn = FindButton(*FString::Printf(TEXT("%02d   LOCKED"), i + 1));
+			if (!Btn || Btn->GetIsEnabled())
+			{
+				Problems.Add(FString::Printf(TEXT("sector %d not shown as locked"), i + 1));
+			}
+			else
+			{
+				++Locked;
+			}
+		}
+		Out = Problems.Num() > 0 ? FString::Join(Problems, TEXT("; ")) : FString::Printf(TEXT("%d sectors listed, sector 1 open and focused, %d locked"), Count, Locked);
+		return Problems.Num() == 0;
+	});
+	AddShot(TEXT("UI_05b_SectorSelect.png"));
+	AddAudit(TEXT("sector select"));
+	Add(TEXT("sector select: Escape returns to the main buttons, NEW GAME focused"), Press({ EKeys::Escape }),
+		All({ ButtonShown(TEXT("NEW GAME")), Focused(TEXT("NEW GAME")) }), 8.0f, 1.0f);
 	Add(TEXT("restore the player's settings from the snapshot"), [this](FString& Out)
 	{
 		RestoreSnapshot();
@@ -608,7 +642,7 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 	});
 
 	// ---- Mission, pause menu, restart ---------------------------------------------------
-	Add(TEXT("main menu: click START MISSION loads the district"), Click(TEXT("START MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+	Add(TEXT("main menu: click NEW GAME loads the district"), Click(TEXT("NEW GAME")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
 	Add(TEXT("district: fresh start state"), nullptr, FreshMission(), 8.0f, 1.0f);
 	AddShot(TEXT("UI_06_Arrival.png"));
 	AddAudit(TEXT("HUD at the arrival platform"));
@@ -650,7 +684,7 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 	Add(TEXT("keyboard: P pauses the game"), Press({ EKeys::P }), PausedWithMenu(), 8.0f, 1.0f);
 	Add(TEXT("pause: click RESUME resumes the game"), Click(TEXT("RESUME")), Resumed());
 	Add(TEXT("gamepad: Menu button pauses the game"), Press({ EKeys::Gamepad_Special_Right }), PausedWithMenu(), 8.0f, 1.0f);
-	Add(TEXT("pause: click RESTART MISSION reloads the district"), Click(TEXT("RESTART MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+	Add(TEXT("pause: click RESTART SECTOR reloads the district"), Click(TEXT("RESTART SECTOR")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
 	Add(TEXT("district after restart: fresh run state"), nullptr, FreshMission(), 8.0f, 1.0f);
 	AddShot(TEXT("UI_08_AfterRestart.png"));
 	Add(TEXT("keyboard: Escape pauses the game"), Press({ EKeys::Escape }), PausedWithMenu(), 8.0f, 1.0f);
@@ -661,25 +695,31 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 
 void UNexusUIFlowSubsystem::BuildReplayFlow()
 {
-	Add(TEXT("boot: main menu up, backdrop warmed up, START MISSION focused"), nullptr, MenuReady(), 90.0f);
-	Add(TEXT("main menu: click START MISSION loads the district"), Click(TEXT("START MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
-	Add(TEXT("district: autopilot plays the whole mission to the end screen"), StartAutopilot(0), EndScreenShown(), 300.0f);
+	// With a campaign (ADR-024) the first level ends on SECTOR 1 / N SECURED: NEXT SECTOR, REPLAY SECTOR, MAIN MENU.
+	// A one-level game ends on SIGNAL RESTORED: PLAY AGAIN, MAIN MENU.
+	const bool bCampaign = GI() && GI()->GetLevelCount() > 1;
+	const TCHAR* Primary = bCampaign ? TEXT("NEXT SECTOR") : TEXT("PLAY AGAIN");
+	const TCHAR* Replay = bCampaign ? TEXT("REPLAY SECTOR") : TEXT("PLAY AGAIN");
+
+	Add(TEXT("boot: main menu up, backdrop warmed up, NEW GAME focused"), nullptr, MenuReady(), 90.0f);
+	Add(TEXT("main menu: click NEW GAME loads the district"), Click(TEXT("NEW GAME")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+	Add(TEXT("district: autopilot plays the whole level to its end screen"), StartAutopilot(0), EndScreenShown(), 300.0f);
 	AddShot(TEXT("UI_R1_EndScreen.png"));
 	AddAudit(TEXT("end screen"));
-	Add(TEXT("end screen: PLAY AGAIN focused, cursor shown"), nullptr, All({ Focused(TEXT("PLAY AGAIN")), FProbe([this](FString& Out)
+	Add(FString::Printf(TEXT("end screen: %s focused, cursor shown"), Primary), nullptr, All({ Focused(Primary), FProbe([this](FString& Out)
 	{
 		const APlayerController* PC = PlayerController();
 		Out = PC && PC->ShouldShowMouseCursor() ? TEXT("cursor shown") : TEXT("cursor hidden");
 		return PC && PC->ShouldShowMouseCursor();
 	}) }));
-	Add(TEXT("end screen: click PLAY AGAIN reloads the district"), [this](FString& Out)
+	Add(FString::Printf(TEXT("end screen: click %s reloads the district"), Replay), [this, Replay](FString& Out)
 	{
 		MarkTime = FPlatformTime::Seconds();
-		return ClickWidget(FindButton(TEXT("PLAY AGAIN")), FVector2D(0.5f, 0.5f), Out);
+		return ClickWidget(FindButton(Replay), FVector2D(0.5f, 0.5f), Out);
 	}, All({ NewMapLoaded(), DistrictReady() }), 120.0f);
-	Add(TEXT("district after Play Again: fresh run state (gateway locked, 0/3)"), nullptr, FreshMission(), 8.0f, 1.0f);
+	Add(TEXT("district after the replay: fresh run state (gateway locked, no stations)"), nullptr, FreshMission(), 8.0f, 1.0f);
 	AddShot(TEXT("UI_R2_AfterPlayAgain.png"));
-	Add(TEXT("district: autopilot completes the mission a second time"), StartAutopilot(0), EndScreenShown(), 300.0f);
+	Add(TEXT("district: autopilot completes the level a second time"), StartAutopilot(0), EndScreenShown(), 300.0f);
 	Add(TEXT("end screen: the second run's stats are its own"), nullptr, [this](FString& Out)
 	{
 		const ANexusGameMode* GM = CurrentWorld() ? CurrentWorld()->GetAuthGameMode<ANexusGameMode>() : nullptr;
@@ -690,24 +730,44 @@ void UNexusUIFlowSubsystem::BuildReplayFlow()
 		}
 		const FNexusMissionStats Stats = GM->GetStats();
 		const double Since = FPlatformTime::Seconds() - MarkTime;
-		Out = FString::Printf(TEXT("mission time %.1f s (%.1f s of real time since Play Again), stations %d/%d, units disabled %d, logs %d/%d, reboots %d"),
+		Out = FString::Printf(TEXT("mission time %.1f s (%.1f s of real time since the replay), stations %d/%d, units disabled %d, logs %d/%d, reboots %d"),
 			Stats.ElapsedSeconds, Since, Stats.NodesActivated, Stats.NodesTotal, Stats.EnemiesDisabled, Stats.LogsFound, Stats.LogsTotal, Stats.Respawns);
-		return Stats.NodesActivated == Stats.NodesTotal && Stats.NodesTotal == 3 && Stats.ElapsedSeconds <= Since + 1.0;
+		return Stats.NodesActivated == Stats.NodesTotal && Stats.NodesTotal > 0 && Stats.ElapsedSeconds <= Since + 1.0;
 	});
+	if (bCampaign)
+	{
+		Add(TEXT("end screen: D-pad down moves focus to REPLAY SECTOR"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("REPLAY SECTOR")));
+	}
 	Add(TEXT("end screen: D-pad down moves focus to MAIN MENU"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("MAIN MENU")));
 	Add(TEXT("end screen: gamepad A on MAIN MENU returns to the main menu"), Press({ EKeys::Gamepad_FaceButton_Bottom }), All({ NewMapLoaded(), MenuReady() }), 120.0f);
 	AddShot(TEXT("UI_R3_BackToMenu.png"));
-	Add(TEXT("main menu: click START MISSION loads the district again"), Click(TEXT("START MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
-	Add(TEXT("district: fresh run state"), nullptr, FreshMission(), 8.0f, 1.0f);
+	if (bCampaign)
+	{
+		// Progress was saved when sector 1 was secured: CONTINUE is offered and opens sector 2
+		Add(TEXT("main menu: click CONTINUE opens sector 2"), Click(TEXT("CONTINUE")), All({ NewMapLoaded(), DistrictReady(), FProbe([this](FString& Out)
+		{
+			Out = FString::Printf(TEXT("campaign level %d/%d (%s)"), GI()->GetCurrentLevelIndex() + 1, GI()->GetLevelCount(),
+				GI()->GetCurrentLevel() ? *GI()->GetCurrentLevel()->Title : TEXT("none"));
+			return GI()->GetCurrentLevelIndex() == 1;
+		}) }), 120.0f);
+		Add(TEXT("sector 2: fresh run state"), nullptr, FreshMission(), 8.0f, 1.0f);
+		AddShot(TEXT("UI_R4_Sector2.png"));
+		AddAudit(TEXT("HUD in sector 2"));
+	}
+	else
+	{
+		Add(TEXT("main menu: click NEW GAME loads the district again"), Click(TEXT("NEW GAME")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+		Add(TEXT("district: fresh run state"), nullptr, FreshMission(), 8.0f, 1.0f);
+	}
 	Add(TEXT("keyboard: Escape pauses the game"), Press({ EKeys::Escape }), PausedWithMenu(), 8.0f, 1.0f);
 	AddQuit(TEXT("pause: click QUIT TO DESKTOP closes the game"), TEXT("QUIT TO DESKTOP"));
 }
 
 void UNexusUIFlowSubsystem::BuildGameplayFlow()
 {
-	// A player's start (menu, START MISSION), then the live gameplay acceptance checks of ADR-023 in the district
-	Add(TEXT("boot: main menu up, backdrop warmed up, START MISSION focused"), nullptr, MenuReady(), 90.0f);
-	Add(TEXT("main menu: click START MISSION loads the district"), Click(TEXT("START MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+	// A player's start (menu, NEW GAME), then the live gameplay acceptance checks of ADR-023 in the district
+	Add(TEXT("boot: main menu up, backdrop warmed up, NEW GAME focused"), nullptr, MenuReady(), 90.0f);
+	Add(TEXT("main menu: click NEW GAME loads the district"), Click(TEXT("NEW GAME")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
 	Add(TEXT("district: live gameplay checks (interaction prompt, patrols, detection and fairness, search and return, stall recovery)"),
 		StartGameplayQA(), GameplayQAFinished(), 600.0f);
 	Add(TEXT("gameplay checks: verdict"), [this](FString& Out)
@@ -1027,15 +1087,17 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::MenuReady()
 			Out = TEXT("warm-up still image still cross-fading to the live scene");
 			return false;
 		}
-		const UButton* Start = FindButton(TEXT("START MISSION"));
+		// With saved progress the menu offers CONTINUE and focuses it; otherwise NEW GAME has the focus (ADR-024)
+		const TCHAR* Expected = GI()->HasProgress() ? TEXT("CONTINUE") : TEXT("NEW GAME");
+		const UButton* Start = FindButton(Expected);
 		TArray<FString> Problems;
 		if (!Start)
 		{
-			Problems.Add(TEXT("START MISSION not shown"));
+			Problems.Add(FString::Printf(TEXT("%s not shown"), Expected));
 		}
 		else if (!Start->HasKeyboardFocus())
 		{
-			Problems.Add(FString::Printf(TEXT("focus on %s, not START MISSION"), *FocusedName()));
+			Problems.Add(FString::Printf(TEXT("focus on %s, not %s"), *FocusedName(), Expected));
 		}
 		if (!PC->ShouldShowMouseCursor())
 		{
@@ -1113,7 +1175,8 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::FreshMission()
 			return false;
 		}
 		TArray<FString> Problems;
-		if (Objectives->GetActivatedCount() != 0 || Objectives->GetTotalCount() != 3)
+		const int32 Total = Objectives->GetTotalCount();
+		if (Objectives->GetActivatedCount() != 0 || Total <= 0)
 		{
 			Problems.Add(FString::Printf(TEXT("stations %d/%d"), Objectives->GetActivatedCount(), Objectives->GetTotalCount()));
 		}
@@ -1159,11 +1222,12 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::FreshMission()
 			Problems.Add(FString::Printf(TEXT("input: paused %d, cursor %d, focus on %s, cinematic %d"), World->IsPaused() ? 1 : 0,
 				PC->ShouldShowMouseCursor() ? 1 : 0, *FocusedName(), PC->IsInCinematic() ? 1 : 0));
 		}
-		if (!FindText(TEXT("POWER 0/3")))
+		const FString PowerText = FString::Printf(TEXT("POWER 0/%d"), Total);
+		if (!FindText(*PowerText))
 		{
-			Problems.Add(TEXT("HUD does not show POWER 0/3"));
+			Problems.Add(FString::Printf(TEXT("HUD does not show %s"), *PowerText));
 		}
-		for (const TCHAR* Leftover : { TEXT("RESUME"), TEXT("PLAY AGAIN") })
+		for (const TCHAR* Leftover : { TEXT("RESUME"), TEXT("PLAY AGAIN"), TEXT("NEXT SECTOR") })
 		{
 			if (FindButton(Leftover))
 			{
@@ -1171,8 +1235,8 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::FreshMission()
 			}
 		}
 		Out = Problems.Num() > 0 ? FString::Join(Problems, TEXT("; "))
-			: FString::Printf(TEXT("stations 0/3 (%d nodes inactive), %d gateway locked, briefing unread, time %.1f s, no units/reboots/logs counted, hero %.0f cm from the start, HUD POWER 0/3, game input"),
-				Nodes, Gates, Stats.ElapsedSeconds, StartDistance);
+			: FString::Printf(TEXT("%s: stations 0/%d (%d nodes inactive), %d gateway locked, briefing unread, time %.1f s, no units/reboots/logs counted, hero %.0f cm from the start, HUD %s, game input"),
+				*World->GetMapName(), Total, Nodes, Gates, Stats.ElapsedSeconds, StartDistance, *PowerText);
 		return Problems.Num() == 0;
 	};
 }
@@ -1251,10 +1315,16 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::EndScreenShown()
 {
 	return [this](FString& Out)
 	{
-		const UButton* Again = FindButton(TEXT("PLAY AGAIN"));
-		const float Opacity = Again ? EffectiveOpacity(Again) : 0.0f;
-		const bool bShown = Opacity >= 0.99f && FindText(TEXT("SIGNAL RESTORED")) != nullptr;
-		Out = bShown ? FString(TEXT("end screen fully shown")) : FString::Printf(TEXT("end screen not shown (PLAY AGAIN opacity %.2f)"), Opacity);
+		// A level that is not the last shows SECTOR n / N SECURED with NEXT SECTOR; the last shows SIGNAL RESTORED (ADR-024)
+		const bool bFinal = GI()->IsFinalLevel();
+		const TCHAR* PrimaryLabel = bFinal ? TEXT("PLAY AGAIN") : TEXT("NEXT SECTOR");
+		const FString Header = bFinal ? FString(TEXT("SIGNAL RESTORED"))
+			: FString::Printf(TEXT("SECTOR %d / %d SECURED"), GI()->GetCurrentLevelIndex() + 1, GI()->GetLevelCount());
+		const UButton* Primary = FindButton(PrimaryLabel);
+		const float Opacity = Primary ? EffectiveOpacity(Primary) : 0.0f;
+		const bool bShown = Opacity >= 0.99f && FindText(*Header) != nullptr;
+		Out = bShown ? FString::Printf(TEXT("end screen fully shown (%s)"), *Header)
+			: FString::Printf(TEXT("end screen not shown (%s opacity %.2f, '%s' %s)"), PrimaryLabel, Opacity, *Header, FindText(*Header) ? TEXT("shown") : TEXT("missing"));
 		return bShown;
 	};
 }

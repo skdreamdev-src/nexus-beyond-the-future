@@ -2,6 +2,7 @@
 
 #include "NexusHUDWidget.h"
 #include "NexusUI.h"
+#include "NexusGameInstance.h"
 #include "NexusCharacter.h"
 #include "NexusInteractionComponent.h"
 #include "NexusObjectiveSubsystem.h"
@@ -91,6 +92,14 @@ void UNexusHUDWidget::Build()
 		UBorder* PanelBorder = Panel(WidgetTree, Color::Panel, FLinearColor(0.6f, 0.45f, 0.05f, 0.6f), FMargin(18, 14), 6);
 		UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>();
 		PanelBorder->SetContent(Box);
+
+		// Which sector of the campaign this is (ADR-024); a one-level campaign shows nothing
+		if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this); GI && GI->GetLevelCount() > 1 && GI->GetCurrentLevel())
+		{
+			const FString Sector = FString::Printf(TEXT("SECTOR %d / %d   %s"), GI->GetCurrentLevelIndex() + 1, GI->GetLevelCount(),
+				*GI->GetCurrentLevel()->Title.ToUpper());
+			AddV(Box, Text(WidgetTree, FText::FromString(Sector), 14, Color::TextDim, TEXT("Bold"), 150), FMargin(0, 0, 0, 8));
+		}
 
 		UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>();
 		UImage* Diamond = ColorRect(WidgetTree, Color::Yellow, FVector2D(12, 12));

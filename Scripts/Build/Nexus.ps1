@@ -3,11 +3,12 @@
 
     .\Scripts\Build\Nexus.ps1 compile            # build NexusEditor (Development)
     .\Scripts\Build\Nexus.ps1 content            # regenerate materials/meshes/audio/data asset
-    .\Scripts\Build\Nexus.ps1 levels             # regenerate maps
-    .\Scripts\Build\Nexus.ps1 bake               # lightmaps + reflection captures for the district (navmesh is built by "levels")
+    .\Scripts\Build\Nexus.ps1 levels [maps]      # regenerate maps (all, or a comma list such as L_FoundryYards,L_NexusCore)
+    .\Scripts\Build\Nexus.ps1 bake [maps] [quality]  # lightmaps + reflection captures (default or "campaign" = every
+                                                 # gameplay map; quality Preview|Medium|High|Production, default Production)
     .\Scripts\Build\Nexus.ps1 verify             # load every asset, report failures
     .\Scripts\Build\Nexus.ps1 tests              # run automation tests (Nexus.*)
-    .\Scripts\Build\Nexus.ps1 autopilot          # play the mission end-to-end headless (PASS/FAIL)
+    .\Scripts\Build\Nexus.ps1 autopilot [map|campaign]  # one level (default the district) or the whole campaign, headless (PASS/FAIL)
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
     .\Scripts\Build\Nexus.ps1 showcase [map] [switches]  # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
@@ -79,17 +80,30 @@ switch ($Step) {
     exit $code
   }
   "levels" {
+    # NEXUS_LEVELS picks the maps (build_levels.main); every rebuilt map loses its bake
+    $env:NEXUS_LEVELS = if ($Arg) { $Arg } else { "all" }
     $code = Invoke-Editor @("-run=pythonscript", "-script=`"$Project\Scripts\Editor\build_levels.py`"", "-nullrhi", "-NoSound")
     Show-Log "NEXUS_LEVEL|LogPython: Error"
     exit $code
   }
   "bake" {
-    # The bake regenerates the map's _BuiltData. A stale package left behind by a map rebuild cannot be
+    # The bake regenerates each map's _BuiltData. A stale package left behind by a map rebuild cannot be
     # re-saved by the commandlet ("only partially loaded"), so the generated file is cleared first.
-    $built = Join-Path $Project "Content/NEXUS/Maps/L_ResearchDistrict_BuiltData.uasset"
-    if (Test-Path $built) { Remove-Item $built -Force; Write-Host "[bake] cleared generated $built" }
-    $code = Invoke-Editor @("-run=ResavePackages", "-MAP=/Game/NEXUS/Maps/L_ResearchDistrict", "-BuildLighting", "-BuildReflectionCaptures", "-AllowCommandletRendering", "-IgnoreChangelist", "-ProjectOnly")
-    Show-Log "Lighting|Lightmass|Navigation|Error"
+    $Campaign = @("L_ResearchDistrict", "L_FoundryYards", "L_SkybridgeTransit", "L_CryoArchive", "L_NexusCore")
+    # No argument bakes every gameplay map, the same set a plain `levels` rebuilds (code review)
+    $maps = if (-not $Arg -or $Arg -in "campaign", "all") { $Campaign } else { $Arg.Split(",") | ForEach-Object { $_.Trim() } }
+    $quality = if ($Extra) { $Extra } else { "Production" }
+    $code = 0
+    $baseLog = $Log
+    foreach ($map in $maps) {
+      $built = Join-Path $Project "Content/NEXUS/Maps/$($map)_BuiltData.uasset"
+      if (Test-Path $built) { Remove-Item $built -Force; Write-Host "[bake] cleared generated $built" }
+      $Log = $baseLog -replace "\.log$", ("_" + $map + ".log")
+      $c = Invoke-Editor @("-run=ResavePackages", "-MAP=/Game/NEXUS/Maps/$map", "-BuildLighting", "-Quality=$quality", "-BuildReflectionCaptures",
+                           "-AllowCommandletRendering", "-IgnoreChangelist", "-ProjectOnly")
+      Show-Log "Lighting|Lightmass|Navigation|Error"
+      if ($c -ne 0) { $code = $c }
+    }
     exit $code
   }
   "verify" {
@@ -103,7 +117,10 @@ switch ($Step) {
     exit $code
   }
   "autopilot" {
-    $code = Invoke-Editor @("/Game/NEXUS/Maps/L_ResearchDistrict", "-game", "-nullrhi", "-NoSound", "-NexusAutopilot", "-NexusAutopilotQuit", "-ExecCmds=`"t.MaxFPS 60`"") $Editor
+    # [map] = one level (default L_ResearchDistrict); "campaign" = every sector in order through NEXT SECTOR (ADR-024)
+    $map = if ($Arg -and $Arg -ne "campaign") { $Arg } else { "L_ResearchDistrict" }
+    $extraArgs = if ($Arg -eq "campaign") { @("-NexusAutopilotCampaign") } else { @() }
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/$map", "-game", "-nullrhi", "-NoSound", "-NexusAutopilot", "-NexusAutopilotQuit", "-ExecCmds=`"t.MaxFPS 60`"") + $extraArgs) $Editor
     Show-Log "NEXUS_AUTOPILOT|MISSION COMPLETE|Objective:|Error"
     exit $code
   }
@@ -197,7 +214,8 @@ switch ($Step) {
     # Shipping writes no log. The verdict is the exit code (0 only after the end screen, 15 min watchdog otherwise)
     # plus two files the game writes for this: Saved/Autopilot/BootTrace.txt and AutopilotResult.txt.
     # Modes: "menus" / "replay" run the UI flow QA (ADR-021); "gameplay" starts a mission from the menu and runs the live
-    # gameplay checks (ADR-023); "showcase" captures the main menu (ShowcaseCam).
+    # gameplay checks (ADR-023); "showcase" captures the main menu (ShowcaseCam); "campaign" plays all five sectors in a row
+    # through NEXT SECTOR (ADR-024; per-level results in AutopilotResult_Level<n>.txt, 40 min watchdog).
     # Optional window as the second argument: WxH (default 1280x720) or fullscreen. Output: %LOCALAPPDATA%\Nexus\Saved\.
     $exe = Join-Path $Project "Packaged\Windows\Nexus.exe"
     if (-not (Test-Path $exe)) { Write-Error "No packaged build at $exe (run: package)"; exit 2 }
@@ -207,18 +225,21 @@ switch ($Step) {
     $mode = switch ($modeName) {
       { $_ -in "showcase", "menu" } { @("-NexusShowcase", "-NexusShowcaseQuit") }
       { $_ -in "menus", "replay", "gameplay" } { @("-NexusUIFlow=$modeName") }
+      "campaign" { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotCampaign", "-NexusAutopilotShots=12") }
       default { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotShots=6") }
     }
+    $watchdog = if ($modeName -eq "campaign") { 2400 } else { 1000 }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process -FilePath $exe -ArgumentList ((Get-WindowArgs $Extra) + @("-unattended") + $mode) -PassThru
-    if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; Get-Process -Name "Nexus-Win64-Shipping" -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Host "[package-test] timed out"; exit 3 }
+    if (-not $p.WaitForExit($watchdog * 1000)) { Stop-Process -Id $p.Id -Force; Get-Process -Name "Nexus-Win64-Shipping" -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Host "[package-test] timed out"; exit 3 }
     Write-Host ("[package-test] {0}: exit {1} in {2:N0}s" -f $modeName, $p.ExitCode, $sw.Elapsed.TotalSeconds)
     if ($modeName -eq "gameplay") {
       $qa = Join-Path $saved "Autopilot\GameplayQAResult.txt"
       if (Test-Path $qa) { Write-Host "--- GameplayQAResult.txt"; Get-Content $qa | ForEach-Object { Write-Host $_ } }
     }
     if ($modeName -in "menus", "replay", "gameplay") { exit (Get-UIFlowVerdict $saved $p.ExitCode) }
-    foreach ($f in @("BootTrace.txt", "AutopilotResult.txt")) {
+    $files = @("BootTrace.txt") + @(Get-ChildItem (Join-Path $saved "Autopilot") -Filter "AutopilotResult*.txt" -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $_.Name })
+    foreach ($f in $files) {
       $path = Join-Path $saved "Autopilot\$f"
       if (Test-Path $path) { Write-Host "--- $f"; Get-Content $path | ForEach-Object { Write-Host $_ } }
     }

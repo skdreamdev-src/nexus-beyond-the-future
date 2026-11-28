@@ -68,36 +68,101 @@ void UNexusMainMenuWidget::Build()
 	Switcher = WidgetTree->ConstructWidget<UWidgetSwitcher>();
 	AddV(Column, Switcher, FMargin(0), HAlign_Left);
 
-	// Page 0: main buttons
+	// Page 0: main buttons. CONTINUE exists only when there is progress to continue (ADR-024).
+	const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+	const bool bCanContinue = GI && GI->HasProgress();
 	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>();
-	UButton* Start = MakeMenuButton(LOCTEXT("Start", "START MISSION"));
+	UButton* Continue = bCanContinue ? MakeMenuButton(LOCTEXT("Continue", "CONTINUE")) : nullptr;
+	UButton* Start = MakeMenuButton(LOCTEXT("Start", "NEW GAME"));
+	UButton* Sectors = MakeMenuButton(LOCTEXT("Sectors", "SELECT SECTOR"));
 	UButton* Settings = MakeMenuButton(LOCTEXT("Settings", "SETTINGS"));
 	UButton* Controls = MakeMenuButton(LOCTEXT("Controls", "CONTROLS"));
 	UButton* Quit = MakeMenuButton(LOCTEXT("Quit", "QUIT"));
+	if (Continue)
+	{
+		Continue->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleContinue);
+	}
 	Start->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleStart);
+	Sectors->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleSectors);
 	Settings->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleSettings);
 	Controls->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleControls);
 	Quit->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleQuit);
-	for (UButton* Btn : { Start, Settings, Controls, Quit })
+	for (UButton* Btn : { Continue, Start, Sectors, Settings, Controls, Quit })
 	{
-		AddV(Buttons, Fixed(WidgetTree, Btn, 340.0f), FMargin(0, 0, 0, 10), HAlign_Left);
+		if (Btn)
+		{
+			AddV(Buttons, Fixed(WidgetTree, Btn, 340.0f), FMargin(0, 0, 0, 10), HAlign_Left);
+		}
 	}
 	Switcher->AddChild(Buttons);
 	StartButton = Start;
-	DefaultFocusWidget = Start;
+	MainDefaultFocus = Continue ? static_cast<UWidget*>(Continue) : static_cast<UWidget*>(Start);
+	DefaultFocusWidget = MainDefaultFocus;
 
-	// Page 1: settings, Page 2: controls
+	// Page 1: settings, Page 2: controls, Page 3: sector select
 	SettingsPanel = CreateWidget<UNexusSettingsPanel>(GetOwningPlayer(), UNexusSettingsPanel::StaticClass());
 	SettingsPanel->OnBack.BindUObject(this, &UNexusMainMenuWidget::ShowMain);
 	Switcher->AddChild(SettingsPanel);
 	ControlsPanel = CreateWidget<UNexusControlsPanel>(GetOwningPlayer(), UNexusControlsPanel::StaticClass());
 	ControlsPanel->OnBack.BindUObject(this, &UNexusMainMenuWidget::ShowMain);
 	Switcher->AddChild(ControlsPanel);
+	BuildSectorPage();
 
 	// Footer
 	Place(Root, Text(WidgetTree,
-		LOCTEXT("Footer", "Restore three power stations. Evade district security. Open the gateway.\nUnreal Engine 5.8 vertical slice"),
+		LOCTEXT("Footer", "Restore the power stations. Evade the security network. Open the gateways, sector by sector.\nUnreal Engine 5.8"),
 		13, Color::TextDim, TEXT("Regular")), FAnchors(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(110, -40));
+}
+
+void UNexusMainMenuWidget::BuildSectorPage()
+{
+	const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+	UVerticalBox* Page = WidgetTree->ConstructWidget<UVerticalBox>();
+	AddV(Page, Text(WidgetTree, LOCTEXT("SectorsTitle", "SELECT SECTOR"), 22, Color::Cyan, TEXT("Bold"), 300), FMargin(0, 0, 0, 14), HAlign_Left);
+
+	const int32 Count = GI ? GI->GetLevelCount() : 0;
+	const int32 Unlocked = GI ? GI->GetHighestUnlocked() : 0;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FNexusCampaignLevel& Level = GI->GetLevels()[i];
+		const bool bLocked = i > Unlocked;
+		const float Best = GI->GetBestTime(i);
+		const FString Label = FString::Printf(TEXT("%02d   %s"), i + 1, bLocked ? TEXT("LOCKED") : *Level.Title.ToUpper());
+		UButton* Btn = MakeMenuButton(FText::FromString(Label));
+		Btn->SetIsEnabled(!bLocked);
+		UNexusSectorClickProxy* Proxy = NewObject<UNexusSectorClickProxy>(this);
+		Proxy->Menu = this;
+		Proxy->Index = i;
+		Btn->OnClicked.AddDynamic(Proxy, &UNexusSectorClickProxy::HandleClicked);
+		SectorProxies.Add(Proxy);
+		AddV(Page, Fixed(WidgetTree, Btn, 460.0f), FMargin(0, 0, 0, 4), HAlign_Left);
+
+		const FString Info = bLocked ? FString(TEXT("Complete the previous sector to unlock"))
+			: Best > 0.0f ? FString::Printf(TEXT("%s   |   best %s"), *Level.Summary, *FormatTime(Best)) : Level.Summary;
+		AddV(Page, Text(WidgetTree, FText::FromString(Info), 14, Color::TextDim, TEXT("Regular")), FMargin(8, 0, 0, 10), HAlign_Left);
+		if (!SectorFirstButton)
+		{
+			SectorFirstButton = Btn;
+		}
+	}
+
+	UButton* Back = MakeMenuButton(LOCTEXT("SectorsBack", "BACK"));
+	Back->OnClicked.AddDynamic(this, &UNexusMainMenuWidget::HandleSectorsBack);
+	AddV(Page, Fixed(WidgetTree, Back, 340.0f), FMargin(0, 8, 0, 0), HAlign_Left);
+	if (!SectorFirstButton)
+	{
+		SectorFirstButton = Back;
+	}
+	SectorPage = Page;
+	Switcher->AddChild(Page);
+}
+
+void UNexusSectorClickProxy::HandleClicked()
+{
+	if (UNexusMainMenuWidget* Owner = Menu.Get())
+	{
+		Owner->HandleSectorChosen(Index);
+	}
 }
 
 void UNexusMainMenuWidget::BuildWarmupBackdrop(UCanvasPanel* Root)
@@ -178,6 +243,7 @@ void UNexusMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 void UNexusMainMenuWidget::ShowMain()
 {
 	Switcher->SetActiveWidgetIndex(0);
+	DefaultFocusWidget = MainDefaultFocus;
 	FocusDefault();
 }
 
@@ -189,7 +255,7 @@ void UNexusMainMenuWidget::HandleBack()
 	}
 }
 
-void UNexusMainMenuWidget::HandleStart()
+void UNexusMainMenuWidget::BeginTravel(TFunction<void(UNexusGameInstance*)> Travel)
 {
 	if (bStarting)
 	{
@@ -202,13 +268,42 @@ void UNexusMainMenuWidget::HandleStart()
 		PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, 0.6f, FLinearColor::Black, false, true);
 	}
 	FTimerHandle Handle;
-	GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Travel]()
 	{
 		if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 		{
-			GI->StartMission();
+			Travel(GI);
 		}
 	}), 0.65f, false);
+}
+
+void UNexusMainMenuWidget::HandleStart()
+{
+	BeginTravel([](UNexusGameInstance* GI) { GI->StartMission(); });
+}
+
+void UNexusMainMenuWidget::HandleContinue()
+{
+	BeginTravel([](UNexusGameInstance* GI) { GI->ContinueCampaign(); });
+}
+
+void UNexusMainMenuWidget::HandleSectorChosen(int32 Index)
+{
+	BeginTravel([Index](UNexusGameInstance* GI) { GI->StartLevel(Index); });
+}
+
+void UNexusMainMenuWidget::HandleSectors()
+{
+	PlayClickSound();
+	Switcher->SetActiveWidget(SectorPage);
+	DefaultFocusWidget = SectorFirstButton;
+	FocusDefault();
+}
+
+void UNexusMainMenuWidget::HandleSectorsBack()
+{
+	PlayClickSound();
+	ShowMain();
 }
 
 void UNexusMainMenuWidget::HandleSettings()
@@ -257,7 +352,7 @@ void UNexusPauseMenuWidget::Build()
 
 	UVerticalBox* Buttons = WidgetTree->ConstructWidget<UVerticalBox>();
 	UButton* Resume = MakeMenuButton(LOCTEXT("Resume", "RESUME"));
-	UButton* Restart = MakeMenuButton(LOCTEXT("Restart", "RESTART MISSION"));
+	UButton* Restart = MakeMenuButton(LOCTEXT("Restart", "RESTART SECTOR"));
 	UButton* Settings = MakeMenuButton(LOCTEXT("Settings", "SETTINGS"));
 	UButton* Controls = MakeMenuButton(LOCTEXT("Controls", "CONTROLS"));
 	UButton* Menu = MakeMenuButton(LOCTEXT("MainMenu", "MAIN MENU"));
@@ -317,7 +412,7 @@ void UNexusPauseMenuWidget::HandleRestart()
 	PlayClickSound();
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
-		GI->StartMission();
+		GI->RestartLevel();
 	}
 }
 
@@ -371,33 +466,71 @@ void UNexusEndScreenWidget::Build()
 	ContentRoot = Column;
 	ContentRoot->SetRenderOpacity(0.0f);
 
-	AddV(Column, Text(WidgetTree, LOCTEXT("Complete", "MISSION COMPLETE"), 18, Color::Yellow, TEXT("Bold"), 500), FMargin(0, 0, 0, 6), HAlign_Center);
-	AddV(Column, Text(WidgetTree, LOCTEXT("Restored", "SIGNAL RESTORED"), 56, Color::Text, TEXT("Bold"), 300), FMargin(0), HAlign_Center);
-	AddV(Column, Text(WidgetTree, LOCTEXT("Epilogue", "The NEXUS gateway is open. Whatever lies beyond the future is waiting."), 18, Color::Cyan, TEXT("Regular")), FMargin(0, 8, 0, 24), HAlign_Center);
+	HeaderText = Text(WidgetTree, LOCTEXT("Complete", "MISSION COMPLETE"), 18, Color::Yellow, TEXT("Bold"), 500);
+	AddV(Column, HeaderText, FMargin(0, 0, 0, 6), HAlign_Center);
+	TitleText = Text(WidgetTree, LOCTEXT("Restored", "SIGNAL RESTORED"), 56, Color::Text, TEXT("Bold"), 300);
+	AddV(Column, TitleText, FMargin(0), HAlign_Center);
+	EpilogueText = Text(WidgetTree, LOCTEXT("Epilogue", "The NEXUS gateway is open. Whatever lies beyond the future is waiting."), 18, Color::Cyan, TEXT("Regular"));
+	EpilogueText->SetJustification(ETextJustify::Center);
+	AddV(Column, EpilogueText, FMargin(0, 8, 0, 24), HAlign_Center);
 	AddV(Column, ColorRect(WidgetTree, Color::CyanDim, FVector2D(520, 2)), FMargin(0, 0, 0, 20), HAlign_Center);
 
 	StatsText = Text(WidgetTree, FText::GetEmpty(), 18, Color::Text, TEXT("Regular"), 40);
 	StatsText->SetJustification(ETextJustify::Center);
 	AddV(Column, StatsText, FMargin(0, 0, 0, 28), HAlign_Center);
 
-	UButton* Again = MakeMenuButton(LOCTEXT("PlayAgain", "PLAY AGAIN"));
+	UTextBlock* Label = nullptr;
+	UButton* Primary = MakeMenuButton(LOCTEXT("PlayAgain", "PLAY AGAIN"), &Label);
+	PrimaryLabel = Label;
+	UButton* Replay = MakeMenuButton(LOCTEXT("Replay", "REPLAY SECTOR"));
 	UButton* Menu = MakeMenuButton(LOCTEXT("MainMenu", "MAIN MENU"));
-	Again->OnClicked.AddDynamic(this, &UNexusEndScreenWidget::HandleRestart);
+	Primary->OnClicked.AddDynamic(this, &UNexusEndScreenWidget::HandlePrimary);
+	Replay->OnClicked.AddDynamic(this, &UNexusEndScreenWidget::HandleReplay);
 	Menu->OnClicked.AddDynamic(this, &UNexusEndScreenWidget::HandleMainMenu);
-	AddV(Column, Fixed(WidgetTree, Again, 340.0f), FMargin(0, 0, 0, 10), HAlign_Center);
+	AddV(Column, Fixed(WidgetTree, Primary, 340.0f), FMargin(0, 0, 0, 10), HAlign_Center);
+	ReplayButton = Fixed(WidgetTree, Replay, 340.0f);
+	AddV(Column, ReplayButton, FMargin(0, 0, 0, 10), HAlign_Center);
+	ReplayButton->SetVisibility(ESlateVisibility::Collapsed);
 	AddV(Column, Fixed(WidgetTree, Menu, 340.0f), FMargin(0), HAlign_Center);
-	DefaultFocusWidget = Again;
+	DefaultFocusWidget = Primary;
 }
 
-void UNexusEndScreenWidget::SetStats(const FNexusMissionStats& Stats)
+void UNexusEndScreenWidget::SetResult(const FNexusLevelResult& Result)
 {
 	if (!StatsText)
 	{
 		return;
 	}
-	const FString Lines = FString::Printf(
-		TEXT("Mission time   %s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
-		*FormatTime(Stats.ElapsedSeconds), Stats.NodesActivated, Stats.NodesTotal, Stats.EnemiesDisabled, Stats.LogsFound, Stats.LogsTotal, Stats.Respawns);
+	bFinal = Result.bFinal;
+	const FNexusMissionStats& S = Result.Stats;
+	FString Lines = FString::Printf(
+		TEXT("Sector time   %s%s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
+		*FormatTime(S.ElapsedSeconds), Result.bNewBestTime ? TEXT("   (new best)") : TEXT(""), S.NodesActivated, S.NodesTotal,
+		S.EnemiesDisabled, S.LogsFound, S.LogsTotal, S.Respawns);
+
+	if (bFinal)
+	{
+		HeaderText->SetText(LOCTEXT("Complete", "MISSION COMPLETE"));
+		TitleText->SetText(LOCTEXT("Restored", "SIGNAL RESTORED"));
+		EpilogueText->SetText(LOCTEXT("Epilogue", "The NEXUS gateway is open. Whatever lies beyond the future is waiting."));
+		PrimaryLabel->SetText(LOCTEXT("PlayAgain", "PLAY AGAIN"));
+		ReplayButton->SetVisibility(ESlateVisibility::Collapsed);
+		if (Result.LevelsPlayed > 1)
+		{
+			const FNexusMissionStats& T = Result.RunTotals;
+			Lines = FString::Printf(
+				TEXT("Sectors cleared   %d\nTotal time   %s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
+				Result.LevelsPlayed, *FormatTime(T.ElapsedSeconds), T.NodesActivated, T.NodesTotal, T.EnemiesDisabled, T.LogsFound, T.LogsTotal, T.Respawns);
+		}
+	}
+	else
+	{
+		HeaderText->SetText(FText::FromString(FString::Printf(TEXT("SECTOR %d / %d SECURED"), Result.LevelIndex + 1, Result.LevelCount)));
+		TitleText->SetText(FText::FromString(Result.LevelTitle.ToUpper()));
+		EpilogueText->SetText(FText::FromString(FString::Printf(TEXT("The gateway opens onto the next sector: %s."), *Result.NextTitle)));
+		PrimaryLabel->SetText(LOCTEXT("NextSector", "NEXT SECTOR"));
+		ReplayButton->SetVisibility(ESlateVisibility::Visible);
+	}
 	StatsText->SetText(FText::FromString(Lines));
 }
 
@@ -411,21 +544,95 @@ void UNexusEndScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 	}
 }
 
-void UNexusEndScreenWidget::HandleRestart()
+void UNexusEndScreenWidget::HandlePrimary()
 {
+	if (bLeaving)
+	{
+		return;
+	}
+	bLeaving = true;
 	PlayClickSound();
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
-		GI->StartMission();
+		if (bFinal)
+		{
+			GI->StartMission();
+		}
+		else
+		{
+			GI->AdvanceToNextLevel();
+		}
+	}
+}
+
+void UNexusEndScreenWidget::HandleReplay()
+{
+	if (bLeaving)
+	{
+		return;
+	}
+	bLeaving = true;
+	PlayClickSound();
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->RestartLevel();
 	}
 }
 
 void UNexusEndScreenWidget::HandleMainMenu()
 {
+	if (bLeaving)
+	{
+		return;
+	}
+	bLeaving = true;
 	PlayClickSound();
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
 		GI->ReturnToMainMenu();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Loading card
+// ---------------------------------------------------------------------------
+
+void UNexusLoadingCardWidget::Build()
+{
+	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>();
+	WidgetTree->RootWidget = Root;
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+	const FNexusCampaignLevel* Level = GI ? GI->GetCurrentLevel() : nullptr;
+	const int32 Index = GI ? GI->GetCurrentLevelIndex() : INDEX_NONE;
+
+	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+	Place(Root, Column, FAnchors(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(110, -120));
+	const FString Sector = (GI && Index != INDEX_NONE) ? FString::Printf(TEXT("SECTOR %d / %d"), Index + 1, GI->GetLevelCount()) : FString(TEXT("NEXUS"));
+	AddV(Column, Text(WidgetTree, FText::FromString(Sector), 18, Color::Yellow, TEXT("Bold"), 500), FMargin(0, 0, 0, 6), HAlign_Left);
+	AddV(Column, Text(WidgetTree, FText::FromString(Level ? Level->Title.ToUpper() : FString(TEXT("ESTABLISHING LINK"))), 48, Color::Text, TEXT("Bold"), 300),
+		FMargin(0), HAlign_Left);
+	AddV(Column, ColorRect(WidgetTree, Color::CyanDim, FVector2D(460, 2)), FMargin(0, 14, 0, 14), HAlign_Left);
+	if (Level && !Level->Summary.IsEmpty())
+	{
+		AddV(Column, Text(WidgetTree, FText::FromString(Level->Summary), 18, Color::Cyan, TEXT("Regular")), FMargin(0, 0, 0, 8), HAlign_Left);
+	}
+	AddV(Column, Text(WidgetTree, LOCTEXT("Linking", "Establishing link..."), 14, Color::TextDim, TEXT("Regular")), FMargin(0), HAlign_Left);
+}
+
+void UNexusLoadingCardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (!bDismissing)
+	{
+		return;
+	}
+	Opacity = FMath::Max(0.0f, Opacity - NexusUI::FrameDelta(InDeltaTime) / 0.8f);
+	SetRenderOpacity(Opacity);
+	if (Opacity <= 0.0f)
+	{
+		RemoveFromParent();
 	}
 }
 

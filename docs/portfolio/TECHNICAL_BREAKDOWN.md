@@ -106,11 +106,13 @@ stateDiagram-v2
 
 ## 5. Environment workflow
 
-Everything in the district is generated from scripts, so the level can be rebuilt from source (ADR-013, ADR-015):
+Everything in the five sectors is generated from scripts, so every level can be rebuilt from source (ADR-013, ADR-015, ADR-024):
 
 - **Meshes:** `Scripts/Editor/build_content.py` builds every prop, the modular kit, the stations, the gateway, the skyline, the hero's armour pieces, the robot and the drone with Geometry Script primitives (boxes, cylinders, tori, sweeps, bevels). A build-time check makes sure every primitive carries the material slot it was built with (ADR-022).
-- **Materials:** 11 master materials with procedural HLSL custom nodes and no textures (facades, energy, portal vortex, planet), plus 45 instances in the measured style-guide palette.
-- **Levels:** `build_levels.py` places the district (5 zones), the AI routes, the menu stage and the showcase stages; `bake` runs Lightmass (baked lighting: the UHD 630 rules out Lumen and Nanite, ADR-003) and the reflection captures.
+- **Materials:** 13 master materials with procedural HLSL custom nodes (facades, energy, portal vortex, the planet and its atmosphere, a suit body split into regions by its rest pose, triplanar armour) and their instances in the measured style-guide palette.
+- **Textures:** generated, not photographed: `make_planet.py` builds a terrestrial planet (continents, oceans, clouds, ice, city lights, relief) and a star field on the 3D unit sphere, so there is no seam or pole pinch; `make_detail_textures.py` builds tileable armour, fabric, metal, concrete and wear maps. Each set went through independent review rounds with measured acceptance gates (ADR-025, ADR-026).
+- **Levels:** `build_levels.py` places the district (5 zones), the AI routes, the menu stage and the showcase stages. `campaign_levels.py` builds sectors 2–5 from a small vocabulary (deck, bridge, raised deck, station, patrol, gateway plaza, ...) that records every walkable rectangle and derives the NavMesh and Lightmass volumes, captures, cameras and the skyline's keep-clear zones from them; rail gaps are cut exactly to the bridges that meet them. `bake` runs Lightmass per map (baked lighting: the UHD 630 rules out Lumen and Nanite, ADR-003) and the reflection captures.
+- **Sky:** `ANexusSkyAnchor` keeps the sky dome and planet at a fixed offset from the camera after it moves, so the planet stays at infinity on 400 m maps (ADR-025).
 - **Audio:** synthesised by `Scripts/Audio/generate_sfx.py` (ADR-012).
 - **Art direction:** a 61-entry reference inventory and a style guide with a measured palette drive per-asset specs (`docs/art/`).
 

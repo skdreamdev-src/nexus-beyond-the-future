@@ -7,6 +7,7 @@
 #include "NexusHUDWidget.h"
 #include "NexusPauseMenuWidget.h"
 #include "NexusEndScreenWidget.h"
+#include "NexusGameInstance.h"
 #include "NexusAutopilotComponent.h"
 #include "NexusWarmupComponent.h"
 #include "Nexus.h"
@@ -42,11 +43,31 @@ void ANexusPlayerController::BeginPlay()
 			}
 		}
 		ApplyGameInputMode();
-		// The warm-up gate fades in; the intro title waits until the district is actually visible
+
+		// Over the warm-up's black hold: the sector's title card (ADR-024), dismissed when the scene is ready
+		if (!Warmup->IsSceneReady())
+		{
+			LoadingCard = CreateWidget<UNexusLoadingCardWidget>(this, UNexusLoadingCardWidget::StaticClass());
+			if (LoadingCard)
+			{
+				LoadingCard->AddToViewport(60);
+			}
+		}
+
+		// The warm-up gate fades in; the intro title waits until the level is actually visible
 		Warmup->WhenSceneReady(FSimpleDelegate::CreateWeakLambda(this, [this]()
 		{
-			ShowBanner(NSLOCTEXT("Nexus", "IntroTitle", "NEXUS RESEARCH DISTRICT"),
-				NSLOCTEXT("Nexus", "IntroSub", "Power grid offline. Security system still active."), 5.0f);
+			if (LoadingCard)
+			{
+				LoadingCard->Dismiss();
+				LoadingCard = nullptr;
+			}
+			const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+			const FNexusCampaignLevel* Level = GI ? GI->GetCurrentLevel() : nullptr;
+			const FText Title = Level ? FText::FromString(Level->Title.ToUpper()) : NSLOCTEXT("Nexus", "IntroTitle", "NEXUS RESEARCH DISTRICT");
+			const FText Sub = Level && !Level->Intro.IsEmpty() ? FText::FromString(Level->Intro)
+				: NSLOCTEXT("Nexus", "IntroSub", "Power grid offline. Security system still active.");
+			ShowBanner(Title, Sub, 5.0f);
 		}));
 	}
 }
@@ -168,13 +189,21 @@ void ANexusPlayerController::BeginCinematic()
 void ANexusPlayerController::ShowEndScreen(const FNexusMissionStats& Stats)
 {
 	bMissionEnded = true;
+	// The campaign records the level (progress, best time, run totals) and says which screen this is (ADR-024)
+	FNexusLevelResult Result;
+	Result.Stats = Stats;
+	Result.RunTotals = Stats;
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		Result = GI->RecordLevelComplete(Stats);
+	}
 	if (!EndWidget)
 	{
 		EndWidget = CreateWidget<UNexusEndScreenWidget>(this, UNexusEndScreenWidget::StaticClass());
 	}
 	if (EndWidget)
 	{
-		EndWidget->SetStats(Stats);
+		EndWidget->SetResult(Result);
 		EndWidget->AddToViewport(50);
 		EndWidget->EnterMenuInput();
 	}
@@ -184,8 +213,18 @@ void ANexusPlayerController::ShowEndScreen(const FNexusMissionStats& Stats)
 	}
 	if (Autopilot)
 	{
-		Autopilot->NotifyEndScreenShown(Stats);
+		Autopilot->NotifyEndScreenShown(Result);
 	}
+}
+
+bool ANexusPlayerController::PressEndScreenPrimary()
+{
+	if (EndWidget && EndWidget->IsInViewport())
+	{
+		EndWidget->PressPrimary();
+		return true;
+	}
+	return false;
 }
 
 void ANexusPlayerController::HandlePauseAction()

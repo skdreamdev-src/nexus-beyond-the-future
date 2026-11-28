@@ -7,6 +7,7 @@
 #include "NexusObjectiveSubsystem.h"
 #include "NexusInfoTerminal.h"
 #include "NexusGameData.h"
+#include "NexusGameInstance.h"
 #include "Nexus.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -40,6 +41,10 @@ void ANexusGameMode::BeginPlay()
 	Super::BeginPlay();
 
 	MissionStartTime = GetWorld()->GetTimeSeconds();
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->NotifyLevelStarted(GetWorld());
+	}
 
 	for (TActorIterator<ANexusInfoTerminal> It(GetWorld()); It; ++It)
 	{
@@ -78,9 +83,12 @@ void ANexusGameMode::HandleNodeProgress(int32 Activated, int32 Total)
 
 void ANexusGameMode::HandleAllNodesActivated()
 {
-	LastAnnouncedNodes = 3;
+	if (const UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this))
+	{
+		LastAnnouncedNodes = Objectives->GetTotalCount();
+	}
 	AnnounceToPlayer(LOCTEXT("AllOnline", "POWER GRID RESTORED"),
-		LOCTEXT("AllOnlineSub", "The gateway is awakening. Reach the gateway plaza."), 5.0f);
+		LOCTEXT("AllOnlineSub", "The gateway is awakening. Reach the gateway."), 5.0f);
 }
 
 void ANexusGameMode::AnnounceToPlayer(const FText& Title, const FText& Subtitle, float Duration) const

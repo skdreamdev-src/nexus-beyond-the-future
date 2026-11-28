@@ -41,6 +41,9 @@ public:
 
 	void ShowEndScreen(const FNexusMissionStats& Stats);
 
+	/** Clicks the end screen's first button (NEXT SECTOR or PLAY AGAIN) the way a player would; for campaign autopilot runs */
+	bool PressEndScreenPrimary();
+
 	UFUNCTION(BlueprintCallable, Category="NEXUS")
 	void TogglePause();
 
@@ -74,6 +77,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UNexusHUDWidget> HUDWidget;
 	UPROPERTY(Transient) TObjectPtr<UNexusPauseMenuWidget> PauseWidget;
 	UPROPERTY(Transient) TObjectPtr<UNexusEndScreenWidget> EndWidget;
+	UPROPERTY(Transient) TObjectPtr<class UNexusLoadingCardWidget> LoadingCard;
 
 	FTransform RespawnTransform;
 	bool bHasRespawnTransform = false;

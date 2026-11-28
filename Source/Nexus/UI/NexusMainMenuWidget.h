@@ -13,15 +13,30 @@ class UNexusControlsPanel;
 class UCanvasPanel;
 class UImage;
 
-/** Title screen: Start Mission, Settings, Controls, Quit */
+/** Routes one sector-select button's click to the menu with that button's level index */
+UCLASS()
+class UNexusSectorClickProxy : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	TWeakObjectPtr<class UNexusMainMenuWidget> Menu;
+	int32 Index = 0;
+
+	UFUNCTION() void HandleClicked();
+};
+
+/** Title screen: Continue (with progress), New Game, Select Sector, Settings, Controls, Quit (ADR-024) */
 UCLASS()
 class UNexusMainMenuWidget : public UNexusMenuWidgetBase
 {
 	GENERATED_BODY()
 
+	friend class UNexusSectorClickProxy;
+
 public:
 
-	/** Same path as clicking Start Mission (click sound, fade, StartMission). Used by the autopilot. */
+	/** Same path as clicking New Game (click sound, fade, StartMission). Used by the autopilot. */
 	void PressStart() { HandleStart(); }
 
 	/** True while the warm-up still image is on screen, including its cross-fade to the live scene */
@@ -34,13 +49,25 @@ protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UFUNCTION() void HandleStart();
+	UFUNCTION() void HandleContinue();
+	UFUNCTION() void HandleSectors();
 	UFUNCTION() void HandleSettings();
 	UFUNCTION() void HandleControls();
 	UFUNCTION() void HandleQuit();
+	UFUNCTION() void HandleSectorsBack();
 
 private:
 
 	void ShowMain();
+
+	/** Page 3: one button per campaign level; locked ones are disabled */
+	void BuildSectorPage();
+
+	/** Fades to black, then runs Travel (every way out of the menu into a level) */
+	void BeginTravel(TFunction<void(class UNexusGameInstance*)> Travel);
+
+	/** Sector select buttons call this with their level index */
+	void HandleSectorChosen(int32 Index);
 
 	/**
 	 *  Warm-up backdrop (ADR-022): while the pipeline warm-up keeps the live scene black, the menu shows a real capture
@@ -52,6 +79,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UNexusSettingsPanel> SettingsPanel;
 	UPROPERTY(Transient) TObjectPtr<UNexusControlsPanel> ControlsPanel;
 	UPROPERTY(Transient) TObjectPtr<UWidget> StartButton;
+	UPROPERTY(Transient) TObjectPtr<UWidget> SectorPage;
+	UPROPERTY(Transient) TObjectPtr<UWidget> SectorFirstButton;
+	UPROPERTY(Transient) TObjectPtr<UWidget> MainDefaultFocus;
+	UPROPERTY(Transient) TArray<TObjectPtr<UNexusSectorClickProxy>> SectorProxies;
 	UPROPERTY(Transient) TObjectPtr<UWidget> Backdrop;
 	UPROPERTY(Transient) TObjectPtr<UImage> BackdropImage;
 	float BackdropOpacity = 1.0f;
@@ -61,7 +92,7 @@ private:
 	bool bStarting = false;
 };
 
-/** In-game pause: Resume, Restart, Settings, Controls, Main Menu, Quit */
+/** In-game pause: Resume, Restart Sector, Settings, Controls, Main Menu, Quit */
 UCLASS()
 class UNexusPauseMenuWidget : public UNexusMenuWidgetBase
 {
@@ -89,7 +120,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWidget> ResumeButton;
 };
 
-/** Mission results with Play Again / Main Menu */
+/**
+ *  Level results (ADR-024). A level that is not the last shows SECTOR n / N SECURED with Next Sector, Replay Sector and
+ *  Main Menu. The last level shows MISSION COMPLETE with the run's totals, Play Again and Main Menu.
+ */
 UCLASS()
 class UNexusEndScreenWidget : public UNexusMenuWidgetBase
 {
@@ -97,19 +131,57 @@ class UNexusEndScreenWidget : public UNexusMenuWidgetBase
 
 public:
 
-	void SetStats(const FNexusMissionStats& Stats);
+	void SetResult(const FNexusLevelResult& Result);
+
+	/** Same path as clicking Next Sector (or Play Again on the final screen). Used by the autopilot's campaign runs. */
+	void PressPrimary() { HandlePrimary(); }
+
+	bool IsFinalScreen() const { return bFinal; }
 
 protected:
 
 	virtual void Build() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
-	UFUNCTION() void HandleRestart();
+	UFUNCTION() void HandlePrimary();
+	UFUNCTION() void HandleReplay();
 	UFUNCTION() void HandleMainMenu();
 
 private:
 
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> HeaderText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> EpilogueText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> StatsText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PrimaryLabel;
+	UPROPERTY(Transient) TObjectPtr<UWidget> ReplayButton;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ContentRoot;
 	float Elapsed = 0.0f;
+	bool bFinal = true;
+	bool bLeaving = false;
+};
+
+/**
+ *  Shown over the warm-up's black hold while a level's shaders get ready (ADR-024): the sector number, its title and
+ *  one line about it, so a level load reads as a briefing rather than a black screen. Removed when the scene is ready.
+ */
+UCLASS()
+class UNexusLoadingCardWidget : public UNexusMenuWidgetBase
+{
+	GENERATED_BODY()
+
+public:
+
+	/** Starts the fade-out; the card removes itself when done */
+	void Dismiss() { bDismissing = true; }
+
+protected:
+
+	virtual void Build() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+private:
+
+	float Opacity = 1.0f;
+	bool bDismissing = false;
 };

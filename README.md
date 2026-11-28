@@ -1,12 +1,14 @@
 # NEXUS: Beyond the Future
 
-A third-person sci-fi vertical slice built in **Unreal Engine 5.8** (C++).
+A third-person sci-fi action game in **Unreal Engine 5.8** (C++): a five-sector campaign that grew out of a vertical slice.
 
-You arrive in an abandoned research district whose power grid has failed. A security AI called AEGIS still patrols it. To finish the mission:
+You arrive in an abandoned research district whose power grid has failed. A security AI called AEGIS still patrols it. In each of five sectors:
 
-1. Restore three power stations.
+1. Restore the sector's power stations (three, four in the last).
 2. Survive security drones and combat robots.
-3. Walk through the reawakened NEXUS gateway.
+3. Walk through the reawakened gateway into the next sector.
+
+The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **Cryo Archive** and **Nexus Core**. Each is an elevated megastructure above a city, from 168 × 110 m (the district) up to 422 × 260 m. Progress is saved: CONTINUE, NEW GAME, SELECT SECTOR ([ADR-024](docs/ARCHITECTURE_DECISIONS.md)).
 
 ![Arrival vista](docs/screenshots/Showcase_Shot_10_Vista.png)
 
@@ -20,12 +22,15 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 - **Security AI:** drones and robots share one state machine with patrol, alert (a visible telegraph), pursue, attack, search and return. It recovers from path failures and stuck movement, and a leash keeps units near their area. The decision function is pure, so it is unit-tested.
   - **Drone:** hovers above its ground navigation path and fires a telegraphed laser. The aim tracks you, then locks for 0.4 s before firing, which gives you a fair window to dodge.
   - **Combat robot:** telegraphs each melee attack, then swings using the template's montages.
-- **Gateway:** stays locked until 3/3. It then plays an unlock sequence: rings spin up, the portal ignites, the beacon turns cyan and the barrier drops. Walking in starts a scripted ending cinematic and the end screen with mission stats.
+- **Campaign:** levels in order from Project Settings; a SECTOR SECURED screen with NEXT SECTOR and REPLAY SECTOR; saved progress and best times; a title card while a sector loads.
+- **Planet and sky:** a generated terrestrial planet (continents, oceans, clouds, ice, city lights on the night side) lit with a real terminator and atmosphere, and a star field with a Milky Way; the sky follows the camera so it stays at infinity on large maps ([ADR-025](docs/ARCHITECTURE_DECISIONS.md)).
+- **Characters:** a suit material on the body (fabric, panels, piping), textured armour, a real-size helmet ([ADR-026](docs/ARCHITECTURE_DECISIONS.md)).
+- **Gateway:** stays locked until every station in the sector is online. It then plays an unlock sequence: rings spin up, the portal ignites, the beacon turns cyan and the barrier drops. Walking in starts a scripted ending cinematic and the end screen with mission stats.
 - **UI:** main menu, pause, settings, controls, HUD and end screen, all built in C++. Settings for volume, look sensitivity, invert Y, graphics quality and window mode apply immediately and are saved. While the packaged game compiles its pipelines at launch, the menu shows a real capture of its own scene and then cross-fades to the live view.
 - **Input:** Enhanced Input, keyboard/mouse and gamepad. See [docs/CONTROLS.md](docs/CONTROLS.md).
 - **Tooling:**
   - automation tests
-  - an end-to-end **autopilot** that plays the mission and reports PASS/FAIL
+  - an end-to-end **autopilot** that plays a level, or the whole campaign through NEXT SECTOR, and reports PASS/FAIL
   - a **showcase director** that captures turnaround and portfolio screenshots
   - a **UI flow driver** that presses the menu buttons by mouse, keyboard and gamepad and checks each result (the settings panel is left with Escape or gamepad B, which run the same handler as its BACK button)
   - a **gameplay QA** that checks the interaction prompt and the live AI in the real district: patrols, detection, the laser's fairness, search and return, stall recovery
@@ -43,12 +48,12 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 ```powershell
 .\Scripts\Build\Nexus.ps1 compile     # build the editor target
 .\Scripts\Build\Nexus.ps1 content     # (re)generate materials, meshes, audio, data asset
-.\Scripts\Build\Nexus.ps1 levels      # (re)generate maps
-.\Scripts\Build\Nexus.ps1 bake        # lightmaps + reflection captures + navmesh
+.\Scripts\Build\Nexus.ps1 levels [maps]  # (re)generate maps (all, or e.g. L_FoundryYards,L_NexusCore)
+.\Scripts\Build\Nexus.ps1 bake [maps] [Preview|Production]  # lightmaps + reflection captures (default: every gameplay map)
 .\Scripts\Build\Nexus.ps1 tests       # automation tests
-.\Scripts\Build\Nexus.ps1 autopilot   # headless end-to-end playthrough
+.\Scripts\Build\Nexus.ps1 autopilot [map|campaign]  # headless end-to-end playthrough of a level or of all five sectors
 .\Scripts\Build\Nexus.ps1 package     # Win64 Shipping build into Packaged/
-.\Scripts\Build\Nexus.ps1 package-test  # run the Shipping build end to end (menu, mission, end screen)
+.\Scripts\Build\Nexus.ps1 package-test  # run the Shipping build end to end (menu, mission, end screen); package-test campaign = all five sectors
 .\Scripts\Build\Nexus.ps1 uitest menus    # press every menu button (mouse, keyboard, gamepad) and check each result; also: replay
 .\Scripts\Build\Nexus.ps1 package-test menus fullscreen  # the same in the Shipping build, launched like a player (also: replay)
 .\Scripts\Build\Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"  # menu still for the warm-up backdrop
@@ -57,6 +62,8 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut.json  # cut the trailer
 .\Scripts\Build\Nexus.ps1 photos          # photo-mode stills at story moments of an autopilot playthrough
 python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
+python -I Scripts\Art\make_planet.py .          # planet and star maps into SourceArt/Planet (committed; content imports them)
+python -I Scripts\Art\make_detail_textures.py . # tileable detail maps into SourceArt/Textures
 ```
 
 Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `L_ResearchDistrict` is the mission.

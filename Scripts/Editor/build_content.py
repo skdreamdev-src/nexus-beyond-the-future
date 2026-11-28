@@ -336,39 +336,6 @@ return Color * v * scan * Intensity;
     return mat
 
 
-def build_sky_material():
-    mat = new_material(ROOT + "/Materials/M_Nexus_Sky")
-    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property("two_sided", True)
-    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 0)
-    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 150)
-    b = sparam(mat, "Brightness", 1.0, -900, 300)
-    code = r"""
-float3 d = normalize(WP - OP);
-float h = d.z;
-float3 horizon = float3(0.09, 0.19, 0.30);
-float3 zenith = float3(0.004, 0.010, 0.032);
-float3 col = lerp(horizon, zenith, saturate(pow(max(h, 0.0), 0.45)));
-col += float3(0.22, 0.32, 0.55) * pow(saturate(1.0 - abs(h)), 10.0) * 0.6;
-col = (h < 0.0) ? lerp(horizon * 0.5, float3(0.008, 0.012, 0.02), saturate(-h * 4.0)) : col;
-float3 sp = d * 420.0;
-float3 cellId = floor(sp);
-float n = frac(sin(dot(cellId, float3(12.9898, 78.233, 37.719))) * 43758.5453);
-float3 fp = frac(sp) - 0.5;
-float star = (n > 0.986) ? smoothstep(0.09, 0.0, length(fp)) * (n - 0.986) * 70.0 : 0.0;
-col += star * saturate(h * 3.0) * float3(0.8, 0.9, 1.0) * 3.0;
-float neb = sin(d.x * 3.1 + d.y * 2.3 + 0.7) * sin(d.y * 4.7 - d.z * 2.0);
-col += float3(0.12, 0.05, 0.22) * saturate(neb) * saturate(h * 2.0) * 0.35;
-return col * Brightness;
-"""
-    out = custom(mat, code, ["WP", "OP", "Brightness"], F3, -450, 100, "NexusSky")
-    for src, name in ((wp, "WP"), (op, "OP"), (b, "Brightness")):
-        link(src, out, name)
-    to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    finish_material(mat)
-    return mat
-
-
 # Facade v3 (2026-11-27). Version 2 drew one dark square per cell, which read as identical black holes in a flat white
 # grid. Each cell (WinSize: one bay wide, one floor high) now has a white spandrel band and a glass ribbon (0.34-0.82
 # of the floor) split by mullions at the bay edge and mid-bay. Per building (actor position seed): about 18 % of the
@@ -513,91 +480,563 @@ PLANET_LIGHT = color(-0.42, 0.89, 0.15)
 PLANET_RADIUS, PLANET_ATMO_RADIUS = 40000.0, 42400.0
 
 
-def build_planet_material():
-    """Gas giant (MAT sky element, style guide 2.5 colours): warped latitude bands, pale streaks, two storm ovals, a
-    soft terminator, limb darkening and a thin day-side atmosphere rim. Bands follow the planet's own axis (local
-    position); the light is in world space, so rotating the planet never turns its lit side away again."""
+def import_texture(src_rel, dest, name, srgb=True, compression=None, lod_group=None, never_stream=True, wrap_v=False):
+    """Imports SourceArt/<src_rel> as a texture (ADR-025). Generated PNGs are committed, so the content build does not
+    need the generator's Python (system Python 3.12 with numpy and Pillow, which UE's embedded Python lacks)."""
+    src = os.path.join(PROJECT_DIR, "SourceArt", *src_rel.split("/"))
+    if not os.path.isfile(src):
+        unreal.log_error("NEXUS_BUILD missing generated texture " + src)
+        return None
+    ensure_dir(dest)
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", src)
+    task.set_editor_property("destination_path", dest)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("save", True)
+    TOOLS.import_asset_tasks([task])
+    tex = unreal.load_asset(dest + "/" + name)
+    if tex is None:
+        unreal.log_error("NEXUS_BUILD texture import failed: " + src)
+        return None
+    tex.set_editor_property("srgb", srgb)
+    if compression is not None:
+        tex.set_editor_property("compression_settings", compression)
+    if lod_group is not None:
+        tex.set_editor_property("lod_group", lod_group)
+    tex.set_editor_property("never_stream", never_stream)
+    if not wrap_v:
+        tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
+    EAL.save_loaded_asset(tex)
+    log("texture {} imported ({} x {})".format(name, tex.blueprint_get_size_x(), tex.blueprint_get_size_y()))
+    return tex
+
+
+def build_planet_textures():
+    """Equirectangular planet and star maps from Scripts/Art/make_planet.py (SourceArt/Planet)"""
+    dest = ROOT + "/Textures/Planet"
+    TC = unreal.TextureCompressionSettings
+    g = unreal.TextureGroup.TEXTUREGROUP_SKYBOX
+    return {
+        "albedo": import_texture("Planet/T_Planet_Albedo.png", dest, "T_Planet_Albedo", True, TC.TC_BC7, g),
+        "normal": import_texture("Planet/T_Planet_Normal.png", dest, "T_Planet_Normal", False, TC.TC_NORMALMAP, g),
+        "masks": import_texture("Planet/T_Planet_Masks.png", dest, "T_Planet_Masks", False, TC.TC_MASKS, g),
+        "clouds": import_texture("Planet/T_Planet_Clouds.png", dest, "T_Planet_Clouds", False, TC.TC_GRAYSCALE, g),
+        "stars": import_texture("Planet/T_Sky_Stars.png", dest, "T_Sky_Stars", False, TC.TC_GRAYSCALE, g),
+    }
+
+
+# Equirect lookup on a unit direction (Z up) with seam-safe derivatives: the longitude wraps at +-pi, where a plain
+# Sample would pick the smallest mip for a one-pixel column. Both the wrapped and the shifted coordinate are
+# differentiated and the smaller derivative is kept.
+EQUIRECT = r"""
+float lonA = atan2(n.y, n.x);
+float latA = asin(clamp(n.z, -1.0, 1.0));
+float2 uv = float2(lonA * 0.15915494 + 0.5, 0.5 - latA * 0.31830989);
+float2 uvS = float2(frac(uv.x + 0.5), uv.y);
+float2 dX = ddx(uv), dY = ddy(uv);
+float2 dXs = ddx(uvS), dYs = ddy(uvS);
+dX.x = (abs(dXs.x) < abs(dX.x)) ? dXs.x : dX.x;
+dY.x = (abs(dYs.x) < abs(dY.x)) ? dYs.x : dY.x;
+"""
+
+
+def build_planet_material(tex):
+    """Planet v3 (ADR-025): a terrestrial world from generated maps. Albedo with relief lighting from a normal map, a
+    sharp day/night terminator with twilight reddening, ocean glint, drifting clouds lit past the terminator with their
+    shadows on the ground, city lights on the night side and a blue limb haze. Lit in the planet's own frame: LightDir
+    (world, set per level by ANexusSkyAnchor) and the view vector are turned into local space first."""
     mat = new_material(ROOT + "/Materials/M_Nexus_Planet")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -900, 0)
-    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 120)
-    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 240)
-    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 360)
-    ld = vparam(mat, "LightDir", PLANET_LIGHT, -900, 480)
-    b = sparam(mat, "Brightness", 0.6, -900, 630)
-    ac = vparam(mat, "AtmoColor", color(0.30, 0.55, 1.0), -900, 730)
-    rs = sparam(mat, "RimStrength", 0.45, -900, 880)
-    code = r"""
-float3 nl = normalize(LP);
-float3 nw = normalize(WP - OP);
-float3 L = normalize(LightDir);
-float lat = nl.z;
-float lon = atan2(nl.y, nl.x + 1e-6);
-float warp = 0.050 * sin(lon * 3.0 + lat * 8.0) + 0.022 * sin(lon * 7.0 - lat * 19.0 + 1.3) + 0.010 * sin(lon * 15.0 + lat * 41.0);
-float y = lat + warp;
-float b1 = 0.5 + 0.5 * sin(y * 21.0);
-float b2 = 0.5 + 0.5 * sin(y * 53.0 + 1.1);
-float b3 = 0.5 + 0.5 * sin(y * 117.0 + 2.3 + sin(lon * 4.0) * 1.5);
-float calm = 1.0 - smoothstep(0.62, 0.86, abs(lat));
-float bands = lerp(0.45, b1 * 0.62 + b2 * 0.28 + b3 * 0.10, calm);
-float3 deep = float3(0.015, 0.076, 0.258);
-float3 haze = float3(0.238, 0.337, 0.571);
-float3 pale = float3(0.638, 0.723, 0.855);
-float3 col = lerp(deep, haze, smoothstep(0.2, 0.8, bands));
-col = lerp(col, pale, smoothstep(0.80, 0.97, b2) * 0.32 * calm);
-float2 o1 = float2(lon - 1.9, lat + 0.12);
-float2 o2 = float2(lon - 2.6, lat - 0.18);
-o1.x -= 6.2831853 * round(o1.x / 6.2831853);
-o2.x -= 6.2831853 * round(o2.x / 6.2831853);
-float d1 = length(o1 * float2(1.0, 2.6)) / 0.22;
-float d2 = length(o2 * float2(1.0, 2.6)) / 0.13;
-float ring = smoothstep(0.55, 0.85, d1) * (1.0 - smoothstep(0.85, 1.1, d1)) + smoothstep(0.55, 0.85, d2) * (1.0 - smoothstep(0.85, 1.1, d2));
-float eye = (1.0 - smoothstep(0.0, 0.6, d1)) + (1.0 - smoothstep(0.0, 0.6, d2));
-col = lerp(col, pale, saturate(ring) * 0.55);
-col = lerp(col, deep * 1.3, saturate(eye) * 0.5);
-float ndl = dot(nw, L);
-float ndv = saturate(dot(nw, normalize(V)));
-float lit = smoothstep(-0.10, 0.45, ndl) * (0.55 + 0.45 * saturate(ndl));
-float limbDark = lerp(0.7, 1.0, sqrt(ndv));
-float rim = pow(1.0 - ndv, 3.5) * smoothstep(-0.30, 0.50, ndl);
-return col * (lit * limbDark + 0.025) * Brightness + AtmoColor * rim * RimStrength;
+    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -1300, 0)
+    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1300, 120)
+    ld = vparam(mat, "LightDir", color(-0.42, 0.89, 0.15), -1300, 240)
+    to_local = []
+    for i, src in enumerate((ld, cv)):
+        t = expr(mat, unreal.MaterialExpressionTransform, -1000, 120 + i * 120,
+                 transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+                 transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+        link(src, t, "")
+        to_local.append(t)
+    tm = expr(mat, unreal.MaterialExpressionTime, -1300, 360)
+    objs = {}
+    for i, key in enumerate(("albedo", "normal", "masks", "clouds")):
+        name = {"albedo": "Albedo", "normal": "NormalMap", "masks": "Masks", "clouds": "Clouds"}[key]
+        ST = unreal.MaterialSamplerType
+        sampler = {"albedo": ST.SAMPLERTYPE_COLOR, "normal": ST.SAMPLERTYPE_NORMAL, "masks": ST.SAMPLERTYPE_MASKS,
+                   "clouds": ST.SAMPLERTYPE_LINEAR_GRAYSCALE}[key]
+        objs[name] = expr(mat, unreal.MaterialExpressionTextureObjectParameter, -1300, 480 + i * 140, parameter_name=name,
+                          texture=tex[key], sampler_type=sampler)
+    b = sparam(mat, "Brightness", 1.0, -1000, 400)
+    bump = sparam(mat, "Relief", 1.6, -1000, 500)
+    ac = vparam(mat, "AtmoColor", color(0.28, 0.52, 1.0), -1000, 600)
+    cc = vparam(mat, "CityColor", color(1.0, 0.62, 0.28), -1000, 740)
+    cs = sparam(mat, "CloudSpeed", 0.0015, -1000, 880)
+    code = EQUIRECT.replace("float lonA", "float3 n = normalize(LP);\nfloat lonA") + r"""
+float3 L = normalize(Ll);
+float3 Vv = normalize(Vl);
+float3 east = normalize(float3(-n.y, n.x, 0.0) + float3(1e-5, 0.0, 0.0));
+float3 north = cross(n, east);
+float3 alb = Albedo.SampleGrad(AlbedoSampler, uv, dX, dY).rgb;
+float2 nxy = NormalMap.SampleGrad(NormalMapSampler, uv, dX, dY).rg * 2.0 - 1.0;
+float3 nb = normalize(east * nxy.x * Relief + north * nxy.y * Relief + n * sqrt(saturate(1.0 - dot(nxy, nxy))));
+float4 mk = Masks.SampleGrad(MasksSampler, uv, dX, dY);
+float ocean = mk.r;
+float city = mk.g;
+float2 drift = float2(Time * CloudSpeed, 0.0);
+float cloud = Clouds.SampleGrad(CloudsSampler, uv + drift, dX, dY).r;
+float cosLat = max(sqrt(saturate(1.0 - n.z * n.z)), 0.15);
+float2 shadowShift = float2(dot(L, east) / (6.2831853 * cosLat), -dot(L, north) / 3.14159265) * 0.006;
+float cloudShadow = Clouds.SampleGrad(CloudsSampler, uv + drift - shadowShift, dX, dY).r;
+float ndlG = dot(n, L);
+float ndl = dot(nb, L);
+float day = smoothstep(-0.03, 0.10, ndlG);
+float3 trans = exp(-float3(0.32, 0.75, 1.75) * 0.22 / (saturate(ndlG) + 0.10));
+float3 ground = alb * saturate(ndl) * (1.0 - 0.55 * cloudShadow) * trans;
+float3 H = normalize(L + Vv);
+float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(H, Vv)), 5.0);
+float glint = pow(saturate(dot(n, H)), 260.0) * 30.0 * fres * ocean * (1.0 - cloud) * day;
+float cloudLit = saturate(ndlG + 0.08) * (0.85 + 0.15 * saturate(ndl));
+float3 col = lerp(ground, float3(0.92, 0.94, 0.97) * cloudLit * trans, cloud) + glint * trans;
+float night = 1.0 - smoothstep(-0.18, 0.04, ndlG);
+col += CityColor * city * night * (1.0 - 0.85 * cloud) * 0.55;
+float ndv = saturate(dot(n, Vv));
+float haze = pow(1.0 - ndv, 2.4);
+float hazeLit = smoothstep(-0.25, 0.35, ndlG);
+col = col * (1.0 - 0.55 * haze) + AtmoColor * haze * hazeLit * 0.55;
+return col * Brightness;
 """
-    out = custom(mat, code, ["LP", "WP", "OP", "V", "LightDir", "Brightness", "AtmoColor", "RimStrength"], F3, -450, 50, "Planet")
-    for src, nm in ((lp, "LP"), (wp, "WP"), (op, "OP"), (cv, "V"), (ld, "LightDir"), (b, "Brightness"), (ac, "AtmoColor"), (rs, "RimStrength")):
-        link(src, out, nm)
+    out = custom(mat, code, ["LP", "Ll", "Vl", "Time", "Albedo", "NormalMap", "Masks", "Clouds", "Brightness", "Relief", "AtmoColor", "CityColor", "CloudSpeed"],
+                 F3, -500, 200, "PlanetV3")
+    link(lp, out, "LP")
+    link(to_local[0], out, "Ll")
+    link(to_local[1], out, "Vl")
+    link(tm, out, "Time")
+    for nm, e in objs.items():
+        link(e, out, nm)
+    for e, nm in ((b, "Brightness"), (bump, "Relief"), (ac, "AtmoColor"), (cc, "CityColor"), (cs, "CloudSpeed")):
+        link(e, out, nm)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
     return mat
 
 
 def build_planet_atmo_material():
-    """Additive atmosphere shell around the planet (slot 1 of SM_Planet): glow from the planet's limb outward to the
-    shell's edge, on the day side only. A rim drawn on the planet alone cannot reach outside its disc."""
+    """Atmosphere shell v2 (slot 1 of SM_Planet, additive): single scattering along the view ray through an exponential
+    shell. Density falls off with height above the planet's limb, the glow is brightest where the ray grazes the sunlit
+    limb (Rayleigh phase) with a small forward-scattering lobe near the terminator (Mie), and nothing is drawn over the
+    disc itself (the planet material carries its own haze there)."""
     mat = new_material(ROOT + "/Materials/M_Nexus_PlanetAtmo")
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 0)
     op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 120)
-    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 240)
-    ld = vparam(mat, "LightDir", PLANET_LIGHT, -900, 360)
-    ac = vparam(mat, "AtmoColor", color(0.30, 0.55, 1.0), -900, 510)
-    i = sparam(mat, "Intensity", 0.8, -900, 660)
-    # On the shell, the planet's limb lies where dot(normal, view) = sqrt(1 - (Rplanet / Rshell)^2)
-    k = sparam(mat, "LimbNdv", math.sqrt(1.0 - (PLANET_RADIUS / PLANET_ATMO_RADIUS) ** 2), -900, 760)
+    cp = expr(mat, unreal.MaterialExpressionCameraPositionWS, -900, 240)
+    ld = vparam(mat, "LightDir", color(-0.42, 0.89, 0.15), -900, 360)
+    ac = vparam(mat, "AtmoColor", color(0.28, 0.52, 1.0), -900, 510)
+    i = sparam(mat, "Intensity", 1.1, -900, 660)
+    rp = sparam(mat, "PlanetRadius", PLANET_RADIUS, -900, 760)
+    hs = sparam(mat, "ScaleHeight", 0.018, -900, 860)
     code = r"""
-float3 nw = normalize(WP - OP);
-float ndv = saturate(dot(nw, normalize(V)));
-float outer = smoothstep(0.0, LimbNdv, ndv);
-float inner = 1.0 - smoothstep(LimbNdv, LimbNdv + 0.10, ndv);
-float day = smoothstep(-0.35, 0.45, dot(nw, normalize(LightDir)));
-return AtmoColor * (outer * outer * inner * day * Intensity);
+float3 O = CamPos - OP;
+float3 D = normalize(WP - CamPos);
+float t = -dot(O, D);
+float3 P = O + D * t;
+float b = length(P) / PlanetRadius;
+if (b < 1.0) return float3(0, 0, 0);
+float h = (b - 1.0) / ScaleHeight;
+float density = exp(-h);
+float depth = density * sqrt(6.2831853 * b / ScaleHeight) * 0.02;
+float3 L = normalize(LightDir);
+float sunlit = smoothstep(-0.30, 0.25, dot(normalize(P), L));
+float mu = dot(D, L);
+float rayleigh = 0.75 * (1.0 + mu * mu);
+float g = 0.72;
+float mie = (1.0 - g * g) / pow(abs(1.0 + g * g - 2.0 * g * mu), 1.5) * 0.08;
+float3 tint = AtmoColor + float3(1.0, 0.75, 0.55) * mie;
+return tint * (1.0 - exp(-depth)) * sunlit * rayleigh * Intensity;
 """
-    out = custom(mat, code, ["WP", "OP", "V", "LightDir", "AtmoColor", "Intensity", "LimbNdv"], F3, -450, 50, "PlanetAtmosphere")
-    for src, nm in ((wp, "WP"), (op, "OP"), (cv, "V"), (ld, "LightDir"), (ac, "AtmoColor"), (i, "Intensity"), (k, "LimbNdv")):
+    out = custom(mat, code, ["WP", "OP", "CamPos", "LightDir", "AtmoColor", "Intensity", "PlanetRadius", "ScaleHeight"], F3, -450, 50, "PlanetAtmosphereV2")
+    for src, nm in ((wp, "WP"), (op, "OP"), (cp, "CamPos"), (ld, "LightDir"), (ac, "AtmoColor"), (i, "Intensity"), (rp, "PlanetRadius"), (hs, "ScaleHeight")):
         link(src, out, nm)
     to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     finish_material(mat)
     return mat
+
+
+def build_sky_material(tex=None):
+    """Night sky v2 (ADR-025): the same horizon-to-zenith gradient, with a generated, pre-filtered star field and
+    Milky Way (T_Sky_Stars) instead of hashed cells, which flickered under TAA. The dome follows the camera
+    (ANexusSkyAnchor), so the view direction is the direction from the dome's centre."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_Sky")
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    wp = expr(mat, unreal.MaterialExpressionWorldPosition, -900, 0)
+    op = expr(mat, unreal.MaterialExpressionObjectPositionWS, -900, 150)
+    b = sparam(mat, "Brightness", 1.0, -900, 300)
+    sb = sparam(mat, "StarBrightness", 1.6, -900, 400)
+    stars = expr(mat, unreal.MaterialExpressionTextureObjectParameter, -900, 500, parameter_name="Stars", texture=tex["stars"],
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    code = EQUIRECT.replace("float lonA", "float3 d = normalize(WP - OP);\nfloat3 n = d;\nfloat lonA") + r"""
+float h = d.z;
+float3 horizon = float3(0.09, 0.19, 0.30);
+float3 zenith = float3(0.004, 0.010, 0.032);
+float3 col = lerp(horizon, zenith, saturate(pow(max(h, 0.0), 0.45)));
+col += float3(0.22, 0.32, 0.55) * pow(saturate(1.0 - abs(h)), 10.0) * 0.6;
+col = (h < 0.0) ? lerp(horizon * 0.5, float3(0.008, 0.012, 0.02), saturate(-h * 4.0)) : col;
+float s = Stars.SampleGrad(StarsSampler, uv, dX, dY).r;
+col += float3(0.82, 0.9, 1.0) * s * s * StarBrightness * saturate(h * 3.0);
+return col * Brightness;
+"""
+    out = custom(mat, code, ["WP", "OP", "Brightness", "StarBrightness", "Stars"], F3, -450, 100, "NexusSkyV2")
+    for src, name in ((wp, "WP"), (op, "OP"), (b, "Brightness"), (sb, "StarBrightness"), (stars, "Stars")):
+        link(src, out, name)
+    to_prop(out, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
+def build_detail_textures():
+    """Tileable detail maps from Scripts/Art/make_detail_textures.py (SourceArt/Textures), ADR-026"""
+    dest = ROOT + "/Textures/Detail"
+    TC = unreal.TextureCompressionSettings
+    g = unreal.TextureGroup.TEXTUREGROUP_CHARACTER
+    w = unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP
+    return {
+        "panel_n": import_texture("Textures/T_Detail_ArmorPanel_N.png", dest, "T_Detail_ArmorPanel_N", False, TC.TC_NORMALMAP, g, True, True),
+        "fabric_n": import_texture("Textures/T_Detail_Fabric_N.png", dest, "T_Detail_Fabric_N", False, TC.TC_NORMALMAP, g, True, True),
+        "brushed_n": import_texture("Textures/T_Detail_BrushedMetal_N.png", dest, "T_Detail_BrushedMetal_N", False, TC.TC_NORMALMAP, g, True, True),
+        "concrete_n": import_texture("Textures/T_Detail_Concrete_N.png", dest, "T_Detail_Concrete_N", False, TC.TC_NORMALMAP, w, True, True),
+        "masks": import_texture("Textures/T_Detail_Masks.png", dest, "T_Detail_Masks", False, TC.TC_MASKS, g, True, True),
+    }
+
+
+def tex_obj(mat, name, texture, sampler, x, y):
+    return expr(mat, unreal.MaterialExpressionTextureObjectParameter, x, y, parameter_name=name, texture=texture, sampler_type=sampler)
+
+
+def build_suit_body_material(dt):
+    """Suit body v1 (ADR-026) for the skinned hero and robot bodies (the UE5 mannequin mesh). The body is split into
+    suit regions by its rest-pose position (pre-skinned, so the regions ride with the skin): gloves past the wrist,
+    cuffs, forearm and upper-arm sleeves, elbow and knee joint pads, thigh and shin panels, boots, a belt and a hood.
+    Each region has its own colour, roughness and detail normal (a technical-fabric weave or armour panelling, tiled on
+    the mesh UVs), seams are cut where regions meet, and thin emissive piping runs around the cuffs, the boot tops,
+    the belt, the collar and down the outer seams of the legs and torso. Mesh space: X is the side, Y forward, Z up;
+    heights are the mannequin's (shoulder 144 cm, elbow 121, wrist x 45, knee 50, ankle 8)."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_SuitBody")
+    mat.set_editor_property("used_with_skeletal_mesh", True)
+    ST = unreal.MaterialSamplerType
+    # Pre-skinned position and normal exist only in the vertex shader (UE 5.8): pass them through interpolators
+    pp_vs = expr(mat, unreal.MaterialExpressionPreSkinnedPosition, -1900, 0)
+    pn_vs = expr(mat, unreal.MaterialExpressionPreSkinnedNormal, -1900, 120)
+    pp = expr(mat, unreal.MaterialExpressionVertexInterpolator, -1600, 0)
+    pn = expr(mat, unreal.MaterialExpressionVertexInterpolator, -1600, 120)
+    link(pp_vs, pp, "VS")
+    link(pn_vs, pn, "VS")
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1600, 240)
+    fab = tex_obj(mat, "FabricNormal", dt["fabric_n"], ST.SAMPLERTYPE_NORMAL, -1600, 360)
+    pan = tex_obj(mat, "PanelNormal", dt["panel_n"], ST.SAMPLERTYPE_NORMAL, -1600, 500)
+    msk = tex_obj(mat, "DetailMasks", dt["masks"], ST.SAMPLERTYPE_MASKS, -1600, 640)
+    params = [
+        ("SuitColor", color(0.008, 0.012, 0.03)), ("PlateColor", color(0.018, 0.024, 0.045)), ("JointColor", color(0.012, 0.013, 0.016)),
+        ("GloveColor", color(0.014, 0.016, 0.02)), ("HoodColor", color(0.006, 0.007, 0.009)), ("PipingColor", color(0.05, 0.258, 0.776)),
+    ]
+    vps = {nm: vparam(mat, nm, v, -1300, 0 + i * 130) for i, (nm, v) in enumerate(params)}
+    sps = {nm: sparam(mat, nm, v, -1300, 800 + i * 100) for i, (nm, v) in enumerate((
+        ("FabricTiling", 22.0), ("PanelTiling", 6.0), ("PipingIntensity", 2.5), ("HoodGloss", 0.0), ("SuitRoughness", 0.62),
+        ("PlateMetallic", 0.55), ("NormalStrength", 1.0)))}
+    region = r"""
+float3 p = PP;
+float ax = abs(p.x);
+float arm = step(19.0, ax) * step(98.0, p.z);
+float glove = arm * step(44.0, ax);
+float forearm = arm * (1.0 - glove) * step(p.z, 124.0);
+float elbow = arm * (1.0 - glove) * step(116.0, p.z) * step(p.z, 127.0);
+float upper = arm * (1.0 - glove) * (1.0 - forearm);
+float leg = (1.0 - arm) * step(p.z, 92.0);
+float boot = leg * step(p.z, 15.0);
+float knee = leg * (1.0 - boot) * step(43.0, p.z) * step(p.z, 58.0);
+float thigh = leg * step(58.0, p.z);
+float shin = leg * (1.0 - boot) * (1.0 - knee) * (1.0 - thigh);
+float head = (1.0 - arm) * step(153.0, p.z);
+float belt = (1.0 - arm) * (1.0 - leg) * step(p.z, 101.0);
+float torso = (1.0 - arm) * (1.0 - leg) * (1.0 - head) * (1.0 - belt);
+float plate = saturate(forearm * (1.0 - elbow) + shin + thigh * step(0.0, p.y) + torso * step(0.25, PN.y) + boot);
+float joint = saturate(elbow + knee + belt);
+float seamZ = min(min(min(abs(p.z - 15.0), abs(p.z - 43.0)), min(abs(p.z - 58.0), abs(p.z - 92.0))), min(abs(p.z - 101.0), abs(p.z - 153.0)));
+float seamA = arm * min(min(abs(ax - 44.0), abs(p.z - 124.0)), min(abs(p.z - 116.0), abs(p.z - 127.0)));
+float seam = 1.0 - smoothstep(0.25, 0.7, (1.0 - arm) * seamZ + arm * seamA);
+float side = (1.0 - smoothstep(0.06, 0.13, abs(PN.y))) * step(0.4, PN.x * sign(p.x)) * (leg * (1.0 - boot) + torso);
+float pipe = saturate(arm * (1.0 - smoothstep(0.25, 0.55, abs(ax - 42.2)))
+          + leg * (1.0 - smoothstep(0.2, 0.45, abs(p.z - 16.2)))
+          + (1.0 - arm) * (1.0 - smoothstep(0.2, 0.45, abs(p.z - 97.5))) * step(0.0, p.y)
+          + (1.0 - arm) * (1.0 - smoothstep(0.2, 0.4, abs(p.z - 151.0)))
+          + side);
+"""
+    color_code = region + r"""
+float3 c = lerp(SuitColor, PlateColor, plate);
+c = lerp(c, JointColor, joint);
+c = lerp(c, GloveColor, glove);
+c = lerp(c, HoodColor, head);
+float4 mk = DetailMasks.Sample(DetailMasksSampler, UV * PanelTiling * 0.5);
+c *= lerp(1.0, 0.82 + 0.36 * mk.r, 0.6) * (1.0 - 0.35 * mk.b);
+c = lerp(c, c * 0.25, seam * (1.0 - pipe));
+return c;
+"""
+    rough_code = region + r"""
+float4 mk = DetailMasks.Sample(DetailMasksSampler, UV * PanelTiling * 0.5);
+float r = lerp(SuitRoughness, 0.5, plate);
+r = lerp(r, 0.7, joint);
+r = lerp(r, 0.55, glove);
+r = lerp(r, lerp(0.8, 0.12, HoodGloss), head);
+r = saturate(r + (mk.r - 0.5) * 0.22 + mk.g * 0.15 * plate);
+return r;
+"""
+    metal_code = region + "return saturate(plate * PlateMetallic + head * HoodGloss * 0.85);"
+    emis_code = region + "return PipingColor * pipe * PipingIntensity;"
+    normal_code = region + r"""
+float2 fz = FabricNormal.Sample(FabricNormalSampler, UV * FabricTiling).rg * 2.0 - 1.0;
+float2 pz = PanelNormal.Sample(PanelNormalSampler, UV * PanelTiling).rg * 2.0 - 1.0;
+float hard = saturate(plate + glove * 0.6 + joint * 0.5);
+float2 xy = lerp(fz * 0.8, pz, hard) * NormalStrength * (1.0 - head * 0.7);
+return normalize(float3(xy, sqrt(saturate(1.0 - dot(xy, xy))) + 0.001));
+"""
+    inputs_common = ["PP", "PN", "UV"]
+    def wire(node, extra):
+        link(pp, node, "PP")
+        link(pn, node, "PN")
+        link(uv, node, "UV")
+        for nm in extra:
+            src = vps.get(nm) or sps.get(nm) or {"FabricNormal": fab, "PanelNormal": pan, "DetailMasks": msk}[nm]
+            link(src, node, nm)
+    col_in = ["SuitColor", "PlateColor", "JointColor", "GloveColor", "HoodColor", "PanelTiling", "DetailMasks"]
+    c_node = custom(mat, color_code, inputs_common + col_in, F3, -700, 0, "SuitColor")
+    wire(c_node, col_in)
+    r_in = ["SuitRoughness", "HoodGloss", "PanelTiling", "DetailMasks"]
+    r_node = custom(mat, rough_code, inputs_common + r_in, F1, -700, 300, "SuitRoughness")
+    wire(r_node, r_in)
+    m_in = ["PlateMetallic", "HoodGloss"]
+    m_node = custom(mat, metal_code, inputs_common + m_in, F1, -700, 500, "SuitMetallic")
+    wire(m_node, m_in)
+    e_in = ["PipingColor", "PipingIntensity"]
+    e_node = custom(mat, emis_code, inputs_common + e_in, F3, -700, 650, "SuitPiping")
+    wire(e_node, e_in)
+    n_in = ["FabricNormal", "PanelNormal", "FabricTiling", "PanelTiling", "NormalStrength"]
+    n_node = custom(mat, normal_code, inputs_common + n_in, F3, -700, 850, "SuitNormal")
+    wire(n_node, n_in)
+    to_prop(c_node, unreal.MaterialProperty.MP_BASE_COLOR)
+    to_prop(r_node, unreal.MaterialProperty.MP_ROUGHNESS)
+    to_prop(m_node, unreal.MaterialProperty.MP_METALLIC)
+    to_prop(e_node, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    to_prop(n_node, unreal.MaterialProperty.MP_NORMAL)
+    finish_material(mat)
+    return mat
+
+
+def build_armor_material(dt):
+    """Armour and prop surfaces v2 (ADR-026): the character master's parameters (BaseColor, Metallic, Roughness, Rim),
+    plus generated detail applied triplanar in the piece's own frame at its real size: armour panelling with bolts
+    and vents, brushed-metal streaks, grunge in the roughness, scratches that show brighter bare metal, and dirt in the
+    recesses. The armour pieces are unit meshes stretched per piece, so their UVs cannot carry a texture; object
+    position times object scale gives centimetres on every piece. The normal is computed in object space (UDN blend)
+    and output in world space."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_ArmorPBR")
+    mat.set_editor_property("used_with_static_lighting", True)
+    mat.set_editor_property("tangent_space_normal", False)
+    ST = unreal.MaterialSamplerType
+    lp = expr(mat, unreal.MaterialExpressionLocalPosition, -1700, 0)
+    nws = expr(mat, unreal.MaterialExpressionVertexNormalWS, -1700, 120)
+    n_local = expr(mat, unreal.MaterialExpressionTransform, -1450, 120,
+                   transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+                   transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    link(nws, n_local, "")
+    axes = []
+    for i, v in enumerate(((1, 0, 0), (0, 1, 0), (0, 0, 1))):
+        c3 = expr(mat, unreal.MaterialExpressionConstant3Vector, -1700, 260 + i * 110, constant=color(*v))
+        t = expr(mat, unreal.MaterialExpressionTransform, -1450, 260 + i * 110,
+                 transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                 transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        link(c3, t, "")
+        axes.append(t)
+    pan = tex_obj(mat, "PanelNormal", dt["panel_n"], ST.SAMPLERTYPE_NORMAL, -1700, 600)
+    brs = tex_obj(mat, "BrushedNormal", dt["brushed_n"], ST.SAMPLERTYPE_NORMAL, -1700, 740)
+    msk = tex_obj(mat, "DetailMasks", dt["masks"], ST.SAMPLERTYPE_MASKS, -1700, 880)
+    base = vparam(mat, "BaseColor", color(0.05, 0.06, 0.08), -1200, 0)
+    metal = sparam(mat, "Metallic", 0.7, -1200, 150)
+    rough = sparam(mat, "Roughness", 0.4, -1200, 250)
+    rim_c = vparam(mat, "RimColor", color(0.06, 0.32, 1.0), -1200, 350)
+    rim_s = sparam(mat, "RimStrength", 0.25, -1200, 500)
+    psize = sparam(mat, "PanelSize", 60.0, -1200, 600)
+    bmix = sparam(mat, "Brushed", 0.35, -1200, 700)
+    wear = sparam(mat, "Wear", 0.5, -1200, 800)
+    nstr = sparam(mat, "DetailStrength", 1.0, -1200, 900)
+    tri = r"""
+float3 sc = float3(length(AX), length(AY), length(AZ));
+float3 p = LP * sc / max(PanelSize, 1.0);
+float3 nl = normalize(NL * sc);
+float3 w = pow(abs(nl), 4.0);
+w /= max(w.x + w.y + w.z, 1e-4);
+"""
+    color_code = tri + r"""
+float4 mx = DetailMasks.Sample(DetailMasksSampler, p.zy);
+float4 my = DetailMasks.Sample(DetailMasksSampler, p.xz);
+float4 mz = DetailMasks.Sample(DetailMasksSampler, p.xy);
+float4 mk = mx * w.x + my * w.y + mz * w.z;
+float3 c = Base * (0.86 + 0.28 * mk.r) * (1.0 - 0.45 * mk.b);
+float bare = saturate(mk.g * 1.6 * Wear);
+float3 metalBare = float3(0.55, 0.57, 0.6);
+return lerp(c, metalBare, bare);
+"""
+    rough_code = tri + r"""
+float4 mk = DetailMasks.Sample(DetailMasksSampler, p.zy) * w.x + DetailMasks.Sample(DetailMasksSampler, p.xz) * w.y + DetailMasks.Sample(DetailMasksSampler, p.xy) * w.z;
+return saturate(Rough + (mk.r - 0.5) * 0.25 + mk.b * 0.2 - mk.g * Wear * 0.15);
+"""
+    metal_code = tri + r"""
+float4 mk = DetailMasks.Sample(DetailMasksSampler, p.zy) * w.x + DetailMasks.Sample(DetailMasksSampler, p.xz) * w.y + DetailMasks.Sample(DetailMasksSampler, p.xy) * w.z;
+return saturate(Metal + mk.g * Wear * 0.8);
+"""
+    normal_code = tri + r"""
+float2 tx = lerp(PanelNormal.Sample(PanelNormalSampler, p.zy).rg, BrushedNormal.Sample(BrushedNormalSampler, p.zy * 2.0).rg, Brushed) * 2.0 - 1.0;
+float2 ty = lerp(PanelNormal.Sample(PanelNormalSampler, p.xz).rg, BrushedNormal.Sample(BrushedNormalSampler, p.xz * 2.0).rg, Brushed) * 2.0 - 1.0;
+float2 tz = lerp(PanelNormal.Sample(PanelNormalSampler, p.xy).rg, BrushedNormal.Sample(BrushedNormalSampler, p.xy * 2.0).rg, Brushed) * 2.0 - 1.0;
+tx *= Strength; ty *= Strength; tz *= Strength;
+float3 nx = float3(nl.x, tx.y + nl.y, tx.x + nl.z);
+float3 ny = float3(ty.x + nl.x, nl.y, ty.y + nl.z);
+float3 nz = float3(tz.x + nl.x, tz.y + nl.y, nl.z);
+float3 n = normalize(nx * w.x + ny * w.y + nz * w.z);
+float3 world = n.x * AX / max(sc.x, 1e-4) + n.y * AY / max(sc.y, 1e-4) + n.z * AZ / max(sc.z, 1e-4);
+return normalize(world);
+"""
+    rim_code = r"""
+return RimColor * pow(1.0 - saturate(dot(normalize(NW), normalize(V))), 3.5) * RimStrength;
+"""
+    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -1200, 1000)
+    common = ["LP", "NL", "AX", "AY", "AZ", "PanelSize"]
+    def wire(node, extra):
+        link(lp, node, "LP")
+        link(n_local, node, "NL")
+        for t, nm in zip(axes, ("AX", "AY", "AZ")):
+            link(t, node, nm)
+        link(psize, node, "PanelSize")
+        for nm, src in extra:
+            link(src, node, nm)
+    c_node = custom(mat, color_code, common + ["DetailMasks", "Base", "Wear"], F3, -600, 0, "ArmorColor")
+    wire(c_node, (("DetailMasks", msk), ("Base", base), ("Wear", wear)))
+    r_node = custom(mat, rough_code, common + ["DetailMasks", "Rough", "Wear"], F1, -600, 250, "ArmorRoughness")
+    wire(r_node, (("DetailMasks", msk), ("Rough", rough), ("Wear", wear)))
+    m_node = custom(mat, metal_code, common + ["DetailMasks", "Metal", "Wear"], F1, -600, 450, "ArmorMetallic")
+    wire(m_node, (("DetailMasks", msk), ("Metal", metal), ("Wear", wear)))
+    n_node = custom(mat, normal_code, common + ["PanelNormal", "BrushedNormal", "Brushed", "Strength"], F3, -600, 650, "ArmorNormal")
+    wire(n_node, (("PanelNormal", pan), ("BrushedNormal", brs), ("Brushed", bmix), ("Strength", nstr)))
+    e_node = custom(mat, rim_code, ["NW", "V", "RimColor", "RimStrength"], F3, -600, 900, "ArmorRim")
+    link(nws, e_node, "NW")
+    link(cv, e_node, "V")
+    link(rim_c, e_node, "RimColor")
+    link(rim_s, e_node, "RimStrength")
+    to_prop(c_node, unreal.MaterialProperty.MP_BASE_COLOR)
+    to_prop(r_node, unreal.MaterialProperty.MP_ROUGHNESS)
+    to_prop(m_node, unreal.MaterialProperty.MP_METALLIC)
+    to_prop(n_node, unreal.MaterialProperty.MP_NORMAL)
+    to_prop(e_node, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
+def build_campaign_props(m):
+    """Props for the campaign sectors (ADR-024): a corrugated cargo container, an industrial tank, a pipe rack and a
+    cryo pod. All from Geometry Script primitives like the rest of the kit; materials from the style guide palette
+    (graphite, steel, panel white, limited amber, azure energy). Container paint varies per placement through slot 0."""
+    ind = ROOT + "/Environment/Industrial/"
+    mi = ROOT + "/Materials/Instances/"
+    A = m.get("armor_pbr") or m["character"]
+    m["container_navy"] = material_instance(mi + "MI_Prop_ContainerNavy", A, {"BaseColor": color(0.03, 0.05, 0.1)},
+                                            {"Metallic": 0.55, "Roughness": 0.5, "PanelSize": 90.0, "Brushed": 0.0, "Wear": 0.45, "RimStrength": 0.02})
+    m["container_amber"] = material_instance(mi + "MI_Prop_ContainerAmber", A, {"BaseColor": color(0.42, 0.2, 0.04)},
+                                             {"Metallic": 0.45, "Roughness": 0.55, "PanelSize": 90.0, "Brushed": 0.0, "Wear": 0.5, "RimStrength": 0.0})
+    m["container_white"] = material_instance(mi + "MI_Prop_ContainerWhite", A, {"BaseColor": color(0.45, 0.47, 0.52)},
+                                             {"Metallic": 0.35, "Roughness": 0.5, "PanelSize": 90.0, "Brushed": 0.0, "Wear": 0.4, "RimStrength": 0.0})
+    m["container_graphite"] = material_instance(mi + "MI_Prop_ContainerGraphite", A, {"BaseColor": color(0.035, 0.038, 0.045)},
+                                                {"Metallic": 0.6, "Roughness": 0.45, "PanelSize": 90.0, "Brushed": 0.1, "Wear": 0.4, "RimStrength": 0.0})
+    steel = m["char_steel"]
+    out = {}
+
+    # Cargo container 244 (X) x 600 (Y) x 259 (Z): corrugated long walls (ribs every 30 cm), corner posts, top and
+    # bottom rails, cross members on the roof, double doors with four locking bars at the +Y end.
+    # Slots: 0 paint, 1 steel, 2 warning
+    c = dm()
+    add(c, part_box(236, 592, 251, 0, 1.5), (0, 0, 129.5))
+    for sx in (-1, 1):
+        for i in range(19):
+            y = -270 + i * 30
+            add(c, part_box(4, 14, 225, 0, 1.0), (sx * 119, y, 129.5))
+    for i in range(10):
+        add(c, part_box(220, 8, 4, 0, 1.0), (0, -270 + i * 60, 258))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            add(c, part_box(16, 16, 259, 1, 2.0), (sx * 114, sy * 292, 129.5))
+        add(c, part_box(10, 600, 14, 1, 1.5), (sx * 117, 0, 7))
+        add(c, part_box(10, 600, 12, 1, 1.5), (sx * 117, 0, 253))
+    for sy in (-1, 1):
+        add(c, part_box(244, 10, 14, 1, 1.5), (0, sy * 297, 7))
+        add(c, part_box(244, 10, 12, 1, 1.5), (0, sy * 297, 253))
+    add(c, part_box(3, 1, 236, 1), (0, 300.5, 129.5))
+    for x in (-80, -30, 30, 80):
+        add(c, part_cyl(2.5, 236, 8, 1), (x, 302, 129.5))
+        add(c, part_box(10, 4, 8, 1, 0.5), (x, 302, 60))
+        add(c, part_box(10, 4, 8, 1, 0.5), (x, 302, 200))
+    add(c, part_box(200, 2, 8, 2), (0, -300.5, 220))
+    out["container"] = save_mesh(c, ind + "SM_Container_600", [m["container_navy"], steel, m["warning"]], 64, "box")
+
+    # Industrial tank: r 150, 600 high, three hoop bands, domed top with a hatch, a skirt, a ladder and an azure level
+    # gauge strip. Slots: 0 panel white, 1 steel, 2 energy, 3 graphite
+    t = dm()
+    add(t, part_cyl(150, 520, 32, 0, 0, BASE), (0, 0, 40))
+    add(t, part_cyl(156, 40, 32, 3, 0, BASE), (0, 0, 0))
+    dome = part_sphere(150, 10, 32, 0)
+    add(t, dome, (0, 0, 560), (0, 0, 0), (1, 1, 0.35))
+    for z in (140, 300, 460):
+        add(t, part_cyl(153, 10, 32, 1, 0, CENTER), (0, 0, z))
+    add(t, part_cyl(30, 16, 16, 1, 0, BASE), (0, 0, 606))
+    for sy in (-1, 1):
+        add(t, part_box(4, 4, 560, 1), (156, sy * 22, 300))
+    for z in range(60, 580, 35):
+        add(t, part_box(4, 44, 3, 1), (156, 0, z))
+    add(t, part_box(3, 6, 380, 2), (-151.5, 0, 260))
+    out["tank"] = save_mesh(t, ind + "SM_Tank", [m["char_panel"], steel, m["energy_cyan"], m["char_frame"]], 128)
+
+    # Pipe rack 800 long (Y): three pipes (r 22, 16, 12) on two portal frames 320 high, flanges every 200.
+    # Slots: 0 steel, 1 graphite, 2 warning
+    pr = dm()
+    for y in (-320, 320):
+        for sx in (-1, 1):
+            add(pr, part_box(20, 20, 320, 1, 1.5), (sx * 90, y, 160))
+        add(pr, part_box(200, 20, 16, 1, 1.5), (0, y, 312))
+        add(pr, part_box(200, 6, 8, 2), (0, y + 13, 312))
+    for x, r in ((-50, 22), (0, 16), (45, 12)):
+        add(pr, part_cyl(r, 800, 16, 0), (x, 0, 320 + r + 4), (0, 0, 90))
+        for y in range(-400, 401, 200):
+            add(pr, part_cyl(r + 4, 6, 16, 0), (x, y, 320 + r + 4), (0, 0, 90))
+    out["pipe_rack"] = save_mesh(pr, ind + "SM_PipeRack_800", [steel, m["char_frame"], m["warning"]], 64)
+
+    # Cryo pod: a 240 high capsule on a base: graphite plinth, steel collar rings, a frosted glass cylinder with a dark
+    # occupant silhouette inside, a cap with an azure status ring and a control strip. Slots: 0 graphite, 1 glass, 2 energy,
+    # 3 steel, 4 panel white
+    cp = dm()
+    add(cp, part_cyl(72, 30, 24, 0, 2.0, BASE), (0, 0, 0))
+    add(cp, part_cyl(64, 12, 24, 3, 0, BASE), (0, 0, 30))
+    add(cp, part_cyl(52, 170, 24, 1, 0, BASE), (0, 0, 42))
+    add(cp, part_cyl(20, 150, 12, 0, 0, BASE), (0, 0, 50))
+    add(cp, part_sphere(16, 8, 12, 0), (0, 0, 205))
+    add(cp, part_cyl(64, 14, 24, 3, 0, BASE), (0, 0, 212))
+    add(cp, part_cyl(56, 18, 24, 4, 1.0, BASE), (0, 0, 226))
+    add(cp, part_torus(57, 2.0, 32, 6, 2), (0, 0, 236))
+    add(cp, part_box(6, 30, 90, 4, 0.5), (0, 66, 80))
+    add(cp, part_box(1.5, 20, 60, 2), (0, 69.5, 85))
+    out["cryo_pod"] = save_mesh(cp, ind + "SM_CryoPod", [m["char_frame"], m["glass"], m["energy_cyan"], steel, m["char_panel"]], 64, "box")
+
+    log("campaign props: {}".format(", ".join(sorted(out))))
+    return out
 
 
 def material_instance(path, parent, vectors=None, scalars=None, textures=None):
@@ -800,10 +1239,14 @@ def build_materials():
     m["character"] = build_character_material()
     m["energy"] = build_energy_material()
     m["portal"] = build_portal_material()
-    m["sky"] = build_sky_material()
+    tex = build_planet_textures()
+    m["sky"] = build_sky_material(tex)
     m["windows"] = build_windows_material()
-    m["planet"] = build_planet_material()
+    m["planet"] = build_planet_material(tex)
     m["planet_atmo"] = build_planet_atmo_material()
+    dt = build_detail_textures()
+    m["armor_pbr"] = build_armor_material(dt)
+    m["suit_body"] = build_suit_body_material(dt)
 
     mi = ROOT + "/Materials/Instances/"
     S = m["surface"]
@@ -820,19 +1263,34 @@ def build_materials():
                                        {"Metallic": 0.9, "Roughness": 0.08, "PanelSize": 1000, "LineDarken": 0.0, "Variation": 0.0, "EmissiveStrength": 0.12})
     m["concrete"] = material_instance(mi + "MI_Env_Concrete", S, {"BaseColor": color(0.10, 0.105, 0.115)}, {"Metallic": 0.0, "Roughness": 0.82, "PanelSize": 400, "LineDarken": 0.35})
     m["floor"] = material_instance(mi + "MI_Env_Floor", S, {"BaseColor": color(0.022, 0.026, 0.034)}, {"Metallic": 0.55, "Roughness": 0.2, "PanelSize": 200, "LineDarken": 0.7, "Variation": 0.1})
+    # Campaign sector floors (ADR-024): the district's glossy floor gives each 2 m panel a random roughness offset of
+    # +-0.09 around 0.2, so on the sectors' wide open decks every other panel mirrors the bright sky (a checkerboard).
+    # Satin keeps the panels and dark tone with a much smaller gloss spread.
+    m["floor_satin"] = material_instance(mi + "MI_Env_FloorSatin", S, {"BaseColor": color(0.024, 0.028, 0.036)}, {"Metallic": 0.45, "Roughness": 0.42, "PanelSize": 200, "LineDarken": 0.65, "Variation": 0.06})
     m["warning"] = material_instance(mi + "MI_Env_Warning", S, {"BaseColor": color(0.651, 0.451, 0.087)}, {"Metallic": 0.1, "Roughness": 0.5, "PanelSize": 1000, "LineDarken": 0.0, "Variation": 0.05})
     C = m["character"]
     m["hero_suit"] = material_instance(mi + "MI_Char_HeroSuit", C, {"BaseColor": color(0.008, 0.012, 0.03), "RimColor": color(0.06, 0.32, 1.0)}, {"Metallic": 0.3, "Roughness": 0.6, "RimStrength": 0.05})
-    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", C, {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.12, 0.40, 1.0)}, {"Metallic": 1.0, "Roughness": 0.34, "RimStrength": 0.04})
-    m["hero_armor_dark"] = material_instance(mi + "MI_Char_HeroArmorDark", C, {"BaseColor": color(0.02, 0.04, 0.10)}, {"Metallic": 0.85, "Roughness": 0.32, "RimStrength": 0.05})
-    m["robot_shell"] = material_instance(mi + "MI_Char_RobotShell", C, {"BaseColor": color(0.651, 0.604, 0.730), "RimColor": color(1.0, 0.2, 0.1)}, {"Metallic": 0.35, "Roughness": 0.38, "RimStrength": 0.03})
-    m["robot_frame"] = material_instance(mi + "MI_Char_RobotFrame", C, {"BaseColor": color(0.03, 0.03, 0.035)}, {"Metallic": 0.8, "Roughness": 0.5, "RimStrength": 0.05})
-    m["dark_metal"] = material_instance(mi + "MI_Char_DarkMetal", C, {"BaseColor": color(0.035, 0.04, 0.05)}, {"Metallic": 0.85, "Roughness": 0.36, "RimStrength": 0.1})
-    m["char_steel"] = material_instance(mi + "MI_Char_Steel", C, {"BaseColor": color(0.42, 0.45, 0.5)}, {"Metallic": 1.0, "Roughness": 0.28, "RimStrength": 0.05})
+    m["hero_armor"] = material_instance(mi + "MI_Char_HeroArmor", m["armor_pbr"], {"BaseColor": color(0.50, 0.55, 0.64), "RimColor": color(0.12, 0.40, 1.0)}, {"Metallic": 0.85, "Roughness": 0.44, "RimStrength": 0.03, "PanelSize": 40.0, "Brushed": 0.6, "Wear": 0.35, "DetailStrength": 1.0})
+    m["hero_armor_dark"] = material_instance(mi + "MI_Char_HeroArmorDark", m["armor_pbr"], {"BaseColor": color(0.02, 0.04, 0.10)}, {"Metallic": 0.7, "Roughness": 0.42, "RimStrength": 0.04, "PanelSize": 50.0, "Brushed": 0.2, "Wear": 0.5, "DetailStrength": 1.0})
+    m["robot_shell"] = material_instance(mi + "MI_Char_RobotShell", m["armor_pbr"], {"BaseColor": color(0.60, 0.61, 0.64), "RimColor": color(1.0, 0.2, 0.1)}, {"Metallic": 0.35, "Roughness": 0.38, "RimStrength": 0.03, "PanelSize": 45.0, "Brushed": 0.1, "Wear": 0.7, "DetailStrength": 1.0})
+    m["robot_frame"] = material_instance(mi + "MI_Char_RobotFrame", m["armor_pbr"], {"BaseColor": color(0.03, 0.03, 0.035)}, {"Metallic": 0.8, "Roughness": 0.5, "RimStrength": 0.05, "PanelSize": 30.0, "Brushed": 0.4, "Wear": 0.6, "DetailStrength": 1.1})
+    m["dark_metal"] = material_instance(mi + "MI_Char_DarkMetal", m["armor_pbr"], {"BaseColor": color(0.035, 0.04, 0.05)}, {"Metallic": 0.85, "Roughness": 0.36, "RimStrength": 0.1, "PanelSize": 50.0, "Brushed": 0.5, "Wear": 0.4, "DetailStrength": 0.9})
+    m["char_steel"] = material_instance(mi + "MI_Char_Steel", m["armor_pbr"], {"BaseColor": color(0.42, 0.45, 0.5)}, {"Metallic": 1.0, "Roughness": 0.28, "RimStrength": 0.05, "PanelSize": 60.0, "Brushed": 0.9, "Wear": 0.2, "DetailStrength": 0.7})
     # Prop versions of the panel/frame palette (no world-aligned panel lines on small movable props)
     m["char_panel"] = material_instance(mi + "MI_Char_Panel", C, {"BaseColor": color(0.61, 0.644, 0.738)}, {"Metallic": 0.1, "Roughness": 0.42, "RimStrength": 0.03})
     m["char_frame"] = material_instance(mi + "MI_Char_Frame", C, {"BaseColor": color(0.016, 0.020, 0.033)}, {"Metallic": 0.75, "Roughness": 0.4, "RimStrength": 0.04})
     m["red_paint"] = material_instance(mi + "MI_Char_RedPaint", C, {"BaseColor": color(0.44, 0.034, 0.033)}, {"Metallic": 0.2, "Roughness": 0.45, "RimStrength": 0.0})
+    # Suit bodies (ADR-026): hero navy with azure piping and a matte hood; robot graphite with red piping and a gloss
+    # black faceplate where the mannequin's face would show under the head block
+    B = m["suit_body"]
+    m["hero_body"] = material_instance(mi + "MI_Char_HeroBody", B, {"SuitColor": color(0.008, 0.012, 0.03), "PlateColor": color(0.016, 0.024, 0.05),
+                                                                  "JointColor": color(0.012, 0.013, 0.016), "PipingColor": color(0.05, 0.258, 0.776)},
+                                       {"PipingIntensity": 2.2, "HoodGloss": 0.0, "PlateMetallic": 0.15, "SuitRoughness": 0.7})
+    m["robot_body"] = material_instance(mi + "MI_Char_RobotBody", B, {"SuitColor": color(0.025, 0.026, 0.03), "PlateColor": color(0.045, 0.046, 0.05),
+                                                                    "JointColor": color(0.01, 0.01, 0.012), "GloveColor": color(0.03, 0.03, 0.034),
+                                                                    "HoodColor": color(0.004, 0.004, 0.005), "PipingColor": color(1.0, 0.05, 0.02)},
+                                        {"PipingIntensity": 1.2, "HoodGloss": 1.0, "PlateMetallic": 0.8, "SuitRoughness": 0.5, "FabricTiling": 14.0,
+                                         "PanelTiling": 9.0})
     E = m["energy"]
     AZURE = color(0.05, 0.258, 0.776)
     m["energy_azure"] = material_instance(mi + "MI_Energy_Azure", E, {"Color": AZURE}, {"Intensity": 8.0})
@@ -1629,6 +2087,7 @@ def build_gameplay_meshes(m):
     fin = dm()
     add(fin, part_wedge(100, 100, 100, 0), (0, 0, -50))
     mesh["armor_fin"] = save_mesh(fin, ar + "SM_Armor_Fin", [m["hero_armor"]], 0, "none")
+    mesh["hero_helmet"] = build_hero_helmet(m)
     return mesh
 
 
@@ -1758,6 +2217,58 @@ def piece(mesh, socket, loc, scale, mat, align="", length_scale=0.0, rot=(0, 0, 
     return p
 
 
+
+def revolve_band(profile, degrees, center_deg, mat, loc=(0, 0, 0), scale=(1, 1, 1), steps=40):
+    """A band revolved about local Z: profile = [(radius, z), ...] counter-clockwise, swept over `degrees` centred on
+    the direction `center_deg` (0 = +X)"""
+    p = dm()
+    ro = unreal.GeometryScriptRevolveOptions()
+    ro.revolve_degrees = degrees
+    ro.degree_offset = center_deg - degrees * 0.5
+    ro.fill_partial_revolve_endcaps = True
+    GP.append_revolve_polygon(p, popt(mat), T(loc, (0, 0, 0), scale), [unreal.Vector2D(r, z) for r, z in profile], ro, 0.0, steps)
+    if mat:
+        api(MATS, "RemapMaterialIDs")(p, 0, mat)   # like AppendTorus, AppendRevolvePolygon ignores MaterialID in UE 5.8
+    return checked(p, mat, "revolve band")
+
+
+def build_hero_helmet(m):
+    """Hero helmet v3 (ADR-026, spec CH-01): one real-size mesh on the head bone instead of two intersecting spheres.
+    Head-bone frame: X forward, Z up, cm. An ellipsoid shell (13.6 x 11.9 x 14.6 cm radii, centred 2.5 cm forward and
+    10.5 cm up), a wrap-around dark visor band with a thin azure slit at eye level, a silver chin guard below it, a
+    flared rear neck guard, a segmented silver crest from the brow over to the back, and ear modules with azure rings.
+    Slots: 0 navy armour, 1 silver armour, 2 visor, 3 energy."""
+    c = (2.5, 0.0, 10.5)
+    rx, ry, rz = 13.6, 11.9, 14.6
+    ys = ry / rx
+    h = dm()
+    add(h, part_sphere(10.0, 24, 40, 0), c, (0, 0, 0), (rx / 10.0, ry / 10.0, rz / 10.0))
+    # Visor band (eye level z 7..15) and the azure slit across it
+    add(h, revolve_band([(12.4, 7.0), (14.0, 7.0), (13.75, 15.2), (12.2, 15.2)], 150, 0, 2, (c[0], 0, 0), (1, ys, 1)))
+    add(h, revolve_band([(13.6, 10.7), (14.1, 10.7), (14.05, 11.2), (13.55, 11.2)], 112, 0, 3, (c[0], 0, 0), (1, ys, 1)))
+    # Chin guard (silver) from the visor's lower edge down to the jaw line
+    add(h, revolve_band([(10.0, 0.0), (11.6, 0.0), (14.1, 7.1), (12.8, 7.1)], 128, 0, 1, (c[0], 0, 0), (1, ys, 1)))
+    # Rear neck guard (navy), flared
+    add(h, revolve_band([(7.2, -3.5), (9.2, -4.2), (12.9, 4.2), (11.4, 4.2)], 210, 180, 0, (c[0], 0, 0), (1, ys, 1)))
+    # Crest: 15 short bevelled segments following the shell's mid-line from the brow over to the nape
+    n = 15
+    for i in range(n):
+        t0 = math.radians(25 + (175 - 25) * i / n)
+        t1 = math.radians(25 + (175 - 25) * (i + 1) / n)
+        x0, z0 = c[0] + (rx + 0.5) * math.cos(t0), c[2] + (rz + 0.5) * math.sin(t0)
+        x1, z1 = c[0] + (rx + 0.5) * math.cos(t1), c[2] + (rz + 0.5) * math.sin(t1)
+        seg = math.hypot(x1 - x0, z1 - z0) + 0.4
+        add(h, part_box(seg, 3.0, 1.6, 1, 0.3), ((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5), (pitch_to(x1 - x0, z1 - z0), 0, 0))
+    # Ear modules
+    for sy in (-1, 1):
+        add(h, part_cyl(4.4, 2.6, 24, 1, 0.4), (c[0] - 1.0, sy * (ry + 0.6), c[2] - 1.5), (0, 0, 90))
+        add(h, part_torus(3.0, 0.35, 24, 6, 3), (c[0] - 1.0, sy * (ry + 1.95), c[2] - 1.5), (0, 0, 90))
+    mi = ROOT + "/Materials/Instances/"
+    visor = material_instance(mi + "MI_Char_HeroVisor", m["armor_pbr"], {"BaseColor": color(0.004, 0.006, 0.012), "RimColor": color(0.06, 0.32, 1.0)},
+                              {"Metallic": 0.9, "Roughness": 0.07, "RimStrength": 0.35, "Wear": 0.0, "DetailStrength": 0.0})
+    return save_mesh(h, ROOT + "/Characters/Armor/SM_Hero_Helmet", [m["hero_armor_dark"], m["hero_armor"], visor, m["energy_cyan"]], 0, "none")
+
+
 def hero_armor(mesh, m):
     """Hero armor v2 (spec CH-01). Frames (see FNexusAttachedPiece / NexusVisuals::AttachPieces):
     - no align bone: origin at the bone, X = actor forward, Z = up
@@ -1767,16 +2278,9 @@ def hero_armor(mesh, m):
     plate, shell, tube, fin = mesh["armor_plate"], mesh["armor_shell"], mesh["armor_tube"], mesh["armor_fin"]
     shell_hi = mesh["armor_shell_hi"]
     out = [
-        # Helmet: navy dome, silver jaw and cheek guards, azure V visor (two slits meeting at the nose bridge)
-        piece(shell_hi, "head", (2.5, 0, 10.5), (0.27, 0.235, 0.29), D),
-        # Jaw/cheek guard: a silver shell set lower and slightly forward inside the dome; only its lower front and
-        # sides emerge, giving one continuous cheek-to-cheek guard with a clean seam against the navy dome
-        piece(shell_hi, "head", (4, 0, 6), (0.27, 0.245, 0.22), A),
-        piece(plate, "head", (15.0, -4.3, 12.3), (0.03, 0.085, 0.017), E, rot=(0, 0, roll_to(1.0, -0.28))),
-        piece(plate, "head", (15.0, 4.3, 12.3), (0.03, 0.085, 0.017), E, rot=(0, 0, roll_to(1.0, 0.28))),
-        # Swept dual crest: two low blades from the temples, splayed outward toward the back
-        piece(fin, "head", (-1, -6.5, 24), (0.20, 0.02, 0.09), A, rot=(0, 10, 0)),
-        piece(fin, "head", (-1, 6.5, 24), (0.20, 0.02, 0.09), A, rot=(0, -10, 0)),
+        # Helmet v3 (ADR-026): one real-size mesh with its own slots (shell, visor band and slit, chin and neck guards,
+        # crest, ear modules); no material override
+        piece(mesh["hero_helmet"], "head", (0, 0, 0), (1, 1, 1), None),
         # Collar ring
         piece(tube, "neck_01", (1.5, 0, 0), (0.07, 0.18, 0.17), D, rot=(90, 0, 0)),
 
@@ -1787,9 +2291,13 @@ def hero_armor(mesh, m):
         piece(shell, "spine_04", (13, 0, 7), (0.06, 0.27, 0.085), A),
         piece(plate, "spine_04", (16.2, -4.5, 4), (0.008, 0.006, 0.12), E),
         piece(plate, "spine_04", (16.2, 4.5, 4), (0.008, 0.006, 0.12), E),
-        # Abdomen plates
-        piece(plate, "spine_02", (9.5, 0, 2), (0.04, 0.16, 0.06), D),
-        piece(plate, "spine_02", (9, 0, -5.5), (0.04, 0.14, 0.05), D),
+        # Abdomen: three segmented plates and two flank plates, so the mannequin's torso anatomy no longer shows
+        # through the suit (ADR-026)
+        piece(plate, "spine_03", (10.5, 0, 1), (0.05, 0.25, 0.075), D),
+        piece(plate, "spine_02", (10.0, 0, 1.5), (0.05, 0.24, 0.07), D),
+        piece(plate, "spine_02", (9.4, 0, -5.5), (0.05, 0.22, 0.065), D),
+        piece(plate, "spine_02", (4, -12.5, 0), (0.12, 0.04, 0.13), D),
+        piece(plate, "spine_02", (4, 12.5, 0), (0.12, 0.04, 0.13), D),
         # Back: spine plate, power pack and vertical azure slot
         piece(plate, "spine_04", (-11, 0, 0), (0.07, 0.32, 0.30), D),
         piece(plate, "spine_04", (-16, 0, -3), (0.08, 0.15, 0.20), D),
@@ -1890,10 +2398,10 @@ def build_data_asset(m, env, gp, sounds, att, backdrop=None):
     set_("hero_mesh", manny)
     set_("dodge_animation", unreal.load_asset(anims + "Unarmed/Jump/MM_Dash"))
     set_("hit_react_animations", [unreal.load_asset(anims + "Rifle/HitReact/" + n) for n in ("MM_HitReact_Front_Lgt_01", "MM_HitReact_Front_Lgt_02", "MM_HitReact_Front_Med_01", "MM_HitReact_Front_Med_02")])
-    set_("hero_body_materials", [m["hero_suit"], m["hero_suit"]])
+    set_("hero_body_materials", [m["hero_body"], m["hero_body"]])
     set_("hero_armor", hero_armor(gp, m))
     set_("robot_mesh", manny)
-    set_("robot_body_materials", [m["robot_frame"], m["robot_frame"]])
+    set_("robot_body_materials", [m["robot_body"], m["robot_body"]])
     set_("robot_armor", robot_armor(gp, m))
     set_("drone_body_mesh", gp["drone_body"])
     set_("drone_rotor_mesh", gp["drone_rotor"])
@@ -1945,6 +2453,7 @@ def main():
     mats = build_materials()
     env = build_environment_meshes(mats)
     gp = build_gameplay_meshes(mats)
+    build_campaign_props(mats)
     sounds, att = build_audio()
     backdrop = build_ui_textures()
     build_blueprints()

@@ -51,6 +51,24 @@ Automation tests (`Source/Nexus/Tests/NexusGameplayTests.cpp`):
   - healing caps at max health
   - a consumed pack never heals again
 
+### Campaign build (2026-11-28, ADR-024 to ADR-026)
+
+The five-sector campaign, the generated planet and sky, and the character pass, after the code review's fixes. Every run below is on this build.
+
+| Suite | Command | Result |
+|---|---|---|
+| Compile | `Nexus.ps1 compile`; Shipping in `package` | **Pass:** 0 errors, 0 warnings |
+| Unit/integration | `Nexus.ps1 tests` | **7/7 pass** |
+| Content and maps | `content`; `levels`; `bake` (Production) | **Pass:** no Python errors, no material compile errors in the rendered runs (the first suit material did not compile: rest-pose data is vertex-shader only in UE 5.8; fixed with vertex interpolators). Lightmass 2:33–5:41 min per map, 0 bake errors. One bake failed to save its map while a game process had the same map open; re-baked alone, clean |
+| Campaign autopilot, headless | `Nexus.ps1 autopilot campaign` | **PASS 5/5** sectors through NEXT SECTOR, 16/16 stations, 840 s of game time (District 85 s, Foundry Yards 161 s, Skybridge Transit 154 s, Cryo Archive 244 s, Nexus Core 197 s). No patrol waypoint reported unreachable (the review had found a robot inside a container and a waypoint inside one; both moved) |
+| Campaign, packaged Shipping | `Nexus.ps1 package-test campaign` (1280×720, rendered) | **PASS 5/5** from the main menu: NEW GAME, then NEXT SECTOR four times, 16/16 stations, 909 s real time. FPS per sector: District 20.54, Foundry Yards 26.35, Skybridge Transit 25.25, Cryo Archive 24.60, Nexus Core 25.88. Menu warm-up 8.0 s; every sector's warm-up 0.5–0.6 s afterwards |
+| Packaged autopilot (district only) | `Nexus.ps1 package-test` | **PASS** at 21.70 FPS (1,877 frames in 86.5 s), against 22.47 FPS before this work |
+| UI flow: menus | `uitest menus`; `package-test menus` | **PASS 67/67** in the editor and in Shipping (twice in a row in Shipping). Now includes the sector select page (only sector 1 open, the others shown locked) and the new focus order. A first Shipping run straight after the long campaign run failed at step 16 of 67; its detail was overwritten before it was read, and it did not happen again |
+| UI flow: replay | `uitest replay`; `package-test replay` | **PASS 21/21** in the editor and in Shipping: sector 1 secured, REPLAY SECTOR, secured again with its own stats, MAIN MENU, then CONTINUE opens sector 2. Earlier failed runs, both with desktop input: in the editor a real mouse click hit NEXT SECTOR and the Remote Desktop session then stalled (67 frames in 120 s); in Shipping one desktop input during a failed 6/21 run. The re-runs had no desktop input |
+| Gameplay QA (live, district) | `gameplaytest`; `package-test gameplay` | **PASS 31/31** headless and in Shipping |
+| Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-28.zip` (not in git) | **PASS:** 356.5 MiB, 31 files, zip test OK, the 223 MiB debug-symbol file left out; sha256 7d967fa65c8d1f60452cb6c45b5eedd6f930ed6c248146af4efa31ec17991042. Extracted to a new folder and launched with the campaign autopilot: 5/5 sectors, 16/16 stations, 894 s; FPS District 23.27, Foundry Yards 28.14, Skybridge Transit 26.16, Cryo Archive 25.94, Nexus Core 27.59. On this first launch from a fresh folder the menu warm-up ran to its 30 s limit with the backdrop shown, as with the previous zip; the district then took 8.8 s, every later sector 0.5 s |
+| GPU probe (district cameras) | `Nexus.ps1 perfprobe` | Average 38.00 ms over 7 views (before: 36.25 ms). The sky, planet and city floor group costs 1.14 ms (before 0.96 ms). The probe has no group for the characters and props, so the rest of the +1.75 ms is not broken down; the new character and prop materials are the main change in view |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |

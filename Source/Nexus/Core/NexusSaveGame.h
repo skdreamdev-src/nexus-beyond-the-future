@@ -24,6 +24,37 @@ struct FNexusPlayerSettings
 	bool bInvertLookY = false;
 };
 
+/**
+ *  Campaign progress (ADR-024), in its own slot: SavePlayerSettings writes a fresh UNexusSaveGame on every settings
+ *  change, so progress kept there would be erased.
+ */
+UCLASS()
+class UNexusProgressSave : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+
+	/** Highest level index the player may start from the sector select (0 = only the first) */
+	UPROPERTY(SaveGame)
+	int32 HighestUnlocked = 0;
+
+	/** Level CONTINUE opens: the one after the last level completed, or the last level started */
+	UPROPERTY(SaveGame)
+	int32 ContinueLevel = 0;
+
+	/** Best completion time per level index, in seconds (0 = never completed) */
+	UPROPERTY(SaveGame)
+	TArray<float> BestTimes;
+
+	/** The final level has been completed at least once */
+	UPROPERTY(SaveGame)
+	bool bCampaignComplete = false;
+
+	UPROPERTY(SaveGame)
+	int32 SaveVersion = 1;
+};
+
 UCLASS()
 class UNexusSaveGame : public USaveGame
 {

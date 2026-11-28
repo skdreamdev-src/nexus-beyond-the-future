@@ -14,6 +14,9 @@
 #include "NexusGameInstance.h"
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "HAL/PlatformMisc.h"
 
 ANexusMenuGameMode::ANexusMenuGameMode()
 {
@@ -68,6 +71,17 @@ void ANexusMenuPlayerController::BeginPlay()
 	// Autopilot from the main menu. Shipping builds ignore a map on the command line (engine rule, see ADR-020),
 	// so a packaged autopilot run starts here and presses Start Mission like a player would, once the menu is
 	// visible. In the editor the autopilot is launched straight into the district and never reaches this.
+	UNexusGameInstance* CampaignGI = UNexusGameInstance::Get(this);
+	if (FParse::Param(FCommandLine::Get(), TEXT("NexusAutopilotCampaign")) && CampaignGI && CampaignGI->AutopilotLevelLines.Num() > 0)
+	{
+		const FString Reason = FString::Printf(TEXT("campaign run returned to the main menu after %d level(s): a level failed to load"),
+			CampaignGI->AutopilotLevelLines.Num());
+		CampaignGI->Trace(TEXT("autopilot FAIL: ") + Reason);
+		FFileHelper::SaveStringToFile(FString::Printf(TEXT("result=FAIL\nreason=%s\n"), *Reason),
+			*(FPaths::ProjectSavedDir() / TEXT("Autopilot/AutopilotResult.txt")));
+		FPlatformMisc::RequestExitWithStatus(false, 1);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("NexusAutopilot")))
 	{
 		// Evidence for the warm-up backdrop: a frame 4 s in, if the warm-up is still holding the live scene back

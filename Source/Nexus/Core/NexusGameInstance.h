@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
 #include "NexusSaveGame.h"
+#include "NexusTypes.h"
 #include "NexusGameInstance.generated.h"
 
 class UNexusGameData;
@@ -26,14 +27,67 @@ public:
 
 	// ---- Flow ---------------------------------------------------------------
 
+	/** NEW GAME: the first level (or -NexusStartLevel=N, 1-based, for QA runs), with fresh run totals */
 	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
 	void StartMission();
+
+	/** Sector select: starts level Index (0-based) with fresh run totals. Ignores locked levels. */
+	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
+	void StartLevel(int32 Index);
+
+	/** CONTINUE: the saved continue level, keeping no run totals from earlier sessions */
+	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
+	void ContinueCampaign();
+
+	/** RESTART SECTOR / REPLAY SECTOR: reloads the current level; its earlier attempt is not counted */
+	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
+	void RestartLevel();
+
+	/** NEXT SECTOR: opens the level after the current one */
+	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
+	void AdvanceToNextLevel();
 
 	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
 	void ReturnToMainMenu();
 
 	UFUNCTION(BlueprintCallable, Category="NEXUS|Flow")
 	void QuitToDesktop();
+
+	// ---- Campaign (ADR-024) --------------------------------------------------
+
+	/** The campaign from Project Settings, or a one-level list made from GameplayMap */
+	const TArray<FNexusCampaignLevel>& GetLevels() const { return Levels; }
+	int32 GetLevelCount() const { return Levels.Num(); }
+
+	/** Index of the level being played, from the loaded map's name (INDEX_NONE in the menu or a map outside the campaign) */
+	int32 GetCurrentLevelIndex() const { return CurrentLevelIndex; }
+	const FNexusCampaignLevel* GetCurrentLevel() const { return Levels.IsValidIndex(CurrentLevelIndex) ? &Levels[CurrentLevelIndex] : nullptr; }
+	bool IsFinalLevel() const { return CurrentLevelIndex == INDEX_NONE || CurrentLevelIndex >= Levels.Num() - 1; }
+
+	/**
+	 *  The gateway ending finished: stores the level's stats in the run, unlocks the next level, keeps the best time
+	 *  and saves. Returns what the end screen shows. Calling it twice for one level visit counts it once.
+	 */
+	FNexusLevelResult RecordLevelComplete(const FNexusMissionStats& Stats);
+
+	/** The level's game mode calls this in BeginPlay (also covers editor play sessions, where no map-load event fires) */
+	void NotifyLevelStarted(const UWorld* World);
+
+	/** Progress for the menu */
+	bool HasProgress() const;
+	int32 GetHighestUnlocked() const;
+	int32 GetContinueLevel() const;
+	float GetBestTime(int32 Index) const;
+	bool IsCampaignComplete() const;
+
+	/** Save slot for progress. QA runs (-NexusAutopilot, -NexusUIFlow=, -NexusGameplayQA) use their own slot, so they never touch a player's progress. */
+	const FString& GetProgressSlot() const { return ProgressSlot; }
+
+	/** Forgets all progress (UI flow QA uses this to start from a known state) */
+	void ResetProgress();
+
+	/** Campaign autopilot runs: one result line per finished level, kept across map loads for the final report */
+	TArray<FString> AutopilotLevelLines;
 
 	// ---- Settings -----------------------------------------------------------
 
@@ -59,6 +113,11 @@ private:
 
 	void LoadPlayerSettings();
 	void SavePlayerSettings() const;
+	void LoadProgress();
+	void SaveProgress() const;
+	/** Opens level Index; bNewRun clears the run totals */
+	void OpenCampaignLevel(int32 Index, bool bNewRun, const TCHAR* Why);
+	int32 FindLevelIndex(const UWorld* World) const;
 	void HandlePostLoadMap(UWorld* LoadedWorld);
 	void HandlePreLoadMap(const FString& MapName);
 	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& Error);
@@ -77,6 +136,26 @@ private:
 
 	UPROPERTY()
 	FNexusPlayerSettings PlayerSettings;
+
+	UPROPERTY()
+	TArray<FNexusCampaignLevel> Levels;
+
+	int32 CurrentLevelIndex = INDEX_NONE;
+
+	/** -NexusStartLevel=N (1-based) for QA runs: NEW GAME starts there */
+	int32 StartLevelOverride = INDEX_NONE;
+
+	/** Stats of the levels completed in this run, in order; RunLevelIndices says which level each entry is */
+	TArray<FNexusMissionStats> RunStats;
+	TArray<int32> RunLevelIndices;
+
+	/** Set when a level's result has been recorded, cleared on the next map load (one record per visit) */
+	bool bLevelRecorded = false;
+
+	UPROPERTY()
+	TObjectPtr<UNexusProgressSave> Progress;
+
+	FString ProgressSlot = TEXT("NexusProgress");
 
 	/** Strong reference so the data asset is never garbage-collected mid-session */
 	UPROPERTY()

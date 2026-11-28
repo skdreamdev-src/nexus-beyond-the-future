@@ -1,6 +1,6 @@
 # Implementation Status
 
-_Last updated: 2026-11-27 (live gameplay checks, two code-review rounds and the portfolio deliverables, ADR-023). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
+_Last updated: 2026-11-28 (the five-sector campaign, the realistic planet and the character pass, ADR-024 to ADR-026). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
 
 ## Inspection
 - [x] Exact Unreal Engine version and path identified: 5.8.3, `C:\Program Files\Epic Games\UE_5.8`
@@ -23,6 +23,7 @@ _Last updated: 2026-11-27 (live gameplay checks, two code-review rounds and the 
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
 | M7 Art, lighting, VFX, audio pass | Version 2 built; polish pass done | Phases A and C done and Phase B built, then the polish pass (planet, facades, portal, halo, material-ID fixes; ADR-022). The B4 character design lock is waiting on the user |
 | M8 QA and optimization | Done (2026-11-27) | Every acceptance test passes except T04 (movement feel), which needs a person at the PC. Performance measured on the dev PC. Details: [TEST_PLAN](TEST_PLAN.md) |
+| M10 Campaign expansion (owner request, 2026-11-27) | Done (2026-11-28) | Five sectors with 3.0–5.9 times the district's area each (Foundry Yards, Skybridge Transit, Cryo Archive, Nexus Core), a campaign flow with saved progress (CONTINUE, NEW GAME, SELECT SECTOR, SECTOR SECURED screen, NEXT SECTOR), a realistic generated planet and a camera-anchored sky, and a character pass (suit material, textured armour, new helmet). The packaged Shipping build played all five sectors from the menu: 16/16 stations, 20.5–26.4 FPS. ADR-024, ADR-025, ADR-026 |
 | M9 Package and portfolio capture | Done (2026-11-27) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Since 2026-11-27 the game has its own icon, and the first menu shows a still of its scene during the pipeline warm-up. Portfolio deliverables ([docs/portfolio](portfolio/README.md)): a 73 s gameplay trailer, 9 screenshots, a project overview and a technical breakdown; the playable Shipping build is zipped locally (`Packaged/NEXUS_Win64_Shipping_2026-11-27.zip`, 279 MiB, tested after extraction; not uploaded) |
 
 ## Art direction from the image library
@@ -35,7 +36,8 @@ Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/A
 | B | Built (2026-11-26); **design lock waiting on the user** | Hero, drone and robot version 2. Turnarounds: [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 | C | Done (2026-11-26) | Skyline version 2 (towers A/B/D/E, NEXUS spire with halo and beam), research facility and modular-block backdrop, street props (bench, planter trees, kiosk, info pillar, portrait holo board, lamp version 2), hub reactor version 2 (`ANexusHubReactor`, follows the power network). Captures: [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
 | Polish | Done (2026-11-27) | Planet lit toward the district, facades with glass ribbons, opaque portal vortex, halo version 2, two material-ID bugs fixed in the content build, application icon, menu warm-up backdrop (ADR-022). Captures: [captures/2026-11-27_polish](art/captures/2026-11-27_polish/README.md) |
-| D | Needs approval | Blender install (cape, mech rig), licensed NPCs and vehicles |
+| Campaign art | Done (2026-11-28) | Generated planet and star field (three reviewed rounds), detail maps (two rounds), suit and armour materials, helmet version 3, abdomen plates, containers, tanks, pipe racks, cryo pods, bridge pylons, sector floors (ADR-024 to ADR-026) |
+| D | Needs approval | Blender install (sculpted hero and robot, cape, mech rig), licensed NPCs and vehicles. Still the route to production-quality characters (ADR-026 limits) |
 
 Phase A evidence:
 - Compile: 0 errors.

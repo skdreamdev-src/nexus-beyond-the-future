@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "NexusTypes.h"
 #include "NexusDeveloperSettings.generated.h"
 
 class UNexusGameData;
@@ -30,8 +31,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category="Maps")
 	TSoftObjectPtr<UWorld> MainMenuMap;
 
+	/** Single-map fallback: used as the only level when CampaignLevels is empty */
 	UPROPERTY(Config, EditAnywhere, Category="Maps")
 	TSoftObjectPtr<UWorld> GameplayMap;
+
+	/** The campaign in play order (ADR-024). Each level's gateway leads to the next; the last one ends the game. */
+	UPROPERTY(Config, EditAnywhere, Category="Maps")
+	TArray<FNexusCampaignLevel> CampaignLevels;
 
 	virtual FName GetCategoryName() const override { return TEXT("Game"); }
 };
