@@ -71,7 +71,7 @@ Two rounds of code review then found five more AI issues: a leash loop, units at
 
 In the recording, HUD banners run in game time: "POWER GRID RESTORED", a 5 s banner, is on screen from 57.5 s to about 62 s of the capture. Before the round-2 fix it lasted 2.1 s of game time.
 
-The recording ran in the editor's game mode with DPI awareness switched on for that process, so the frames are native 1920×1080. Shipping builds cannot take that switch from the command line, and the project's DPI setting is still the owner's decision. The trailer and photo runs were played by the project's autopilot, which the trailer's closing card says.
+The recording ran in the editor's game mode with DPI awareness switched on for that process, so the frames are native 1920×1080. Shipping builds cannot take that switch from the command line, and the project's DPI setting is still the owner's decision. The trailer and photo runs were played by the project's autopilot. (The trailer's closing card said so until 2026-11-28; it now carries the creator credit, "A game by Sude Karatas", and no claim about who played.)
 
 ## Limits
 - **Teleports:** the checks move the player by teleporting between set-ups; they do not walk.

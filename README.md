@@ -1,5 +1,7 @@
 # NEXUS: Beyond the Future
 
+**A game by Sude Karatas.**
+
 A third-person sci-fi action game in **Unreal Engine 5.8** (C++): a five-sector campaign that grew out of a vertical slice.
 
 You arrive in an abandoned research district whose power grid has failed. A security AI called AEGIS still patrols it. In each of five sectors:

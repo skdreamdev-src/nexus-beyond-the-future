@@ -227,9 +227,11 @@ def end_card(fonts):
     rgb, alpha = text_layer([
         ("NEXUS", fonts["title"], (W // 2, 430), "ms", (235, 243, 255)),
         ("BEYOND THE FUTURE", fonts["sub"], (W // 2, 495), "ms", (150, 200, 255)),
-        ("A third-person sci-fi vertical slice", fonts["small"], (W // 2, 600), "ms", (210, 220, 235)),
-        ("Unreal Engine 5.8  ·  C++  ·  Enhanced Input  ·  NavMesh AI  ·  procedural Geometry Script art", fonts["small"], (W // 2, 650), "ms", (170, 180, 195)),
-        ("Real-time gameplay, captured in engine. Played by the project's autopilot.", fonts["small"], (W // 2, 760), "ms", (130, 140, 155)),
+        # The owner's credit (2026-11-28). The footage itself was played by the project's autopilot, so the card makes no
+        # claim about who played; the capture notes in the docs say how it was made.
+        ("A game by Sude Karatas", fonts["small"], (W // 2, 600), "ms", (225, 234, 248)),
+        ("A third-person sci-fi action game  ·  Unreal Engine 5.8  ·  C++  ·  NavMesh AI  ·  procedural Geometry Script art", fonts["small"], (W // 2, 650), "ms", (170, 180, 195)),
+        ("Gameplay captured in engine from the running game.", fonts["small"], (W // 2, 760), "ms", (130, 140, 155)),
     ])
     background = np.zeros((H, W, 3), dtype=np.float32)
     background[:] = (6, 10, 18)

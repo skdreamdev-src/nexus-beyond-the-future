@@ -1,5 +1,7 @@
 # NEXUS: Beyond the Future — project overview
 
+**A game by Sude Karatas.**
+
 A third-person sci-fi action game in **Unreal Engine 5.8**: a five-sector campaign that grew out of a vertical slice, built in C++ with fully scripted content, and tested end to end, including the packaged Windows build.
 
 [![Gameplay trailer: the hero at the open gateway](trailer_poster.jpg)](NEXUS_Trailer.mp4)
@@ -57,7 +59,7 @@ Details: [technical breakdown](TECHNICAL_BREAKDOWN.md) · [test plan and results
 
 ## Role
 
-Concept, scope, art references and approvals: the project owner. Implementation: built with Claude Code, Anthropic's AI coding agent, working in the owner's repository: the C++ gameplay code, the scripted content and levels, the build, QA and capture tools, and the documentation. Every result on this page was checked by the automated tests, the autopilot and the in-engine captures listed in the test plan.
+Created by **Sude Karatas**: concept, scope, art direction, references and approvals. Implementation: built with Claude Code, Anthropic's AI coding agent, working in the owner's repository: the C++ gameplay code, the scripted content and levels, the build, QA and capture tools, and the documentation. Every result on this page was checked by the automated tests, the autopilot and the in-engine captures listed in the test plan.
 
 ## Assets and licences
 
