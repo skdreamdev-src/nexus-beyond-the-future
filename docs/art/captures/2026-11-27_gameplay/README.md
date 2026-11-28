@@ -63,7 +63,7 @@ Two rounds of code review then found five more AI issues: a leash loop, units at
 
 | File | Shows |
 |---|---|
-| `Record_Summary.txt` | the capture behind the trailer: 3,059 of 3,059 frames at 1920×1080, none skipped, a fixed 30 fps step, 102.0 s of game time recorded in 223 s |
+| `Record_Summary.txt` | the capture behind the trailer: 3,059 of 3,059 frames at 1920×1080, none skipped, a fixed 30 fps step, 102.0 s of game time recorded in 223 s. The raw capture (1.6 GB: the frames, `frames.csv`, `sounds.csv`) is kept on the development PC in `RawCaptures/2026-11-27_trailer_capture/`, which git ignores; `RawCaptures/README.txt` there gives the command to re-cut the trailer |
 | `Trailer_Plan.txt` | the 11 beats of the cut (`Scripts/Video/trailer_cut.json`) and where each sits in the 72.8 s trailer |
 | `Trailer_ContactSheet.jpg` | one frame per second of the finished trailer |
 | `Trailer_AudioLevels.txt` | the rebuilt soundtrack: peak −1.0 dBFS, RMS −15.7 dBFS, left and right within 0.1 dB; it starts and ends in silence |
