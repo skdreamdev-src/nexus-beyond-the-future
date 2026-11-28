@@ -61,6 +61,8 @@ public:
 	UFUNCTION(BlueprintPure, Category="Health") float GetCurrentHP() const { return CurrentHP; }
 	UFUNCTION(BlueprintPure, Category="Health") float GetMaxHP() const { return MaxHP; }
 	UFUNCTION(BlueprintPure, Category="Health") bool IsDead() const { return bIsDead; }
+	float GetJogSpeed() const { return JogSpeed; }
+	float GetSprintSpeed() const { return SprintSpeed; }
 
 	UNexusInteractionComponent* GetInteraction() const { return Interaction; }
 

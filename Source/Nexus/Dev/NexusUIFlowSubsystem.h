@@ -28,6 +28,8 @@ class APlayerController;
  *
  *  Command line:  -NexusUIFlow=menus     main/pause menu buttons, settings, controls, restart, main menu, quit
  *                 -NexusUIFlow=replay    two full missions: end screen Play Again and Main Menu, pause quit
+ *                 -NexusUIFlow=gameplay  START MISSION, then the live gameplay checks (Dev/NexusGameplayQASubsystem,
+ *                                        ADR-023), then pause and quit
  *  Output: Saved/Autopilot/UIFlowResult.txt, lines in BootTrace.txt, screenshots UI_*.png.
  *  Exit code: 0 only when the final Quit button closed the game; 1 a step failed; 3 overall timeout; 4 Quit did not close.
  */
@@ -74,6 +76,7 @@ private:
 	// ---- Flow definition ------------------------------------------------------
 	void BuildMenusFlow();
 	void BuildReplayFlow();
+	void BuildGameplayFlow();
 	FStep& Add(const FString& Name, FProbe Action, FProbe Check = nullptr, float Timeout = 8.0f, float Settle = 0.4f);
 	void AddShot(const FString& FileName);
 	void AddAudit(const FString& Screen);
@@ -84,6 +87,8 @@ private:
 	FProbe Press(const TArray<FKey>& Keys);
 	FProbe ClickSlider(int32 IndexFromTop, float Fraction);
 	FProbe StartAutopilot(int32 StopAfterNodes);
+	FProbe StartGameplayQA();
+	FProbe GameplayQAFinished();
 	bool ClickWidget(UWidget* Widget, const FVector2D& Uv, FString& Out);
 	void QueueKeys(const TArray<FKey>& Keys);
 	void SendKey(const FKey& Key, bool bDown);

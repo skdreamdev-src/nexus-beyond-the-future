@@ -8,6 +8,7 @@
 #include "Layout/Margin.h"
 #include "Widgets/Layout/Anchors.h"
 #include "Types/SlateEnums.h"
+#include "Misc/App.h"
 
 class UWidgetTree;
 class UWidget;
@@ -31,6 +32,16 @@ struct FButtonStyle;
  */
 namespace NexusUI
 {
+	/**
+	 *  The time a UI timer (banner, fade, flash) should advance this frame. Normally Slate's delta. During a fixed-step
+	 *  recording (ADR-023) the game advances 1/30 s per frame however long the frame takes, while Slate's clock follows
+	 *  real time; the engine's step keeps the HUD in game time there, so the footage matches real play.
+	 */
+	inline float FrameDelta(float SlateDelta)
+	{
+		return FApp::UseFixedTimeStep() ? static_cast<float>(FApp::GetDeltaTime()) : SlateDelta;
+	}
+
 	namespace Color
 	{
 		const FLinearColor Cyan(0.021f, 0.451f, 0.871f, 1.0f);   // measured UI cyan #28B3F0

@@ -77,7 +77,9 @@ ENexusAIState NexusDecideNextAIState(const FNexusAIDecisionInput& In, const FNex
 		return ENexusAIState::Search;
 
 	case ENexusAIState::Return:
-		if (In.bTargetVisible)
+		// Sent back by the leash, a unit ignores the player until it is well inside its area again: otherwise a sighting at
+		// the leash edge bounces it between Return, Alert and Pursue
+		if (In.bTargetVisible && In.DistanceFromHome <= Tuning.LeashRadius * NexusReturnReacquireFraction)
 		{
 			return ENexusAIState::Alert;
 		}

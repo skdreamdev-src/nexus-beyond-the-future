@@ -1,0 +1,5 @@
+LogCook: Display: Cooked packages 718 Packages Remain 0 Total 718
+LogInit: Display: Success - 0 error(s), 0 warning(s)
+BuildCookRun time: 97.48 s
+BUILD SUCCESSFUL
+packaged_size=641M

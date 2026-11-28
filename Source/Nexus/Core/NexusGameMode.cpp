@@ -1,6 +1,7 @@
 // NEXUS: Beyond the Future
 
 #include "NexusGameMode.h"
+#include "NexusVisuals.h"
 #include "NexusPlayerController.h"
 #include "NexusDeveloperSettings.h"
 #include "NexusObjectiveSubsystem.h"
@@ -57,6 +58,7 @@ void ANexusGameMode::BeginPlay()
 	if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->AmbientLoop)
 	{
 		Ambience = UGameplayStatics::SpawnSound2D(this, Data->AmbientLoop, 0.55f);
+		NexusVisuals::ReportSound({ Data->AmbientLoop, FVector::ZeroVector, true, true, 0.55f, 1.0f, Ambience.Get() });
 	}
 
 	UE_LOG(LogNexus, Log, TEXT("Mission started: %d data logs in level"), LogsTotal);

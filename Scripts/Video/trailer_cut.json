@@ -1,0 +1,13 @@
+[
+  ["menu",         0.4,   3.7,  null],
+  ["arrival",      4.3,   8.8,  "An abandoned research district"],
+  ["briefing",    12.4,  14.3,  null],
+  ["station1",    17.0,  18.7,  null],
+  ["hub",         22.6,  31.6,  "Restore three power stations"],
+  ["drone",       37.0,  44.0,  "The security system is still awake"],
+  ["bay",         48.4,  55.8,  null],
+  ["grid",        57.4,  61.6,  null],
+  ["hub_powered", 66.2,  69.8,  null],
+  ["finale",      74.4,  95.0,  "Open the gateway"],
+  ["endscreen",   95.8, 101.8,  null]
+]

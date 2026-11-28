@@ -1,0 +1,7 @@
+duration_seconds=72.77
+peak_dbfs=-1.0
+rms_dbfs=-15.7
+rms_left_dbfs=-15.6
+rms_right_dbfs=-15.7
+first_0.3s_rms_dbfs=-55.9
+last_50ms_rms_dbfs=-71.2

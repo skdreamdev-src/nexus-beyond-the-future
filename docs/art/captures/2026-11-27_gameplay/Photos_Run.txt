@@ -1,0 +1,11 @@
+NEXUS_PHOTO: photo Photo_00_arrival.png with a framed camera
+NEXUS_PHOTO: photo Photo_01_terminal_NexusInfoTerminal_0.png with a framed camera
+NEXUS_PHOTO: photo Photo_02_station_NexusPowerNode_0.png with a framed camera
+NEXUS_PHOTO: photo Photo_03_station_NexusPowerNode_1.png with a framed camera
+NEXUS_PHOTO: photo Photo_04_fight_BP_NexusCombatRobot_C_0.png with a framed camera
+NEXUS_PHOTO: photo Photo_05_drone_laser_NexusSecurityDrone_0.png with a framed camera
+NEXUS_PHOTO: photo Photo_06_fight_NexusSecurityDrone_0.png with a framed camera
+NEXUS_PHOTO: photo Photo_07_station_NexusPowerNode_2.png with a framed camera
+NEXUS_PHOTO: photo Photo_08_gateway_open.png with a framed camera
+NEXUS_PHOTO: photo Photo_09_ending.png with the cinematic camera
+NEXUS_AUTOPILOT RESULT: PASS after 97.6s - end screen shown; nodes 3/3, logs 1/4, mission time 88.7s

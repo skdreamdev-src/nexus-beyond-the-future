@@ -1,0 +1,12 @@
+result=PASS
+reason=end screen shown; nodes 3/3, logs 1/4, mission time 78.8s
+build=Development
+process_seconds_at_level_begin_play=12.0
+warmup_seconds=0.5
+warmup_peak_pipeline_requests=0
+warmup_timed_out=0
+process_seconds_at_first_autopilot_tick=12.6
+mission_game_seconds=87.8
+run_real_seconds=87.9
+frames=5260
+average_fps=59.84

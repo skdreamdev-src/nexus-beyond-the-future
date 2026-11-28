@@ -1,0 +1,29 @@
+result=PASS
+flow=replay
+build=Shipping
+viewport=1280x720
+ui_scale=0.666
+steps_passed=18/18
+soft_failures=0
+real_inputs_from_desktop=0
+seconds=212.3
+--- steps
+[  12.0 s] PASS  boot: main menu up, backdrop warmed up, START MISSION focused | L_MainMenu, warm-up 8.0 s, 72 of 126 visible primitives drawn in the last 0.5 s
+[  13.8 s] PASS  main menu: click START MISSION loads the district | clicked at (506, 529) | L_ResearchDistrict, warm-up 0.5 s
+[ 106.4 s] PASS  district: autopilot plays the whole mission to the end screen | end screen fully shown
+[ 107.2 s] PASS  screenshot UI_R1_EndScreen.png | 57 of 490 visible primitives drawn in the last 0.5 s
+[ 107.8 s] PASS  layout: end screen | 1280x720, UI scale 0.666: 6 texts; smallest 16.0 px ("MISSION COMPLETE"); under 12 px: none; outside the screen: none; clipped: none; overlapping: none; crowded: none
+[ 108.3 s] PASS  end screen: PLAY AGAIN focused, cursor shown | focus on PLAY AGAIN; cursor shown
+[ 109.4 s] PASS  end screen: click PLAY AGAIN reloads the district | clicked at (960, 620) | L_ResearchDistrict, warm-up 0.5 s
+[ 110.5 s] PASS  district after Play Again: fresh run state (gateway locked, 0/3) | stations 0/3 (3 nodes inactive), 1 gateway locked, briefing unread, time 1.0 s, no units/reboots/logs counted, hero 8 cm from the start, HUD POWER 0/3, game input
+[ 111.3 s] PASS  screenshot UI_R2_AfterPlayAgain.png | 216 of 580 visible primitives drawn in the last 0.5 s
+[ 206.1 s] PASS  district: autopilot completes the mission a second time | end screen fully shown
+[ 206.5 s] PASS  end screen: the second run's stats are its own | mission time 86.4 s (97.8 s of real time since Play Again), stations 3/3, units disabled 2, logs 1/4, reboots 0
+[ 207.1 s] PASS  end screen: D-pad down moves focus to MAIN MENU | focus on MAIN MENU
+[ 209.7 s] PASS  end screen: gamepad A on MAIN MENU returns to the main menu | L_MainMenu, warm-up 0.5 s, 72 of 126 visible primitives drawn in the last 0.5 s
+[ 210.5 s] PASS  screenshot UI_R3_BackToMenu.png | 72 of 126 visible primitives drawn in the last 0.5 s
+[ 212.3 s] PASS  main menu: click START MISSION loads the district again | clicked at (506, 529) | L_ResearchDistrict, warm-up 0.5 s
+[ 213.3 s] PASS  district: fresh run state | stations 0/3 (3 nodes inactive), 1 gateway locked, briefing unread, time 1.0 s, no units/reboots/logs counted, hero 8 cm from the start, HUD POWER 0/3, game input
+[ 214.5 s] PASS  keyboard: Escape pauses the game | paused, pause menu shown, RESUME focused, cursor shown
+[ 214.9 s] ACT   clicking QUIT TO DESKTOP; the game should close now
+[ 215.1 s] PASS  the game shut down cleanly after the Quit click

@@ -12,6 +12,39 @@
 
 namespace NexusVisuals
 {
+	FNexusOnSoundPlayed& OnSoundPlayed()
+	{
+		static FNexusOnSoundPlayed Delegate;
+		return Delegate;
+	}
+
+	FNexusOnSoundStopped& OnSoundStopped()
+	{
+		static FNexusOnSoundStopped Delegate;
+		return Delegate;
+	}
+
+	void StopSound(UAudioComponent* Component)
+	{
+		if (!Component)
+		{
+			return;
+		}
+		Component->Stop();
+		if (OnSoundStopped().IsBound())
+		{
+			OnSoundStopped().Broadcast(Component);
+		}
+	}
+
+	void ReportSound(const FNexusSoundEvent& Event)
+	{
+		if (Event.Sound && OnSoundPlayed().IsBound())
+		{
+			OnSoundPlayed().Broadcast(Event);
+		}
+	}
+
 	void ApplyMesh(UStaticMeshComponent* Component, UStaticMesh* Mesh, UMaterialInterface* Material)
 	{
 		if (!Component || !Mesh)
@@ -57,6 +90,7 @@ namespace NexusVisuals
 		const UNexusGameData* Data = UNexusGameData::Get();
 		UGameplayStatics::PlaySoundAtLocation(WorldContext, Sound, Location, FRotator::ZeroRotator, Volume, Pitch, 0.0f,
 			Data ? Data->WorldAttenuation.Get() : nullptr);
+		ReportSound({ Sound, Location, false, false, Volume, Pitch, nullptr });
 	}
 
 	void Play2D(const UObject* WorldContext, USoundBase* Sound, float Volume, float Pitch)
@@ -64,6 +98,7 @@ namespace NexusVisuals
 		if (Sound && WorldContext)
 		{
 			UGameplayStatics::PlaySound2D(WorldContext, Sound, Volume, Pitch);
+			ReportSound({ Sound, FVector::ZeroVector, true, false, Volume, Pitch, nullptr });
 		}
 	}
 
@@ -74,8 +109,14 @@ namespace NexusVisuals
 			return nullptr;
 		}
 		const UNexusGameData* Data = UNexusGameData::Get();
-		return UGameplayStatics::SpawnSoundAttached(Sound, AttachTo, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset,
+		UAudioComponent* Component = UGameplayStatics::SpawnSoundAttached(Sound, AttachTo, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset,
 			true, Volume, 1.0f, 0.0f, Data ? Data->WorldAttenuation.Get() : nullptr);
+		if (Component)
+		{
+			// Some attached sounds do not loop (the drone's laser charge): those are logged as one-shots
+			ReportSound({ Sound, AttachTo->GetComponentLocation(), false, Sound->IsLooping(), Volume, 1.0f, Component });
+		}
+		return Component;
 	}
 
 	void AttachPieces(USkeletalMeshComponent* Skeleton, const TArray<FNexusAttachedPiece>& Pieces, TArray<TObjectPtr<UStaticMeshComponent>>& OutComponents)

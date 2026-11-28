@@ -34,6 +34,10 @@ public:
 	virtual void HandleDeath() override;
 	virtual void GetActorEyesViewPoint(FVector& OutLocation, FRotator& OutRotation) const override;
 
+	/** Shots fired so far and whether the last one struck the player (read by the gameplay QA, ADR-023) */
+	int32 GetShotsFired() const { return ShotsFired; }
+	bool LastShotHitPlayer() const { return bLastShotHitPlayer; }
+
 	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="s"))
 	float ChargeTime = 1.1f;
 
@@ -78,6 +82,8 @@ private:
 	float ChargeElapsed = 0.0f;
 	float BeamFadeRemaining = 0.0f;
 	FVector LockedAimPoint = FVector::ZeroVector;
+	int32 ShotsFired = 0;
+	bool bLastShotHitPlayer = false;
 	TWeakObjectPtr<AActor> LaserTarget;
 
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> EyeMaterial;

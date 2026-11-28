@@ -518,8 +518,10 @@ def build_district():
         L.mesh("SM_Barrier_300", (x, y, 0), rot=(0, yaw, 0), folder=D + "/Cover")
     for (x, y) in ((6950, -3300), (7880, -4700), (6950, -6200), (7020, -6300)):
         L.mesh("SM_Crate_120", (x, y, 0), rot=(0, x % 37, 0), folder=D + "/Cover")
-    # Lateral offsets keep the 220 cm rotor span clear of the lamp posts at x 6900 / 7900
-    drone_route = patrol(L, (7400, -4400, 0), [(0, 2300, 0), (280, 800, 0), (0, -2400, 0), (-280, -800, 0)], "Route_LaneDrone", 2.0)
+    # Lateral offsets keep the 220 cm rotor span clear of the lamp posts at x 6900 / 7900. Waypoint 1 sits 3.5 m north of
+    # the cover barrier at (7700, -3500): at (7680, -3600) it lay inside the barrier's NavMesh hole, so the drone found no
+    # path and skipped it on every loop (found by the live patrol check, ADR-023)
+    drone_route = patrol(L, (7400, -4400, 0), [(0, 2300, 0), (250, 1250, 0), (0, -2400, 0), (-280, -800, 0)], "Route_LaneDrone", 2.0)
     d1 = L.actor(unreal.NexusSecurityDrone, (7400, -2300, 120), (0, -90, 0), folder="Gameplay/AI", label="Drone_Lane")
     d1.set_editor_property("patrol_route", drone_route)
     checkpoint(L, (7400, -2000, 200), -90, "CP_Lane")

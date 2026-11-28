@@ -229,7 +229,7 @@ void ANexusSecurityDrone::FireLaser()
 
 	if (ChargeAudio)
 	{
-		ChargeAudio->Stop();
+		NexusVisuals::StopSound(ChargeAudio);
 		ChargeAudio = nullptr;
 	}
 
@@ -241,12 +241,15 @@ void ANexusSecurityDrone::FireLaser()
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NexusDroneLaser), false, this);
 
 	FVector BeamEnd = End;
+	++ShotsFired;
+	bLastShotHitPlayer = false;
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, Start, End, Objects, Params))
 	{
 		BeamEnd = Hit.ImpactPoint;
 		AActor* HitActor = Hit.GetActor();
 		if (HitActor && HitActor->ActorHasTag(TEXT("Player")))
 		{
+			bLastShotHitPlayer = true;
 			if (ICombatDamageable* Damageable = Cast<ICombatDamageable>(HitActor))
 			{
 				Damageable->ApplyDamage(LaserDamage, this, Hit.ImpactPoint, Dir * 220.0f + FVector(0, 0, 120.0f));
@@ -295,7 +298,7 @@ void ANexusSecurityDrone::CancelAttack()
 	}
 	if (ChargeAudio)
 	{
-		ChargeAudio->Stop();
+		NexusVisuals::StopSound(ChargeAudio);
 		ChargeAudio = nullptr;
 	}
 	Super::CancelAttack();

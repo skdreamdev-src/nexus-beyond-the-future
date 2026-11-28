@@ -8,6 +8,8 @@
 #include "NexusGameMode.h"
 #include "NexusWarmupComponent.h"
 #include "NexusAutopilotComponent.h"
+#include "NexusGameplayQASubsystem.h"
+#include "NexusSyntheticInput.h"
 #include "NexusObjectiveSubsystem.h"
 #include "NexusPowerNode.h"
 #include "NexusGateway.h"
@@ -73,7 +75,7 @@ namespace
 
 		virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
 		{
-			if (!bSynthetic && !InKeyEvent.IsRepeat())
+			if (!bSynthetic && !NexusDev::IsSendingSyntheticInput() && !InKeyEvent.IsRepeat())
 			{
 				Report(FString::Printf(TEXT("key %s"), *InKeyEvent.GetKey().ToString()));
 			}
@@ -82,7 +84,7 @@ namespace
 
 		virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override
 		{
-			if (!bSynthetic)
+			if (!bSynthetic && !NexusDev::IsSendingSyntheticInput())
 			{
 				Report(FString::Printf(TEXT("%s at (%.0f, %.0f)"), *MouseEvent.GetEffectingButton().ToString(),
 					MouseEvent.GetScreenSpacePosition().X, MouseEvent.GetScreenSpacePosition().Y));
@@ -130,9 +132,13 @@ void UNexusUIFlowSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		BuildReplayFlow();
 	}
+	else if (Flow == TEXT("gameplay"))
+	{
+		BuildGameplayFlow();
+	}
 	else
 	{
-		UE_LOG(LogNexus, Error, TEXT("NEXUS_UIFLOW: unknown flow '%s' (menus, replay)"), *Flow);
+		UE_LOG(LogNexus, Error, TEXT("NEXUS_UIFLOW: unknown flow '%s' (menus, replay, gameplay)"), *Flow);
 		return;
 	}
 	StartTime = FPlatformTime::Seconds();
@@ -697,6 +703,24 @@ void UNexusUIFlowSubsystem::BuildReplayFlow()
 	AddQuit(TEXT("pause: click QUIT TO DESKTOP closes the game"), TEXT("QUIT TO DESKTOP"));
 }
 
+void UNexusUIFlowSubsystem::BuildGameplayFlow()
+{
+	// A player's start (menu, START MISSION), then the live gameplay acceptance checks of ADR-023 in the district
+	Add(TEXT("boot: main menu up, backdrop warmed up, START MISSION focused"), nullptr, MenuReady(), 90.0f);
+	Add(TEXT("main menu: click START MISSION loads the district"), Click(TEXT("START MISSION")), All({ NewMapLoaded(), DistrictReady() }), 120.0f);
+	Add(TEXT("district: live gameplay checks (interaction prompt, patrols, detection and fairness, search and return, stall recovery)"),
+		StartGameplayQA(), GameplayQAFinished(), 600.0f);
+	Add(TEXT("gameplay checks: verdict"), [this](FString& Out)
+	{
+		const UNexusGameplayQASubsystem* QA = CurrentWorld() ? CurrentWorld()->GetSubsystem<UNexusGameplayQASubsystem>() : nullptr;
+		Out = QA ? QA->GetSummary() : TEXT("no gameplay QA in this world");
+		return QA && QA->HasPassed();
+	});
+	AddShot(TEXT("UI_G1_AfterGameplayChecks.png"));
+	Add(TEXT("keyboard: Escape pauses the game"), Press({ EKeys::Escape }), PausedWithMenu(), 8.0f, 1.0f);
+	AddQuit(TEXT("pause: click QUIT TO DESKTOP closes the game"), TEXT("QUIT TO DESKTOP"));
+}
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
@@ -1024,6 +1048,31 @@ UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::MenuReady()
 		Out = Problems.Num() > 0 ? FString::Join(Problems, TEXT("; "))
 			: FString::Printf(TEXT("%s, warm-up %.1f s, %s"), *World->GetMapName(), Warmup ? Warmup->GetWarmupSeconds() : 0.0f, *DrawnPrimitives());
 		return Problems.Num() == 0;
+	};
+}
+
+UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::StartGameplayQA()
+{
+	return [this](FString& Out)
+	{
+		UNexusGameplayQASubsystem* QA = CurrentWorld() ? CurrentWorld()->GetSubsystem<UNexusGameplayQASubsystem>() : nullptr;
+		if (!QA)
+		{
+			Out = TEXT("no gameplay QA subsystem in the district world");
+			return false;
+		}
+		QA->Begin(false);
+		return true;
+	};
+}
+
+UNexusUIFlowSubsystem::FProbe UNexusUIFlowSubsystem::GameplayQAFinished()
+{
+	return [this](FString& Out)
+	{
+		const UNexusGameplayQASubsystem* QA = CurrentWorld() ? CurrentWorld()->GetSubsystem<UNexusGameplayQASubsystem>() : nullptr;
+		Out = QA ? QA->GetSummary() : TEXT("no gameplay QA subsystem");
+		return QA && QA->IsFinished();
 	};
 }
 

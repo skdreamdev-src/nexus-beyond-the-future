@@ -10,6 +10,8 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 
 ![Arrival vista](docs/screenshots/Showcase_Shot_10_Vista.png)
 
+**Portfolio:** [project overview](docs/portfolio/README.md), with the gameplay trailer and screenshots, and a [technical breakdown](docs/portfolio/TECHNICAL_BREAKDOWN.md).
+
 ## Features
 
 - **Hero:** third-person movement and orbit camera, sprint, and a dodge with brief invulnerability. Combat is energy-gauntlet melee: a 3-hit combo and a charged strike. The hero has hit reactions, regenerates health out of combat, and respawns at the last checkpoint.
@@ -26,6 +28,8 @@ You arrive in an abandoned research district whose power grid has failed. A secu
   - an end-to-end **autopilot** that plays the mission and reports PASS/FAIL
   - a **showcase director** that captures turnaround and portfolio screenshots
   - a **UI flow driver** that presses the menu buttons by mouse, keyboard and gamepad and checks each result (the settings panel is left with Escape or gamepad B, which run the same handler as its BACK button)
+  - a **gameplay QA** that checks the interaction prompt and the live AI in the real district: patrols, detection, the laser's fairness, search and return, stall recovery
+  - a **recorder** that saves every frame of a playthrough at a fixed 30 fps step for the trailer, and a **photo mode** for stills
   - a content-build check that every generated part carries the material slot it was built with
   - fully scripted content and level generation
 
@@ -48,6 +52,10 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 .\Scripts\Build\Nexus.ps1 uitest menus    # press every menu button (mouse, keyboard, gamepad) and check each result; also: replay
 .\Scripts\Build\Nexus.ps1 package-test menus fullscreen  # the same in the Shipping build, launched like a player (also: replay)
 .\Scripts\Build\Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"  # menu still for the warm-up backdrop
+.\Scripts\Build\Nexus.ps1 gameplaytest    # live gameplay checks in the district (also: gameplaytest visual; package-test gameplay)
+.\Scripts\Build\Nexus.ps1 record <folder> # every frame of an autopilot playthrough at a fixed 30 fps step, with camera and sound logs
+python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut.json  # cut the trailer
+.\Scripts\Build\Nexus.ps1 photos          # photo-mode stills at story moments of an autopilot playthrough
 python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
 ```
 
@@ -65,8 +73,8 @@ Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `
 | `Source/Nexus/AI` | AI state logic, security AI controller, drone, combat robot, encounter subsystem |
 | `Source/Nexus/UI` | HUD and menus (UMG built in C++) |
 | `Source/Nexus/Combat` | Combat interfaces and anim notifies (from the Epic template) |
-| `Source/Nexus/Dev`, `Tests` | Autopilot, showcase director, automation tests |
-| `Scripts/` | Editor Python (content/levels), audio synthesis, build commands |
+| `Source/Nexus/Dev`, `Tests` | Autopilot, showcase director, UI flow driver, gameplay QA, recorder, photo director, automation tests |
+| `Scripts/` | Editor Python (content/levels), audio synthesis, build commands, the icon and the trailer edit |
 | `docs/` | Design docs, architecture decisions, status, test plan, asset register, model briefs |
 
 ## Credits and licensing

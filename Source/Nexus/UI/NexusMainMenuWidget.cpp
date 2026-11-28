@@ -158,13 +158,13 @@ void UNexusMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if (bStarting)
 	{
 		// Start Mission while the still is up: darken it like the camera fade it covers
-		BackdropBrightness = FMath::Max(0.0f, BackdropBrightness - InDeltaTime / 0.6f);
+		BackdropBrightness = FMath::Max(0.0f, BackdropBrightness - NexusUI::FrameDelta(InDeltaTime) / 0.6f);
 		BackdropImage->SetColorAndOpacity(FLinearColor(BackdropBrightness, BackdropBrightness, BackdropBrightness, 1.0f));
 	}
 	else if (bBackdropRevealing)
 	{
 		constexpr float CrossFadeTime = 1.2f;
-		BackdropOpacity = FMath::Max(0.0f, BackdropOpacity - InDeltaTime / CrossFadeTime);
+		BackdropOpacity = FMath::Max(0.0f, BackdropOpacity - NexusUI::FrameDelta(InDeltaTime) / CrossFadeTime);
 		Backdrop->SetRenderOpacity(BackdropOpacity);
 		if (BackdropOpacity <= 0.0f)
 		{
@@ -404,7 +404,7 @@ void UNexusEndScreenWidget::SetStats(const FNexusMissionStats& Stats)
 void UNexusEndScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	Elapsed += InDeltaTime;
+	Elapsed += NexusUI::FrameDelta(InDeltaTime);
 	if (ContentRoot)
 	{
 		ContentRoot->SetRenderOpacity(FMath::Clamp(Elapsed / 1.2f, 0.0f, 1.0f));

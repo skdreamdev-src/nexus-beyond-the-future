@@ -1,6 +1,9 @@
 // NEXUS: Beyond the Future
 
 #include "NexusAutopilotComponent.h"
+#include "NexusPhotoDirector.h"
+#include "NexusSecurityDrone.h"
+#include "NexusSecurityAIController.h"
 #include "NexusCharacter.h"
 #include "NexusInteractable.h"
 #include "NexusInteractionComponent.h"
@@ -50,6 +53,15 @@ void UNexusAutopilotComponent::BeginPlay()
 	}
 	bQuitWhenDone = FParse::Param(Cmd, TEXT("NexusAutopilotQuit"));
 	FParse::Value(Cmd, TEXT("NexusAutopilotShots="), ShotInterval);
+	bCinematic = FParse::Param(Cmd, TEXT("NexusAutopilotCinematic"));
+	FParse::Value(Cmd, TEXT("NexusAutopilotQuitDelay="), QuitDelay);
+	FString PhotoSize;
+	if (FParse::Value(Cmd, TEXT("NexusPhotos="), PhotoSize) && GetOwner())
+	{
+		Photos = NewObject<UNexusPhotoDirector>(GetOwner(), TEXT("Photos"));
+		Photos->SetSize(PhotoSize);
+		Photos->RegisterComponent();
+	}
 	ProcessSecondsAtBeginPlay = FPlatformTime::Seconds() - GStartTime;
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
@@ -255,11 +267,16 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			{
 				UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: [%.1fs] engaging %s"), TotalTime, *Threat->GetName());
 			}
+			if (Photos && !Engaged.Contains(Threat->GetFName()))
+			{
+				Photos->Request(FString::Printf(TEXT("fight_%s"), *Threat->GetName()), Threat, UNexusPhotoDirector::EFraming::Pair, 0.35f);
+			}
+			Engaged.Add(Threat->GetFName());
 			bFighting = true;
 			PC->StopMovement();
 			const FRotator Face = (Threat->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D().Rotation();
-			Hero->SetActorRotation(Face);
-			PC->SetControlRotation(Face);
+			TurnHero(Hero, Face, DeltaTime);
+			AimCamera(PC, FRotator(bCinematic ? -10.0f : 0.0f, Face.Yaw, 0.0f), DeltaTime, 5.0f);
 			Hero->DoComboAttackStart();
 			return;
 		}
@@ -281,6 +298,10 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		{
 			Hero->SetGodMode(true);
 			BuildPlan();
+			if (Photos)
+			{
+				Photos->Request(TEXT("arrival"), nullptr, UNexusPhotoDirector::EFraming::OverShoulder, 0.2f);
+			}
 			// Frame-time evidence for the whole run (summary is written by stopfpschart in Finish)
 			if (PC)
 			{
@@ -300,6 +321,11 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			break; // hero may be respawning
 		}
 		Hero->SetGodMode(true);
+		WatchForPhotos(Hero);
+		if (bCinematic && Hero->GetVelocity().Size2D() > 100.0f)
+		{
+			AimCamera(PC, FRotator(-10.0f, Hero->GetVelocity().Rotation().Yaw, 0.0f), DeltaTime, 2.2f);
+		}
 
 		const float Dist = FVector::Dist2D(Hero->GetActorLocation(), Target->GetApproachLocation());
 		if (Dist < 110.0f)
@@ -345,8 +371,8 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		}
 		// Face the focus point like a player would
 		const FVector ToFocus = (Target->GetInteractionFocusPoint() - Hero->GetActorLocation()).GetSafeNormal2D();
-		Hero->SetActorRotation(ToFocus.Rotation());
-		PC->SetControlRotation(ToFocus.Rotation());
+		TurnHero(Hero, ToFocus.Rotation(), DeltaTime);
+		AimCamera(PC, FRotator(bCinematic ? -14.0f : 0.0f, ToFocus.Rotation().Yaw, 0.0f), DeltaTime, 4.0f);
 
 		InteractAttemptTimer += DeltaTime;
 		if (InteractAttemptTimer > 0.4f)
@@ -358,6 +384,18 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			{
 				UE_LOG(LogNexus, Log, TEXT("NEXUS_AUTOPILOT: [%.1fs] interacted with %s"), TotalTime, *TargetActor->GetName());
 				TakeScreenshot(TEXT("interact"));
+				if (Photos)
+				{
+					// Stations power up for 1.6 s; the photo waits for the finished, glowing state
+					const bool bStation = TargetActor->IsA<ANexusPowerNode>();
+					Photos->Request(FString::Printf(TEXT("%s_%s"), bStation ? TEXT("station") : TEXT("terminal"), *TargetActor->GetName()), TargetActor,
+						UNexusPhotoDirector::EFraming::Shoulder, bStation ? 1.8f : 0.6f);
+					// Stay until the photo is taken; walking on at once left the station out of most photos
+					Step = EStep::Holding;
+					StepTime = 0.0f;
+					HoldTime = bStation ? 2.1f : 0.9f;
+					break;
+				}
 				StartNextTarget();
 				break;
 			}
@@ -372,6 +410,13 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		break;
 	}
 
+	case EStep::Holding:
+		if (StepTime > HoldTime)
+		{
+			StartNextTarget();
+		}
+		break;
+
 	case EStep::MovingToGateway:
 	{
 		ANexusGateway* Gate = Cast<ANexusGateway>(Gateway);
@@ -380,11 +425,25 @@ void UNexusAutopilotComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			break;
 		}
 		Hero->SetGodMode(true);
+		WatchForPhotos(Hero);
+		if (bCinematic && Hero->GetVelocity().Size2D() > 100.0f)
+		{
+			AimCamera(PC, FRotator(-8.0f, Hero->GetVelocity().Rotation().Yaw, 0.0f), DeltaTime, 2.2f);
+		}
+		if (Photos && Gate->GetState() == ENexusGatewayState::Open && FVector::Dist2D(Hero->GetActorLocation(), Gate->GetEntryLocation()) < 1800.0f)
+		{
+			Photos->Request(TEXT("gateway_open"), Gate, UNexusPhotoDirector::EFraming::Gateway, 0.0f);
+		}
 		if (Gate->GetState() == ENexusGatewayState::Ending)
 		{
 			Step = EStep::WaitingForEnding;
 			StepTime = 0.0f;
 			TakeScreenshot(TEXT("ending"));
+			if (Photos)
+			{
+				// After the gateway's 1.2 s camera blend, so the photo shows the ending's own camera
+				Photos->Request(TEXT("ending"), Gate, UNexusPhotoDirector::EFraming::Gateway, 1.6f);
+			}
 			break;
 		}
 		RepathTimer += DeltaTime;
@@ -465,7 +524,7 @@ void UNexusAutopilotComponent::Finish(bool bPass, const FString& Reason)
 		GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, bPass]()
 		{
 			FPlatformMisc::RequestExitWithStatus(false, bPass ? 0 : 1);
-		}), 3.0f, false);
+		}), FMath::Max(QuitDelay, 2.0f), false);
 	}
 }
 
@@ -477,4 +536,44 @@ void UNexusAutopilotComponent::TakeScreenshot(const TCHAR* Tag)
 	}
 	const FString Name = FString::Printf(TEXT("Autopilot_%03d_%s.png"), ShotIndex++, Tag);
 	FScreenshotRequest::RequestScreenshot(Name, true, false);
+}
+
+void UNexusAutopilotComponent::AimCamera(APlayerController* PC, const FRotator& Desired, float DeltaTime, float Speed)
+{
+	if (!PC)
+	{
+		return;
+	}
+	if (!bCinematic)
+	{
+		PC->SetControlRotation(Desired);
+		return;
+	}
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), Desired, DeltaTime, Speed));
+}
+
+void UNexusAutopilotComponent::TurnHero(ANexusCharacter* Hero, const FRotator& Desired, float DeltaTime)
+{
+	if (!Hero)
+	{
+		return;
+	}
+	Hero->SetActorRotation(bCinematic ? FMath::RInterpTo(Hero->GetActorRotation(), Desired, DeltaTime, 10.0f) : Desired);
+}
+
+void UNexusAutopilotComponent::WatchForPhotos(ANexusCharacter* Hero)
+{
+	if (!Photos || !Hero)
+	{
+		return;
+	}
+	// A drone charging its laser at the player, half-way through the charge: the aim line is visible
+	for (TActorIterator<ANexusSecurityDrone> It(GetWorld()); It; ++It)
+	{
+		const ANexusSecurityAIController* AI = Cast<ANexusSecurityAIController>(It->GetController());
+		if (AI && AI->GetAIState() == ENexusAIState::Attack && FVector::Dist(It->GetActorLocation(), Hero->GetActorLocation()) < 1500.0f)
+		{
+			Photos->Request(FString::Printf(TEXT("drone_laser_%s"), *It->GetName()), *It, UNexusPhotoDirector::EFraming::Shoulder, 0.55f);
+		}
+	}
 }

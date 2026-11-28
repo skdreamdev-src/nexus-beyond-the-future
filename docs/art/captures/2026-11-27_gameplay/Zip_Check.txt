@@ -1,0 +1,24 @@
+archive=Packaged/NEXUS_Win64_Shipping_2026-11-27.zip (not in git)
+size=279 MiB, 31 files, zip test OK; left out: Nexus-Win64-Shipping.pdb (223 MiB of debug symbols)
+sha256=367a3ae0fa021768d0912acdcd0163180f6492d8975e8ba39ffdf1f3c8fffa69
+test=extracted to a new folder; Nexus.exe -windowed -ResX=1280 -ResY=720 -unattended -NexusAutopilot -NexusAutopilotQuit, launched twice
+
+--- launch 1: exit code 0
+result=PASS
+reason=end screen shown; nodes 3/3, logs 1/4, mission time 82.0s
+build=Shipping
+run_real_seconds=91.0
+frames=2110
+average_fps=23.18
+[   32.3 s] warm-up gate open on L_MainMenu after 30.0 s (peak 3033 requests, timed out)
+[   43.9 s] warm-up gate open on L_ResearchDistrict after 7.7 s (peak 341 requests)
+
+--- launch 2: exit code 0
+result=PASS
+reason=end screen shown; nodes 3/3, logs 1/4, mission time 77.9s
+build=Shipping
+run_real_seconds=86.8
+frames=2008
+average_fps=23.12
+[    9.1 s] warm-up gate open on L_MainMenu after 7.0 s (peak 3067 requests)
+[   13.5 s] warm-up gate open on L_ResearchDistrict after 0.5 s (peak 4 requests)

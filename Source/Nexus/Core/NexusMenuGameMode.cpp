@@ -1,6 +1,7 @@
 // NEXUS: Beyond the Future
 
 #include "NexusMenuGameMode.h"
+#include "NexusVisuals.h"
 #include "NexusMainMenuWidget.h"
 #include "NexusGameData.h"
 #include "Nexus.h"
@@ -108,6 +109,7 @@ void ANexusMenuPlayerController::BeginPlay()
 	if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->MenuMusic)
 	{
 		Music = UGameplayStatics::SpawnSound2D(this, Data->MenuMusic, 0.6f);
+		NexusVisuals::ReportSound({ Data->MenuMusic, FVector::ZeroVector, true, true, 0.6f, 1.0f, Music.Get() });
 	}
 }
 

@@ -329,6 +329,14 @@ bool FNexusAIStateLogicTest::RunTest(const FString& Parameters)
 		In.DistanceToTarget = 800.0f;
 		In.DistanceFromHome = 3500.0f;
 		TestEqual(TEXT("Leash forces Return"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+		// Returning from the leash edge, a sighting is ignored until the unit is back inside 80 % of the leash (ADR-023)
+		In.Current = ENexusAIState::Return;
+		In.DistanceFromHome = 2900.0f;
+		TestEqual(TEXT("Return ignores a sighting near the leash edge"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+		In.DistanceFromHome = 2500.0f;
+		TestEqual(TEXT("Return ignores a sighting beyond 80 % of the leash"), NexusDecideNextAIState(In, T), ENexusAIState::Return);
+		In.DistanceFromHome = 2300.0f;
+		TestEqual(TEXT("Return -> Alert once well inside the leash"), NexusDecideNextAIState(In, T), ENexusAIState::Alert);
 	}
 	// Attack resolves back to Pursue
 	{

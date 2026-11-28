@@ -47,6 +47,9 @@ public:
 	/** World location an agent should walk to in order to enter the portal */
 	FVector GetEntryLocation() const;
 
+	/** Centre of the portal disc (photo framing, ADR-023) */
+	FVector GetPortalCenter() const;
+
 	/** Height of the threshold platform top; matches the authored SM_Gate_Base and SM_Gate_Stairs meshes */
 	static constexpr float ThresholdHeight = 150.0f;
 

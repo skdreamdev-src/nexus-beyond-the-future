@@ -1,0 +1,144 @@
+result=FAIL
+flow=gameplay
+build=Shipping
+viewport=1280x720
+ui_scale=0.666
+steps_passed=3/7
+soft_failures=0
+real_inputs_from_desktop=130
+seconds=160.8
+--- steps
+[  10.9 s] PASS  boot: main menu up, backdrop warmed up, START MISSION focused | L_MainMenu, warm-up 7.8 s, 72 of 126 visible primitives drawn in the last 0.5 s
+[  12.7 s] PASS  main menu: click START MISSION loads the district | clicked at (506, 529) | L_ResearchDistrict, warm-up 0.5 s
+[  34.6 s] NOTE  real input from the desktop reached the game: key E
+[  45.0 s] NOTE  real input from the desktop reached the game: key W
+[  50.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  51.8 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  58.3 s] NOTE  real input from the desktop reached the game: key D
+[  59.0 s] NOTE  real input from the desktop reached the game: key W
+[  59.9 s] NOTE  real input from the desktop reached the game: key W
+[  62.2 s] NOTE  real input from the desktop reached the game: key W
+[  63.0 s] NOTE  real input from the desktop reached the game: key W
+[  64.7 s] NOTE  real input from the desktop reached the game: key D
+[  66.1 s] NOTE  real input from the desktop reached the game: key W
+[  66.4 s] NOTE  real input from the desktop reached the game: key A
+[  66.8 s] NOTE  real input from the desktop reached the game: key W
+[  67.5 s] NOTE  real input from the desktop reached the game: key D
+[  68.1 s] NOTE  real input from the desktop reached the game: key W
+[  68.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.0 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.1 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.7 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  69.9 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.0 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.7 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  70.9 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  71.1 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  71.3 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  71.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  71.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  71.8 s] NOTE  real input from the desktop reached the game: key A
+[  72.6 s] NOTE  real input from the desktop reached the game: key S
+[  73.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  73.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  73.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 540)
+[  73.8 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  74.3 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  74.5 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  74.8 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  75.6 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  75.9 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  76.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  76.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  76.8 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  77.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  78.1 s] NOTE  real input from the desktop reached the game: key A
+[  78.3 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  78.9 s] NOTE  real input from the desktop reached the game: key W
+[  79.6 s] NOTE  real input from the desktop reached the game: key D
+[  80.6 s] NOTE  real input from the desktop reached the game: key W
+[  81.1 s] NOTE  real input from the desktop reached the game: key A
+[  82.7 s] NOTE  real input from the desktop reached the game: key W
+[  83.9 s] NOTE  real input from the desktop reached the game: key D
+[  84.6 s] NOTE  real input from the desktop reached the game: key D
+[  85.0 s] NOTE  real input from the desktop reached the game: key W
+[  85.5 s] NOTE  real input from the desktop reached the game: key D
+[  86.1 s] NOTE  real input from the desktop reached the game: key D
+[  86.7 s] NOTE  real input from the desktop reached the game: key D
+[  87.3 s] NOTE  real input from the desktop reached the game: key W
+[  90.6 s] NOTE  real input from the desktop reached the game: key SpaceBar
+[  91.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  91.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  91.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  92.1 s] NOTE  real input from the desktop reached the game: key D
+[  92.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  92.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  92.8 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  93.4 s] NOTE  real input from the desktop reached the game: key W
+[  93.5 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  93.7 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  93.9 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  94.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  94.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  94.8 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  95.0 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  95.6 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  96.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  96.2 s] NOTE  real input from the desktop reached the game: key A
+[  96.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  96.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  97.0 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  97.2 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  97.4 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  97.7 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  97.9 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[  98.3 s] NOTE  real input from the desktop reached the game: key S
+[  98.6 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  98.7 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[  99.0 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[ 100.0 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[ 100.5 s] NOTE  real input from the desktop reached the game: key D
+[ 100.9 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[ 101.1 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[ 101.3 s] NOTE  real input from the desktop reached the game: LeftMouseButton at (1267, 541)
+[ 103.3 s] NOTE  real input from the desktop reached the game: key W
+[ 105.0 s] NOTE  real input from the desktop reached the game: key S
+[ 107.9 s] NOTE  real input from the desktop reached the game: key A
+[ 109.9 s] NOTE  real input from the desktop reached the game: key W
+[ 111.5 s] NOTE  real input from the desktop reached the game: key D
+[ 113.9 s] NOTE  real input from the desktop reached the game: key A
+[ 115.9 s] NOTE  real input from the desktop reached the game: key D
+[ 117.7 s] NOTE  real input from the desktop reached the game: key A
+[ 118.4 s] NOTE  real input from the desktop reached the game: key A
+[ 119.3 s] NOTE  real input from the desktop reached the game: key S
+[ 120.0 s] NOTE  real input from the desktop reached the game: RightMouseButton at (1267, 541)
+[ 120.8 s] NOTE  real input from the desktop reached the game: key A
+[ 122.6 s] NOTE  real input from the desktop reached the game: key A
+[ 122.8 s] NOTE  real input from the desktop reached the game: key W
+[ 124.5 s] NOTE  real input from the desktop reached the game: key E
+[ 125.6 s] NOTE  real input from the desktop reached the game: key W
+[ 127.9 s] NOTE  real input from the desktop reached the game: key W
+[ 130.5 s] NOTE  real input from the desktop reached the game: key E
+[ 132.3 s] NOTE  real input from the desktop reached the game: key W
+[ 134.1 s] NOTE  real input from the desktop reached the game: key D
+[ 135.6 s] NOTE  real input from the desktop reached the game: key W
+[ 136.4 s] NOTE  real input from the desktop reached the game: key A
+[ 138.7 s] NOTE  real input from the desktop reached the game: key D
+[ 143.4 s] NOTE  real input from the desktop reached the game: key D
+[ 145.0 s] NOTE  real input from the desktop reached the game: key D
+[ 146.8 s] NOTE  real input from the desktop reached the game: key W
+[ 147.6 s] NOTE  real input from the desktop reached the game: key A
+[ 150.9 s] NOTE  real input from the desktop reached the game: key S
+[ 153.9 s] NOTE  real input from the desktop reached the game: key S
+[ 156.6 s] NOTE  real input from the desktop reached the game: key D
+[ 158.4 s] NOTE  real input from the desktop reached the game: key D
+[ 160.8 s] NOTE  real input from the desktop reached the game: key W
+[ 161.1 s] PASS  district: live gameplay checks (interaction prompt, patrols, detection and fairness, search and return, stall recovery) | FAIL, 29/31 steps passed (setup 3/3, T05 8/8, T06 1/1, T07 1/1, T11 3/4, T12 9/10, T13 4/4)
+[ 161.5 s] FAIL  gameplay checks: verdict: FAIL, 29/31 steps passed (setup 3/3, T05 8/8, T06 1/1, T07 1/1, T11 3/4, T12 9/10, T13 4/4)
+[ 162.0 s] NOTE  real input from the desktop reached the game: key W
+[ 162.7 s] NOTE  real input from the desktop reached the game: key D

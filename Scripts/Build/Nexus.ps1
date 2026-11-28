@@ -11,9 +11,12 @@
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
     .\Scripts\Build\Nexus.ps1 showcase [map] [switches]  # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
-    .\Scripts\Build\Nexus.ps1 uitest [menus|replay] [WxH|fullscreen]  # press every menu button (mouse, keyboard, gamepad), check each result
+    .\Scripts\Build\Nexus.ps1 uitest [menus|replay|gameplay] [WxH|fullscreen]  # press every menu button (mouse, keyboard, gamepad), check each result
+    .\Scripts\Build\Nexus.ps1 gameplaytest [visual]  # live gameplay checks in the district: prompt, patrols, detection, search (ADR-023)
+    .\Scripts\Build\Nexus.ps1 record [folder] [WxH|switches]  # trailer capture: every frame of an autopilot playthrough at a fixed 30 fps step (ADR-023)
+    .\Scripts\Build\Nexus.ps1 photos [WxH]         # portfolio stills: photo mode at story moments of an autopilot playthrough (ADR-023)
     .\Scripts\Build\Nexus.ps1 package            # Win64 Shipping build into Packaged/
-    .\Scripts\Build\Nexus.ps1 package-test [mode] [WxH|fullscreen] # Shipping build; mode: autopilot (default), menus, replay, showcase
+    .\Scripts\Build\Nexus.ps1 package-test [mode] [WxH|fullscreen] # Shipping build; mode: autopilot (default), menus, replay, gameplay, showcase
 
   Logs go to Saved/Logs/Nexus_<step>.log. Exit code 0 = success.
 #>
@@ -139,6 +142,50 @@ switch ($Step) {
     $code = Invoke-Editor (@("/Game/NEXUS/Maps/L_MainMenu", "-game") + (Get-WindowArgs $Extra) + @("-NexusUIFlow=$flow")) $Editor
     exit (Get-UIFlowVerdict $saved $code)
   }
+  "gameplaytest" {
+    # Live gameplay acceptance checks in the district (ADR-023): T05 interaction prompt, T06/T07 E key, T11 patrols and
+    # stall recovery, T12 detection and fairness, T13 search and return. Headless by default; "visual" renders a
+    # 1280x720 window and saves QA_*.png screenshots. Result: Saved/Autopilot/GameplayQAResult.txt (exit code 0 = PASS).
+    $saved = Join-Path $Project "Saved"
+    Remove-Item (Join-Path $saved "Autopilot\GameplayQAResult.txt") -ErrorAction SilentlyContinue
+    $render = if ($Arg -eq "visual") { @("-windowed", "-ResX=1280", "-ResY=720", "-NexusGameplayQAShots") } else { @("-nullrhi", "-NoSound", "-ExecCmds=`"t.MaxFPS 60`"") }
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/L_ResearchDistrict", "-game") + $render + @("-NexusGameplayQA", "-NexusGameplayQAQuit")) $Editor
+    $file = Join-Path $saved "Autopilot\GameplayQAResult.txt"
+    if (Test-Path $file) { Get-Content $file | ForEach-Object { Write-Host $_ } } else { Write-Host "[gameplaytest] no GameplayQAResult.txt" }
+    exit $code
+  }
+  "record" {
+    # Trailer capture (ADR-023), editor game mode: the autopilot plays from the main menu to the end screen with an eased
+    # camera, and every frame is saved with its UI at a fixed 30 fps game step (Dev/NexusCaptureSubsystem), plus
+    # frames.csv / sounds.csv for the soundtrack. Then: python Scripts/Video/make_trailer.py <folder> <out.mp4>
+    # Native 1080p needs DPI awareness for this run only: the switch below overrides the ini setting for this process
+    # (Shipping builds ignore such overrides). The project setting is unchanged; it stays the user's decision.
+    # Windowed fullscreen (the saved display mode) renders at the desktop size. The optional second argument is "WxH"
+    # for a window of that size, or extra switches without the leading dash (e.g. "NexusRecordMaxFrames=150").
+    # Absolute and quoted: the project path holds spaces and parentheses, where an unquoted value would be cut off.
+    # A relative folder is taken from PowerShell's current location; a trailing backslash would escape the closing quote.
+    $out = if ($Arg) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Arg) } else { Join-Path $Project "Saved\Capture" }
+    $out = $out.TrimEnd('\', '/')
+    $dpi = "-ini:Engine:[/Script/Engine.UserInterfaceSettings]:bAllowHighDPIInGameMode=True,[/Script/Engine.UserInterfaceSettings]:bAllowHighDpiWhenUnattended=True"
+    $window = @(); $more = @()
+    if ($Extra -match '^\d+x\d+$') { $window = Get-WindowArgs $Extra }
+    elseif ($Extra) { $more = @($Extra -split " " | Where-Object { $_ } | ForEach-Object { "-" + $_.TrimStart("-") }) }
+    $code = Invoke-Editor (@("/Game/NEXUS/Maps/L_MainMenu", "-game", $dpi) + $window + $more + @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotCinematic", "-NexusAutopilotQuitDelay=7", "-NexusRecord=`"$out`"", "-NexusRecordPngEvery=15", "-ExecCmds=`"DisableAllScreenMessages`"")) $Editor
+    Show-Log "NEXUS_RECORD|NEXUS_AUTOPILOT RESULT"
+    $summary = Join-Path $out "summary.txt"
+    if (Test-Path $summary) { Get-Content $summary | ForEach-Object { Write-Host $_ } }
+    elseif ($code -eq 0) { Write-Host "[record] the recording did not finish (no summary.txt in ${out})"; exit 5 }
+    exit $code
+  }
+  "photos" {
+    # Portfolio stills (ADR-023): the autopilot plays the mission; at story moments the photo director freezes time,
+    # frames the player and the subject, and renders the view at a fixed size with HighResShot (scene only, no HUD).
+    # Files: Saved/Screenshots/WindowsEditor/Photo_<nn>_<tag>.png
+    $size = if ($Arg) { $Arg } else { "1920x1080" }
+    $code = Invoke-Editor @("/Game/NEXUS/Maps/L_ResearchDistrict", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-NexusAutopilot", "-NexusAutopilotQuit", "-NexusPhotos=$size", "-ExecCmds=`"DisableAllScreenMessages`"") $Editor
+    Show-Log "NEXUS_PHOTO|NEXUS_AUTOPILOT RESULT"
+    exit $code
+  }
   "package" {
     $out = Join-Path $Project "Packaged"
     & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output
@@ -149,7 +196,8 @@ switch ($Step) {
     # line (engine rule, ADR-020), so it boots into the main menu and the autopilot presses Start Mission there.
     # Shipping writes no log. The verdict is the exit code (0 only after the end screen, 15 min watchdog otherwise)
     # plus two files the game writes for this: Saved/Autopilot/BootTrace.txt and AutopilotResult.txt.
-    # Modes: "menus" / "replay" run the UI flow QA (ADR-021); "showcase" captures the main menu (ShowcaseCam).
+    # Modes: "menus" / "replay" run the UI flow QA (ADR-021); "gameplay" starts a mission from the menu and runs the live
+    # gameplay checks (ADR-023); "showcase" captures the main menu (ShowcaseCam).
     # Optional window as the second argument: WxH (default 1280x720) or fullscreen. Output: %LOCALAPPDATA%\Nexus\Saved\.
     $exe = Join-Path $Project "Packaged\Windows\Nexus.exe"
     if (-not (Test-Path $exe)) { Write-Error "No packaged build at $exe (run: package)"; exit 2 }
@@ -158,14 +206,18 @@ switch ($Step) {
     $modeName = if ($Arg) { $Arg } else { "autopilot" }
     $mode = switch ($modeName) {
       { $_ -in "showcase", "menu" } { @("-NexusShowcase", "-NexusShowcaseQuit") }
-      { $_ -in "menus", "replay" } { @("-NexusUIFlow=$modeName") }
+      { $_ -in "menus", "replay", "gameplay" } { @("-NexusUIFlow=$modeName") }
       default { @("-NexusAutopilot", "-NexusAutopilotQuit", "-NexusAutopilotShots=6") }
     }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $p = Start-Process -FilePath $exe -ArgumentList ((Get-WindowArgs $Extra) + @("-unattended") + $mode) -PassThru
     if (-not $p.WaitForExit(1000 * 1000)) { Stop-Process -Id $p.Id -Force; Get-Process -Name "Nexus-Win64-Shipping" -ErrorAction SilentlyContinue | Stop-Process -Force; Write-Host "[package-test] timed out"; exit 3 }
     Write-Host ("[package-test] {0}: exit {1} in {2:N0}s" -f $modeName, $p.ExitCode, $sw.Elapsed.TotalSeconds)
-    if ($modeName -in "menus", "replay") { exit (Get-UIFlowVerdict $saved $p.ExitCode) }
+    if ($modeName -eq "gameplay") {
+      $qa = Join-Path $saved "Autopilot\GameplayQAResult.txt"
+      if (Test-Path $qa) { Write-Host "--- GameplayQAResult.txt"; Get-Content $qa | ForEach-Object { Write-Host $_ } }
+    }
+    if ($modeName -in "menus", "replay", "gameplay") { exit (Get-UIFlowVerdict $saved $p.ExitCode) }
     foreach ($f in @("BootTrace.txt", "AutopilotResult.txt")) {
       $path = Join-Path $saved "Autopilot\$f"
       if (Test-Path $path) { Write-Host "--- $f"; Get-Content $path | ForEach-Object { Write-Host $_ } }

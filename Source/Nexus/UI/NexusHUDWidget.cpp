@@ -365,11 +365,12 @@ void UNexusHUDWidget::HideTerminal()
 void UNexusHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	const float Dt = NexusUI::FrameDelta(InDeltaTime);
 
 	// Banner fade in/out
 	if (BannerRemaining > 0.0f)
 	{
-		BannerRemaining -= InDeltaTime;
+		BannerRemaining -= Dt;
 		const float Shown = BannerDuration - BannerRemaining;
 		const float Alpha = FMath::Min(FMath::Clamp(Shown / 0.35f, 0.0f, 1.0f), FMath::Clamp(BannerRemaining / 0.6f, 0.0f, 1.0f));
 		BannerRoot->SetRenderOpacity(Alpha);
@@ -382,14 +383,14 @@ void UNexusHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	// Damage flash decay
 	if (DamageFlashAlpha > 0.0f)
 	{
-		DamageFlashAlpha = FMath::Max(0.0f, DamageFlashAlpha - InDeltaTime * 0.9f);
+		DamageFlashAlpha = FMath::Max(0.0f, DamageFlashAlpha - Dt * 0.9f);
 		DamageFlash->SetColorAndOpacity(FLinearColor(0.8f, 0.02f, 0.0f, DamageFlashAlpha));
 	}
 
 	// Terminal closes when the player walks away or after a while
 	if (TerminalRoot && TerminalRoot->GetVisibility() != ESlateVisibility::Collapsed)
 	{
-		TerminalElapsed += InDeltaTime;
+		TerminalElapsed += Dt;
 		const AActor* Source = TerminalSource.Get();
 		const ANexusCharacter* Hero = BoundCharacter.Get();
 		const bool bFar = Source && Hero && FVector::Dist2D(Source->GetActorLocation(), Hero->GetActorLocation()) > 450.0f;
@@ -402,7 +403,7 @@ void UNexusHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	// Controls hint fades after the opening
 	if (ControlsHint)
 	{
-		HintElapsed += InDeltaTime;
+		HintElapsed += Dt;
 		const float Opacity = FMath::Clamp(1.0f - (HintElapsed - 30.0f) / 3.0f, 0.0f, 1.0f);
 		ControlsHint->SetRenderOpacity(Opacity);
 		if (Opacity <= 0.0f)
@@ -415,7 +416,7 @@ void UNexusHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	// Pulse the threat label
 	if (Threat == ENexusThreatLevel::Detected && ThreatText)
 	{
-		ThreatPulse += InDeltaTime * 6.0f;
+		ThreatPulse += Dt * 6.0f;
 		ThreatText->SetRenderOpacity(0.6f + 0.4f * FMath::Abs(FMath::Sin(ThreatPulse)));
 	}
 	else if (ThreatText)

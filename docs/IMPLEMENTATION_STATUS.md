@@ -1,6 +1,6 @@
 # Implementation Status
 
-_Last updated: 2026-11-27 (polish pass, ADR-022). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
+_Last updated: 2026-11-27 (live gameplay checks, two code-review rounds and the portfolio deliverables, ADR-023). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
 
 ## Inspection
 - [x] Exact Unreal Engine version and path identified: 5.8.3, `C:\Program Files\Epic Games\UE_5.8`
@@ -19,11 +19,11 @@ _Last updated: 2026-11-27 (polish pass, ADR-022). Verified results are in [TEST_
 | M2 District and navigation | Done | Generated level with 5 zones; navmesh baked |
 | M3 Interaction and three power nodes | Done | Automation tests pass |
 | M4 Objectives, HUD, menu, pause | Done | Settings persist. Every menu button tested by mouse, keyboard and gamepad in Shipping; 9 UI bugs fixed (ADR-021) |
-| M5 Security drone and combat robot AI | Done | State-logic tests pass; autopilot exercises live AI |
+| M5 Security drone and combat robot AI | Done | State-logic tests pass; live checks in the district cover patrol, detection, the laser's fairness, search and return, and stall recovery (ADR-023). They found and fixed a too-short first alert, a waypoint skipped on every loop and (with the code review) a leash loop |
 | M6 Gateway, ending, restart | Done | Autopilot reaches the end screen |
 | M7 Art, lighting, VFX, audio pass | Version 2 built; polish pass done | Phases A and C done and Phase B built, then the polish pass (planet, facades, portal, halo, material-ID fixes; ADR-022). The B4 character design lock is waiting on the user |
-| M8 QA and optimization | See TEST_PLAN | Performance measured on the dev PC |
-| M9 Package and portfolio capture | Shipping build done (2026-11-26); icon and warm-up backdrop (2026-11-27) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Since 2026-11-27 the game has its own icon, and the first menu shows a still of its scene during the pipeline warm-up. Portfolio capture set: see the dated folders in `docs/art/captures/` |
+| M8 QA and optimization | Done (2026-11-27) | Every acceptance test passes except T04 (movement feel), which needs a person at the PC. Performance measured on the dev PC. Details: [TEST_PLAN](TEST_PLAN.md) |
+| M9 Package and portfolio capture | Done (2026-11-27) | Win64 Shipping packaged and tested end to end (boot, menu, mission, end screen): [captures/2026-11-26_shipping](art/captures/2026-11-26_shipping/README.md). Since 2026-11-27 the game has its own icon, and the first menu shows a still of its scene during the pipeline warm-up. Portfolio deliverables ([docs/portfolio](portfolio/README.md)): a 73 s gameplay trailer, 9 screenshots, a project overview and a technical breakdown; the playable Shipping build is zipped locally (`Packaged/NEXUS_Win64_Shipping_2026-11-27.zip`, 279 MiB, tested after extraction; not uploaded) |
 
 ## Art direction from the image library
 Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/ASSET_PRODUCTION_ROADMAP.md).
@@ -91,6 +91,15 @@ Polish pass (ADR-022), evidence ([captures/2026-11-27_polish](art/captures/2026-
   - the facade's line filtering widened lines with distance.
 - Independent reviews: code (9 agents, each finding checked by a sceptic) and captures in three rounds (round 1 checked by hand, rounds 2 and 3 with a sceptic per finding; round 3, on the final build, found only cosmetic items). A docs-against-evidence check corrected the docs. The fixes are listed in ADR-022 and the captures README.
 
+Live gameplay checks and the portfolio (ADR-023), evidence ([captures/2026-11-27_gameplay](art/captures/2026-11-27_gameplay/README.md)):
+- `Nexus.ps1 gameplaytest` / `package-test gameplay`: 31 live steps in the district (T05 prompt, T06/T07 E key, T11 patrols and stall recovery, T12 detection and the laser's fairness, T13 search and return). The final build passed all 31 in 3 headless runs, a rendered run and the Win64 Shipping build. (A first Shipping run failed 29/31 while someone used the game window: the input watcher logged 130 desktop inputs. The re-run without them passed.)
+- Found and fixed through them: the first-sighting Alert lasted 0.39 s instead of 1.0 s (now 0.97–1.03 s), and the lane drone skipped a waypoint inside a cover barrier's NavMesh hole on every loop (moved; levels regenerated and re-baked: 0 errors, the same 79 warnings).
+- Two independent code reviews of the new work, each finding checked by a sceptic:
+  - Round 1 (5 areas) confirmed 20 findings, all fixed, and refuted 2. Among them: an AI leash loop from before this work (the leash is now measured from the unit's route; a returning unit ignores the player until it is back within 80 % of the leash, unit-tested), units attacking the player's body before respawn, a hit during Alert not shortening it, the recorder's UI clock, the photo framing and the trailer's fades.
+  - Round 2 (the fixes and the new tools) confirmed 16 findings, all fixed. Among them: HUD and menu timers still ran on real time in recordings (UMG widgets ignore Slate's fixed delta in UE 5.8; they now use the game's step), a chase-speed check that could not fail, the QA's key presses counted as real input, station photos taken after the autopilot had walked on, and from before this work a hit that could leave the player "visible" behind walls.
+- Portfolio: a 73 s gameplay trailer recorded from the running game at a fixed 30 fps step, 9 screenshots, a project overview and a technical breakdown ([docs/portfolio](portfolio/README.md)). The playable Shipping build is zipped locally: `Packaged/NEXUS_Win64_Shipping_2026-11-27.zip`, 279 MiB without the debug symbols, not uploaded. Extracted to a new folder, it played to the end screen twice.
+- Regression on the final build (after both review rounds): compile 0 errors, 0 warnings; tests 7/7; headless autopilot PASS in 87.9 s; Win64 Shipping 718 packages, 0 errors, 0 warnings, 641 MiB; packaged autopilot PASS at 22.47 FPS; packaged UI flows `menus` 62/62, `replay` 18/18, `gameplay` 7/7 (its live gameplay checks 31/31); the extracted zip PASS at 23.18 and 23.12 FPS.
+
 ## Optional expansion (not started)
 - [ ] Heavy security mech mini-boss
 - [ ] Q/R energy abilities
@@ -102,13 +111,13 @@ Polish pass (ADR-022), evidence ([captures/2026-11-27_polish](art/captures/2026-
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
 - **Combat clipping (checked 2026-11-26):** the robot is clean in all 5 strike frames. In the hero's charged strike, the right shin plate tucks into the boot plate, which reads as a greave over a boot. A 4 cm shorter shin plate is an optional tweak for the design-lock review ([captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md)).
-- **Packaged warm-up:** on this GPU the pipelines compile at every launch, because the 2020 driver keeps no cache between runs. The first menu waits about 11–13 s for its live scene; before the polish pass it waited 8.4–10 s, and more pipelines plus heavier shaders added about 3 s. Since ADR-022 the menu shows a real still of its scene during the wait instead of black, and its buttons work throughout. A newer driver (needs approval) might shorten the wait.
+- **Packaged warm-up:** on this GPU the pipelines compile at every launch, because the 2020 driver keeps no cache between runs. The first menu waits about 7–13 s for its live scene (7.0–8.7 s in the final build's packaged runs, 11–13 s after the polish pass, 8.4–10 s before it). On the first launch from a freshly extracted folder it ran to its 30 s limit, then continued normally; the next launch took 7.0 s. First-access file scanning is a likely cause, not confirmed. Since ADR-022 the menu shows a real still of its scene during the wait instead of black, and its buttons work throughout. A newer driver (needs approval) might shorten the wait.
 - **Reflection grain (since ADR-022):** some newly lit azure rings show as grainy screen-space reflections on glossy surfaces at this GPU's reflection quality. The clearest case is a line at the reactor drum's foot at full power; it also shows on a few wet plaza tiles and, faintly, on the menu floor.
 - **Facade grid:** the bay grid is world-aligned, so a narrow tower face can end in a cut bay or show a blank strip beside its light strip.
 - **Performance headroom:** the rendered run is about 21 FPS at 720p Epic on the UHD 630 (21.09 FPS on 2026-11-27, on the build before the polish pass's last two material tweaks). SSR is still the largest pass (about 5–7 ms). `r.SSR.Quality=2` would save about 5.4 ms at the cost of glossy reflections (ADR-018); a lower quality preset could use it.
 - **Intermittent GPU hang:** 2 rendered runs on 2026-11-26 stopped with `DXGI_ERROR_DEVICE_HUNG`: one rendered autopilot run during Phase A, and 1 of 4 district capture runs during Phase C. Every Phase B and Phase C rendered autopilot run passed.
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.
-  - Setup: Intel UHD 630, driver 26.20.100.7642 (2019), over Remote Desktop.
+  - Setup: Intel UHD 630, driver 26.20.100.7642 (2020), over Remote Desktop.
   - Reruns passed both times. A newer Intel driver may fix it; installing one needs the user's approval.
 - **Art fidelity:** hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin. They are clean and consistent but not at concept-art detail. They can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
 - **Combat style:** energy-gauntlet melee instead of the concept's sword, because no sword animation set is available.
@@ -117,3 +126,6 @@ Polish pass (ADR-022), evidence ([captures/2026-11-27_polish](art/captures/2026-
 - **Menu QA uses synthetic input:** it enters Slate where Windows input enters, but no physical mouse or gamepad was used, and no gamepad is connected to this PC.
 - **Control feel:** cannot be judged by an automated agent. A human playtest at the PC (not over Remote Desktop) is still needed for camera, dodge timing and difficulty.
 - **Mission length:** a first-time player is estimated at roughly 6–10 minutes. This has not been measured with real players.
+- **Live checks teleport the player** between set-ups and press keys synthetically; they verify the systems, not how the game feels to play (that is T04).
+- **Trailer and stills come from the editor's game mode,** with DPI awareness switched on for that run only (native 1920×1080). Shipping builds cannot take that switch from the command line, and the project's DPI setting is still the owner's decision. The trailer is played by the autopilot, which its closing card says.
+- **The locked gateway's barrier stops the drone's laser but not its sight:** a player behind it can be seen but not hit. It only protects the player, so it is kept.

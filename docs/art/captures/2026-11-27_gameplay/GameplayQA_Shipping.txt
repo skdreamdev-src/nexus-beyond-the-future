@@ -1,0 +1,43 @@
+result=PASS
+build=Shipping
+map=L_ResearchDistrict
+steps_passed=31/31
+failures=0
+game_seconds=148.5
+real_seconds=148.5
+input_route=Slate key event to the focused game viewport
+tests=setup 3/3, T05 8/8, T06 1/1, T07 1/1, T11 4/4, T12 10/10, T13 4/4
+--- steps
+[   0.0 s] START 31 steps on L_ResearchDistrict
+[   1.0 s] PASS  setup district ready: hero, HUD, 3 power stations, briefing terminal, 2 drones, 2 robots | 3 stations, briefing terminal found, 2 drones, 2 robots, player at V(X=-650.00, Z=92.15); station NexusPowerNode_0, measured drone NexusSecurityDrone_1, lane drone NexusSecurityDrone_0
+[   1.6 s] PASS  T05   station in reach, player facing away: no prompt | player at V(X=4000.00, Y=730.00, Z=102.00) facing -90 deg | prompt "", focus None
+[   2.0 s] PASS  T05   turning to face the station: the prompt names it | prompt "Activate Power Station ALPHA", focus NexusPowerNode_0
+[   2.6 s] PASS  T05   a wall between the player and the station: the prompt hides | thin wall 69 cm in front of the player's eyes, across the line to the station | prompt "", focus None
+[   3.0 s] PASS  T05   wall removed: the prompt shows again | prompt "Activate Power Station ALPHA", focus NexusPowerNode_0
+[   3.7 s] PASS  T05   4 m back from the reach point, still facing the station: the prompt hides | player at V(X=4000.00, Y=330.00, Z=102.00) facing 90 deg, 547 cm from the station's focus point (reach 240 cm) | prompt "", focus None
+[   4.1 s] PASS  T05   back at the reach point facing it: the prompt shows | player at V(X=4000.00, Y=730.00, Z=102.00) facing 90 deg | prompt "Activate Power Station ALPHA", focus NexusPowerNode_0
+[   6.1 s] PASS  T06   E key through the game's input route activates the station: 0/3 -> 1/3, the prompt hides | stations before: 0/3 | stations 1/3, station active, prompt "", key sent via Slate key event to the focused game viewport
+[   7.9 s] PASS  T07   E pressed again at the active station: still 1/3 | stations 1/3, prompt ""
+[   8.6 s] PASS  T05   briefing terminal in reach, player facing away: no prompt | player at V(X=2450.00, Y=-235.00, Z=102.00) facing 90 deg | prompt "", focus None
+[   9.0 s] PASS  T05   facing the briefing terminal: the prompt reads "Access control terminal" | prompt "Access control terminal", focus NexusInfoTerminal_0
+[   9.3 s] PASS  setup player back at the arrival platform, unseen by the AI | player at V(X=-650.00, Z=102.00) facing 0 deg
+[  68.2 s] PASS  T11   patrols: both drones and the hub robot visit every waypoint in route order for a full loop without stalling or leaving Patrol; the bay guard holds its post | 4 units tracked: 3 on a route, 1 guarding a post | NexusSecurityDrone_0: 4 waypoints, visited 2->3->0->1->2, full loop in 43.7 s (targets left, index:closest cm: 2:106 3:100 0:104 1:98 2:98) | NexusSecurityDrone_1: 4 waypoints, visited 1->2->3->0->1, full loop in 50.5 s (targets left, index:closest cm: 1:104 2:96 3:102 0:96 1:99) | BP_NexusCombatRobot_C_0: 6 waypoints, visited 3->4->5->0->1->2->3->4->5->0->1->2->3->4->5, full loop in 23.5 s (targets left, index:closest cm: 3:101 4:97 5:99 0:97 1:100 2:97 3:97 4:103 5:103 0:97 1:103 2:97 3:95 4:102 5:97) | BP_NexusCombatRobot_C_1 (no route): IDLE, at most 0 cm from its post
+[  68.5 s] PASS  T12   set-up: the plaza drone is measured; the other units' sight is off; the player is visible to the AI again | NexusSecurityDrone_1: sight 2000 cm, half-angle 50 deg, alert 1.0 s (re-acquire 0.35 s), laser charge 1.1 s with a 0.4 s lock, chase 430 cm/s
+[  68.6 s] PASS  T12   waiting for the drone to fly a straight stretch | drone PATROL at 260 cm/s
+[  70.6 s] PASS  T12   7 m behind the drone in the open: not detected for 2 s | player at V(X=13511.37, Y=-1176.01, Z=102.00) facing 88 deg, 700 cm behind it with a clear line of sight | drone PATROL, 1222 cm away, 180 deg off its view direction
+[  77.7 s] PASS  T12   waiting for a straight stretch with an open, unshielded spot ahead of the drone | spot 1100 cm ahead, 0 cm to the side
+[  79.3 s] PASS  T12   9-12 m ahead of the drone with a wall in between: not detected for 1.5 s | player at V(X=12382.21, Y=1439.76, Z=102.00) facing -2 deg, 1059 cm from the drone's eye with an open line (and a clear laser line) without the wall; wall 6.5 m in front of the drone | drone PATROL, 693 cm away
+[  79.4 s] PASS  T12   wall removed: the drone spots the player within 1 s (Alert) | Alert 0.08 s after the wall went
+[  80.4 s] PASS  T12   alert telegraph: at least 0.9 s of warning before the drone chases or shoots | Alert lasted 1.03 s (drone setting 1.0 s), then PURSUE
+[  81.8 s] PASS  T12   laser: the aim charges for at least 1.0 s; a player standing still is hit and loses 1 HP (god mode off) | HP 10/10 | 1.11 s from Attack to the shot (charge setting 1.1 s, aim locked for the last 0.4 s), hit yes, HP 10.0 -> 9.0
+[  85.2 s] PASS  T12   laser: stepping 3.5 m aside during the 0.4 s aim lock makes the next shot miss | stepped aside 0.86 s into the charge, shot 1.10 s into it, hit no, HP 9.0 -> 9.0
+[  87.8 s] PASS  T12   the player backs off to 16-19 m, still in view: the drone chases, slower than the player jogs (and sprints) | player at V(X=11455.63, Y=2266.44, Z=102.00) facing -28 deg, 1800 cm from the drone, in its view | fastest seen while chasing: 430 cm/s (setting 430), player jog 450, sprint 680; drone ATTACK
+[  87.9 s] PASS  T13   a wall drops between the drone and the player: the drone loses sight of them | 12 m wide wall half-way along the drone's 1082 cm line of sight | sight lost 0.04 s after the wall appeared
+[  89.4 s] PASS  T13   the player gets away (to the arrival platform): the drone starts searching within 3.5 s of losing sight | player at V(X=-650.00, Z=102.00) facing 0 deg, 132 m from the drone; the drone's last known position is 0 cm from where the player stood | Search 1.61 s after the wall cut the view (grace 1.5 s)
+[  95.5 s] PASS  T13   search: it heads for the spot where it last saw the player, looks around, and gives up after about 6 s | searched 6.1 s (setting 6.0 s), came within 123 cm of where it last saw the player
+[ 112.8 s] PASS  T13   return: back on its route, Patrol again, then on to the next waypoint | returned in 4.3 s to waypoint 3, Patrol again, next waypoint 0 reached (12.9 s later)
+[ 112.8 s] PASS  T11   waiting for the lane drone to fly a straight stretch | drone PATROL at 260 cm/s
+[ 124.3 s] PASS  T11   walls dropped around the lane drone's front: it stalls, gives up on the blocked moves, and goes on to a waypoint it can reach | U-shaped trap (3 m wide, open behind) around the drone, front wall 2.6 m ahead; it was heading for waypoint 3 | stalled at the wall 0.9 s after it appeared; 3 stalled move(s) aborted (the first 2.5 s after the stall); then reached waypoint 2 8.1 s later; drone PATROL
+[ 148.2 s] PASS  T11   walls removed: the lane drone reaches its next three waypoints in order | NexusSecurityDrone_0: 4 waypoints, visited 2->3->0 (targets left, index:closest cm: 2:104 3:104 0:106)
+[ 148.5 s] PASS  setup restore: walls gone, every unit can see again, player back at the start | player at V(X=-650.00, Z=102.00) facing 0 deg
+[ 148.5 s] RESULT PASS  31/31 steps passed (setup 3/3, T05 8/8, T06 1/1, T07 1/1, T11 4/4, T12 10/10, T13 4/4), 148.5 s of game time

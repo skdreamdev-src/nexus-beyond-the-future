@@ -5,6 +5,7 @@
 #include "NexusAIStateLogic.h"
 #include "NexusEncounterSubsystem.h"
 #include "NexusPatrolRoute.h"
+#include "NexusCharacter.h"
 #include "Nexus.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISenseConfig_Sight.h"
@@ -14,6 +15,16 @@
 #include "DrawDebugHelpers.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+
+namespace
+{
+	/** The player's body stays in the world (tagged Player) for a few seconds after death; it is not a target */
+	bool IsDefeatedPlayer(const AActor* Actor)
+	{
+		const ANexusCharacter* Player = Cast<ANexusCharacter>(Actor);
+		return Player && Player->IsDead();
+	}
+}
 
 static TAutoConsoleVariable<int32> CVarNexusAIDebug(
 	TEXT("nexus.AI.Debug"), 0,
@@ -89,7 +100,7 @@ void ANexusSecurityAIController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 
 void ANexusSecurityAIController::HandlePerception(AActor* Actor, FAIStimulus Stimulus)
 {
-	if (!Actor || !Actor->ActorHasTag(TEXT("Player")))
+	if (!Actor || !Actor->ActorHasTag(TEXT("Player")) || IsDefeatedPlayer(Actor))
 	{
 		return;
 	}
@@ -98,13 +109,15 @@ void ANexusSecurityAIController::HandlePerception(AActor* Actor, FAIStimulus Sti
 	if (Stimulus.WasSuccessfullySensed())
 	{
 		SetTarget(Actor);
+		bSensedVisible = true;
 		bTargetVisible = true;
 		LastSeenTime = Now;
 		LastKnownLocation = Actor->GetActorLocation();
 	}
 	else if (Target.Get() == Actor)
 	{
-		bTargetVisible = false;
+		bSensedVisible = false;
+		bTargetVisible = Now < RevealUntil && HasLineOfSightToTarget();
 		LastKnownLocation = Stimulus.StimulusLocation;
 	}
 }
@@ -112,19 +125,36 @@ void ANexusSecurityAIController::HandlePerception(AActor* Actor, FAIStimulus Sti
 void ANexusSecurityAIController::NotifyDamagedBy(AActor* Attacker)
 {
 	const ANexusEnemyCharacter* Enemy = GetEnemy();
-	if (!Attacker || !Enemy || Enemy->IsDead())
+	if (!Attacker || !Enemy || Enemy->IsDead() || IsDefeatedPlayer(Attacker))
 	{
 		return;
+	}
+	if (Target.Get() != Attacker)
+	{
+		bSensedVisible = false;   // the sense's state was about another actor
 	}
 	SetTarget(Attacker);
 	LastSeenTime = GetWorld()->GetTimeSeconds();
 	LastKnownLocation = Attacker->GetActorLocation();
-	bTargetVisible = HasLineOfSightToTarget();
+	// The hit reveals the attacker for LoseTargetGrace while in line of sight; after that only the sight sense counts.
+	// Setting the flag once from this trace left it true when the sense had never seen the player (a punch from below
+	// the drone's view cone): no sense event ever cleared it, and the unit tracked the player through walls (ADR-023).
+	RevealUntil = GetWorld()->GetTimeSeconds() + Enemy->GetAITuning().LoseTargetGrace;
+	bTargetVisible = bSensedVisible || HasLineOfSightToTarget();
 
 	if (State == ENexusAIState::Idle || State == ENexusAIState::Patrol || State == ENexusAIState::Return || State == ENexusAIState::Search)
 	{
-		LastAwareTime = GetWorld()->GetTimeSeconds(); // short telegraph: it already knows where you are
+		LastAwareTime = GetWorld()->GetTimeSeconds();
+		AwareOf = Attacker;
 		EnterState(ENexusAIState::Alert);
+		bShortTelegraph = true;   // short telegraph: it already knows where you are
+	}
+	else if (State == ENexusAIState::Alert)
+	{
+		// Hit while telegraphing: the Alert ends once the short telegraph has run (TimeInState is kept)
+		LastAwareTime = GetWorld()->GetTimeSeconds();
+		AwareOf = Attacker;
+		bShortTelegraph = true;
 	}
 }
 
@@ -175,20 +205,34 @@ void ANexusSecurityAIController::UpdateAI()
 
 	const float Now = GetWorld()->GetTimeSeconds();
 	TimeInState += UpdateInterval;
+	const float AwareBefore = LastAwareTime;   // awareness before this update; a sighting below refreshes LastAwareTime
+	const AActor* AwareOfBefore = AwareOf.Get();
 
-	// Target validity (destroyed on death/respawn, hidden during the ending)
+	// Target validity (dead, destroyed on respawn, hidden during the ending)
 	AActor* TargetActor = Target.Get();
-	if (TargetActor && (TargetActor->IsHidden() || TargetActor->IsActorBeingDestroyed()))
+	if (TargetActor && (TargetActor->IsHidden() || TargetActor->IsActorBeingDestroyed() || IsDefeatedPlayer(TargetActor)))
 	{
 		Target = nullptr;
 		TargetActor = nullptr;
 		bTargetVisible = false;
+		bSensedVisible = false;
+		RevealUntil = -1000.0f;
 	}
+	bTargetVisible = TargetActor && (bSensedVisible || (Now < RevealUntil && HasLineOfSightToTarget()));
+	const FNexusAITuning Tuning = Enemy->GetAITuning();
+	const float FromHome = DistanceFromPatrolArea(Enemy);
 	if (TargetActor && bTargetVisible)
 	{
 		LastSeenTime = Now;
 		LastKnownLocation = TargetActor->GetActorLocation();
-		LastAwareTime = Now;
+		// A Return sent by the leash ignores the player until it is back inside its area; a sighting it ignores is not
+		// awareness either, or the walk home would still earn the short re-acquire telegraph on the next sighting
+		const bool bIgnoredByReturn = State == ENexusAIState::Return && FromHome > Tuning.LeashRadius * NexusReturnReacquireFraction;
+		if (!bIgnoredByReturn)
+		{
+			LastAwareTime = Now;
+			AwareOf = TargetActor;
+		}
 	}
 
 	CheckStuck(UpdateInterval);
@@ -200,18 +244,27 @@ void ANexusSecurityAIController::UpdateAI()
 	In.bTargetVisible = TargetActor && bTargetVisible;
 	In.TimeSinceTargetSeen = Now - LastSeenTime;
 	In.DistanceToTarget = TargetActor ? FVector::Dist(Enemy->GetActorLocation(), TargetActor->GetActorLocation()) : 100000.0f;
-	In.DistanceFromHome = FVector::Dist2D(Enemy->GetActorLocation(), HomeLocation);
+	In.DistanceFromHome = FromHome;
 	In.bAttackInProgress = Enemy->IsAttacking();
 	In.bAttackReady = Enemy->IsAttackReady();
 	In.bReachedDestination = bReachedDestination;
 	In.bMoveFailed = bMoveFailed;
-	In.bRecentlyAware = (Now - LastAwareTime) < 12.0f && State != ENexusAIState::Patrol && State != ENexusAIState::Idle;
+	// Only the Alert decision reads this. It used to be computed from LastAwareTime every update, which the sighting itself
+	// refreshes, so a first sighting from Patrol also got the short re-acquire telegraph (0.35 s instead of AlertDuration).
+	// The live detection check found it (ADR-023); the choice is now made once, when Alert begins.
+	In.bRecentlyAware = bShortTelegraph;
 	In.bIsDead = Enemy->IsDead();
 	In.bHasPatrolRoute = Enemy->GetPatrolRoute() && Enemy->GetPatrolRoute()->NumPoints() > 0;
 
-	const ENexusAIState Next = NexusDecideNextAIState(In, Enemy->GetAITuning());
+	const ENexusAIState Next = NexusDecideNextAIState(In, Tuning);
 	if (Next != State)
 	{
+		if (Next == ENexusAIState::Alert)
+		{
+			// Re-acquiring the same player while still hunting (Search or Return, aware within 12 s) earns the short telegraph
+			bShortTelegraph = (State == ENexusAIState::Search || State == ENexusAIState::Return) && (Now - AwareBefore) < 12.0f
+				&& TargetActor && TargetActor == AwareOfBefore;
+		}
 		EnterState(Next);
 	}
 	UpdateState(UpdateInterval);
@@ -505,6 +558,7 @@ void ANexusSecurityAIController::CheckStuck(float DeltaSeconds)
 			bMoveActive = false;
 			bMoveFailed = true;
 			StuckTime = 0.0f;
+			++StuckAborts;
 		}
 	}
 	else
@@ -537,4 +591,28 @@ void ANexusSecurityAIController::DrawDebug() const
 	{
 		DrawDebugSphere(GetWorld(), LastKnownLocation, 40.0f, 8, FColor::Orange, false, UpdateInterval * 1.5f);
 	}
+}
+
+float ANexusSecurityAIController::DistanceFromPatrolArea(const ANexusEnemyCharacter* Enemy) const
+{
+	// Measured from the unit's own route, so a long route never ends outside the leash: from the spawn point, the lane
+	// drone's far waypoint sat exactly at its 45 m leash, and a chase there bounced between Pursue and Return
+	const FVector2D Here(Enemy->GetActorLocation());
+	const ANexusPatrolRoute* Route = Enemy->GetPatrolRoute();
+	if (!Route || Route->NumPoints() == 0)
+	{
+		return FVector2D::Distance(Here, FVector2D(HomeLocation));
+	}
+	float Best = TNumericLimits<float>::Max();
+	const int32 Count = Route->NumPoints();
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FVector2D A(Route->GetPoint(i));
+		const FVector2D B(Route->GetPoint((i + 1) % Count));
+		const FVector2D AB = B - A;
+		const double Length2 = AB.SizeSquared();
+		const double T = Length2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(Here - A, AB) / Length2, 0.0, 1.0) : 0.0;
+		Best = FMath::Min(Best, static_cast<float>(FVector2D::Distance(Here, A + AB * T)));
+	}
+	return Best;
 }

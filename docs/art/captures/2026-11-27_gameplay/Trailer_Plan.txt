@@ -1,0 +1,12 @@
+hand-picked cut; 11 beats, 72.8 s in all
+    0.40 s  menu                         frames 12-111 (3.3 s)  
+    3.53 s  arrival                      frames 129-264 (4.5 s)  An abandoned research district
+    7.87 s  briefing                     frames 372-429 (1.9 s)  
+    9.60 s  station1                     frames 510-561 (1.7 s)  
+   11.13 s  hub                          frames 678-948 (9.0 s)  Restore three power stations
+   19.97 s  drone                        frames 1110-1320 (7.0 s)  The security system is still awake
+   26.80 s  bay                          frames 1452-1674 (7.4 s)  
+   34.03 s  grid                         frames 1722-1848 (4.2 s)  
+   38.07 s  hub_powered                  frames 1986-2094 (3.6 s)  
+   41.50 s  finale                       frames 2232-2850 (20.6 s)  Open the gateway
+   61.93 s  endscreen                    frames 2874-3054 (6.0 s)  

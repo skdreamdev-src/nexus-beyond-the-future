@@ -16,7 +16,7 @@ struct FNexusAIDecisionInput
 	float TimeSinceTargetSeen = 1000.0f;
 	float DistanceToTarget = 100000.0f;
 
-	/** Distance of the enemy from its home/patrol area */
+	/** Distance of the enemy from its patrol area: the nearest stretch of its route, or its spawn point without one */
 	float DistanceFromHome = 0.0f;
 
 	bool bAttackInProgress = false;
@@ -32,6 +32,9 @@ struct FNexusAIDecisionInput
 	bool bIsDead = false;
 	bool bHasPatrolRoute = false;
 };
+
+/** A Return sent by the leash ignores sightings until the unit is back within this fraction of its leash radius */
+constexpr float NexusReturnReacquireFraction = 0.8f;
 
 /** Tunable timings and distances */
 struct FNexusAITuning
@@ -51,7 +54,8 @@ struct FNexusAITuning
  *  Idle/Patrol --see--> Alert --(still visible after telegraph)--> Pursue --in range--> Attack
  *  Alert --(lost during telegraph)--> Search ; Pursue --(lost > grace / path failed)--> Search
  *  Search --(timeout / path failed)--> Return --(arrived / failed)--> Patrol (or Idle)
- *  Any state --> Dead when killed. Leash: Pursue too far from home --> Return.
+ *  Any state --> Dead when killed. Leash: Pursue too far from home (the unit's patrol route, or its spawn point without one)
+ *  --> Return; a Return ignores sightings until the unit is back within 80 % of the leash.
  */
 ENexusAIState NexusDecideNextAIState(const FNexusAIDecisionInput& In, const FNexusAITuning& Tuning);
 

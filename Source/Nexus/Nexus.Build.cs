@@ -30,6 +30,12 @@ public class Nexus : ModuleRules
 		// Input device mapping for the UI flow QA driver's synthetic gamepad presses (Dev/NexusUIFlowSubsystem)
 		PrivateDependencyModuleNames.Add("ApplicationCore");
 
+		// JPEG/PNG encoding for the trailer recorder's frames (Dev/NexusCaptureSubsystem); an engine module, not a plugin
+		PrivateDependencyModuleNames.Add("ImageWrapper");
+		// FFrameGrabber: the recorder reads frames from the presented back buffer (an engine module, not a plugin)
+		PrivateDependencyModuleNames.Add("MovieSceneCapture");
+		PrivateDependencyModuleNames.Add("RenderCore");   // FlushRenderingCommands when the recorder stops
+
 		// Editor-only helpers used by the headless level builder (Dev/NexusEditorScriptLibrary)
 		if (Target.bBuildEditor)
 		{

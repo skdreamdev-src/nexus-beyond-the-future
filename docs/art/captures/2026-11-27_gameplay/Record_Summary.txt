@@ -1,0 +1,10 @@
+frames_requested=3059
+frames_saved=3059
+frames_skipped_window_minimised=0
+pngs_saved=204
+width=1920
+height=1080
+fps=30
+jpeg_quality=92
+game_seconds=101.97
+real_seconds=223.4

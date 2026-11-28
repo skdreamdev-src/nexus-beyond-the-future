@@ -196,6 +196,11 @@ void ANexusGateway::Unlock()
 	}
 }
 
+FVector ANexusGateway::GetPortalCenter() const
+{
+	return PortalMesh ? PortalMesh->Bounds.Origin : GetActorLocation();
+}
+
 FVector ANexusGateway::GetEntryLocation() const
 {
 	return GetActorTransform().TransformPosition(FVector(-40.0f, 0.0f, ThresholdHeight + 100.0f));
