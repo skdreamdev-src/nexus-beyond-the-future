@@ -1,6 +1,6 @@
 # Implementation Status
 
-_Last updated: 2026-11-29 (character pass 2, the campaign trailer, daily push and improvement sessions; ADR-026, ADR-027). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
+_Last updated: 2026-11-29 (Blender-built hero and combat robot, ADR-028; earlier the same day: character pass 2, the campaign trailer, daily push and improvement sessions, ADR-026 and ADR-027). Verified results are in [TEST_PLAN.md](TEST_PLAN.md)._
 
 ## Inspection
 - [x] Exact Unreal Engine version and path identified: 5.8.3, `C:\Program Files\Epic Games\UE_5.8`
@@ -37,7 +37,7 @@ Documents are in [docs/art/](art/). Roadmap: [ASSET_PRODUCTION_ROADMAP.md](art/A
 | C | Done (2026-11-26) | Skyline version 2 (towers A/B/D/E, NEXUS spire with halo and beam), research facility and modular-block backdrop, street props (bench, planter trees, kiosk, info pillar, portrait holo board, lamp version 2), hub reactor version 2 (`ANexusHubReactor`, follows the power network). Captures: [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
 | Polish | Done (2026-11-27) | Planet lit toward the district, facades with glass ribbons, opaque portal vortex, halo version 2, two material-ID bugs fixed in the content build, application icon, menu warm-up backdrop (ADR-022). Captures: [captures/2026-11-27_polish](art/captures/2026-11-27_polish/README.md) |
 | Campaign art | Done (2026-11-28) | Generated planet and star field (three reviewed rounds), detail maps (two rounds), suit and armour materials, helmet version 3, abdomen plates, containers, tanks, pipe racks, cryo pods, bridge pylons, sector floors (ADR-024 to ADR-026) |
-| D | Needs approval | Blender install (sculpted hero and robot, cape, mech rig), licensed NPCs and vehicles. Still the route to production-quality characters (ADR-026 limits) |
+| D | Hero and robot done in Blender (2026-11-29, ADR-028); **design lock waiting on the user** | Blender 5.2.5 LTS (portable, owner's request "use blender ... end to end"): the hero with 118 armour parts on the mannequin undersuit and a full helmet, and the robot with 127 rigid parts, both skinned to the UE5 skeleton with baked masks. Captures: [captures/2026-11-29_blender_characters](art/captures/2026-11-29_blender_characters/README.md). Still open: cloth cape, heavy mech, licensed NPCs and vehicles |
 
 Phase A evidence:
 - Compile: 0 errors.
@@ -112,7 +112,7 @@ Live gameplay checks and the portfolio (ADR-023), evidence ([captures/2026-11-27
 
 ## Known limitations
 - **Editor-only overlay in captures:** the first run after a content rebuild shows "Preparing Mesh Distance Fields / Cards" while the editor compiles the new meshes. Packaged builds are cooked, so it does not appear there.
-- **Combat clipping (checked 2026-11-26):** the robot is clean in all 5 strike frames. In the hero's charged strike, the right shin plate tucks into the boot plate, which reads as a greave over a boot. A 4 cm shorter shin plate is an optional tweak for the design-lock review ([captures/2026-11-26_poses](art/captures/2026-11-26_poses/README.md)).
+- **Combat clipping (checked again 2026-11-29 on the Blender characters):** no clipping was seen in the 20 pose-stage shots or in the Blender renders of eight of the game's animations. The armour is now part of the skinned mesh, so the earlier per-piece overlap count no longer applies; the check is visual ([captures/2026-11-29_blender_characters](art/captures/2026-11-29_blender_characters/README.md)).
 - **Packaged warm-up:** on this GPU the pipelines compile at every launch, because the 2020 driver keeps no cache between runs. The first menu waits about 7–13 s for its live scene (7.0–8.7 s in the final build's packaged runs, 11–13 s after the polish pass, 8.4–10 s before it). On the first launch from a freshly extracted folder it ran to its 30 s limit, then continued normally; the next launch took 7.0 s. First-access file scanning is a likely cause, not confirmed. Since ADR-022 the menu shows a real still of its scene during the wait instead of black, and its buttons work throughout. A newer driver (needs approval) might shorten the wait.
 - **Reflection grain (since ADR-022):** some newly lit azure rings show as grainy screen-space reflections on glossy surfaces at this GPU's reflection quality. The clearest case is a line at the reactor drum's foot at full power; it also shows on a few wet plaza tiles and, faintly, on the menu floor.
 - **Facade grid:** the bay grid is world-aligned, so a narrow tower face can end in a cut bay or show a blank strip beside its light strip.
@@ -121,7 +121,7 @@ Live gameplay checks and the portfolio (ADR-023), evidence ([captures/2026-11-27
   - Both happened right after a screenshot capture. The first was in the TAA pass; the second left only an `EndDrawingViewport` breadcrumb.
   - Setup: Intel UHD 630, driver 26.20.100.7642 (2020), over Remote Desktop.
   - Reruns passed both times. A newer Intel driver may fix it; installing one needs the user's approval.
-- **Art fidelity:** hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin. They are clean and consistent but not at concept-art detail. They can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
+- **Art fidelity:** the hero and the robot are Blender-built skinned meshes (ADR-028), modelled by scripts on the UE5 mannequin's skeleton and proportions, with baked occlusion and edge masks. They are not hand-sculpted or hand-textured, they use the template's animation set, and the hero has no cape. The drone is still a Geometry Script assembly. Any of them can be replaced through `DA_NexusGame` without code changes ([MODEL_BRIEFS.md](MODEL_BRIEFS.md)).
 - **Combat style:** energy-gauntlet melee instead of the concept's sword, because no sword animation set is available.
 - **Integrated GPU:** this GPU rules out Nanite, Lumen and Virtual Shadow Maps. Lighting is baked with Lightmass.
 - **High-DPI displays (decision for the user):** the game is not DPI-aware (engine default). On this 1920×1080 display at 125 %, fullscreen renders at 1536×864 and Windows scales it up, which softens the picture. `bAllowHighDPIInGameMode=True` would render at native 1920×1080, about 1.6× the pixels, which would cost frame rate on the UHD 630.

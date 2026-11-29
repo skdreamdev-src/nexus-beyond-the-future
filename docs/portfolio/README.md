@@ -31,7 +31,16 @@ The slice grew into five sectors played in order: **Research District**, **Found
 | ![Nexus Core: the last gateway](screenshots/campaign/16_Core_Gateway.jpg)<br>Nexus Core: the last gateway | ![Nexus Core: vista](screenshots/campaign/17_Core_Vista.jpg)<br>Nexus Core: the core and its decks | ![The hero: suit and helmet](screenshots/campaign/18_Hero_Suit_And_Helmet.jpg)<br>The hero: suit material and armour |
 | ![The helmet](screenshots/campaign/19_Hero_Helmet.jpg)<br>Helmet version 3 | ![The combat robot](screenshots/campaign/20_Robot.jpg)<br>The combat robot | |
 
-These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). Stills 1–9 above show the first sector before the campaign art pass; the trailer shows the current game.
+These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). Stills 1–9 above show the first sector before the campaign art pass. The trailer shows the five-sector campaign, recorded the morning before the Blender characters (it still has the earlier armour).
+
+## The characters in Blender (2026-11-29)
+
+The hero and the combat robot are modelled in **Blender 5.2** by scripts and skinned to the UE5 mannequin skeleton, so every template animation plays on them. The hero wears 118 armour plates fitted to the body under a full helmet: navy dome, silver faceplate, black visor with the azure V. The robot is 127 rigid machine parts with articulated fingers. Both use baked occlusion and edge-wear masks ([ADR-028](../ARCHITECTURE_DECISIONS.md), [captures](../art/captures/2026-11-29_blender_characters/README.md)).
+
+| | | |
+|---|---|---|
+| ![The hero: suit and armour](screenshots/campaign/21_Hero_Blender_Suit.jpg)<br>The hero: armour and undersuit | ![The helmet](screenshots/campaign/22_Hero_Blender_Helmet.jpg)<br>The helmet | ![The combat robot](screenshots/campaign/23_Robot_Blender.jpg)<br>The combat robot |
+
 
 ## Features
 
@@ -63,11 +72,11 @@ Created by **Sude Karatas**: concept, scope, art direction, references and appro
 
 ## Assets and licences
 
-The UE5 mannequins and their animations, the combat template code and montages, the Niagara hit effect and the life bar widget come from Epic Games' UE 5.8 templates (Unreal Engine EULA). Everything else is original to the project: meshes, materials, levels, audio, UI and gameplay code. No marketplace, Fab, Megascans or downloaded assets. The trailer's soundtrack is the game's own synthesised music and sound effects. Full list: [ASSET_REGISTER.md](../ASSET_REGISTER.md).
+The UE5 mannequins and their animations (the hero's undersuit is the mannequin body under the project's own armour), the combat template code and montages, the Niagara hit effect and the life bar widget come from Epic Games' UE 5.8 templates (Unreal Engine EULA). Everything else is original to the project: meshes, materials, levels, audio, UI and gameplay code. No marketplace, Fab, Megascans or downloaded assets. The trailer's soundtrack is the game's own synthesised music and sound effects. Full list: [ASSET_REGISTER.md](../ASSET_REGISTER.md).
 
 ## Known limitations
 
-- **Art fidelity:** the hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin, now with a textured suit, textured armour and a real helmet: consistent and much closer to finished, but not sculpted characters (the shoulder pads are still smooth shells). Production-quality characters need Blender or licensed models, both waiting for the owner's approval. The character design lock is still with the project owner.
+- **Art fidelity:** the hero and the robot are Blender-built skinned meshes made by scripts on the UE5 mannequin's skeleton and proportions, not hand-sculpted or hand-textured, and they use the template's animation set. The hero has no cape, and the drone is still a Geometry Script assembly.
 - **Sectors:** built from the slice's kit and new primitive props, not hand-modelled environments; the planet's clouds are generated noise rather than real weather systems.
 - **Hardware:** tuned for an integrated GPU, so reflections, lighting and frame rate are budgeted for it; on this PC the packaged game compiles its pipelines at each launch (about 7–13 s, covered by a still of the menu scene; on the first launch from a freshly extracted folder it ran to its 30 s limit). Later sectors then open in about 0.5 s.
 - **Not measured with players:** control feel and difficulty need a human playtest. The autopilot needs about 14 minutes for the whole campaign; a first-time player will take longer.
@@ -75,4 +84,4 @@ The UE5 mannequins and their animations, the combat template code and montages, 
 
 ## Roadmap
 
-Optional next steps, none started: a heavy mech mini-boss, Q/R energy abilities, a cloth cape, mid-run checkpoint saves, a minimap, and a Lumen tier for discrete GPUs. Higher-fidelity characters need Blender or licensed assets, both pending the owner's approval.
+Optional next steps, none started: a heavy mech mini-boss, Q/R energy abilities, a cloth cape, mid-run checkpoint saves, a minimap, and a Lumen tier for discrete GPUs. Next for the characters: the owner's design review, a cloth cape, and hand-authored texture passes.

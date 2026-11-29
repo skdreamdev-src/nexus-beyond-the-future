@@ -84,6 +84,25 @@ Real-size pauldrons and breastplates, the robot eye-light fix, the armour materi
 | UI flow, Shipping | menus **67/67**, replay **21/21**, gameplay **31/31** (UI flow 7/7); no desktop input in any run |
 | Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-29.zip` (not in git): 356.5 MiB, 31 files, zip test OK, debug symbols left out; sha256 147fc15536675a41b70044a4a74ba69ba856b46554c083fac71355b856c0fd64. Extracted to a new folder and launched with the campaign autopilot: **PASS 5/5**, 16/16 stations, 828 s; FPS 22.68 / 27.16 / 26.14 / 25.70 / 27.98. First launch from the fresh folder: the menu warm-up ran to its 30 s limit (as with both earlier zips), the district then took 11.8 s, every later sector 0.5 s |
 
+### Blender characters build (2026-11-29, ADR-028)
+
+The hero and the combat robot modelled in Blender and skinned to the UE5 mannequin skeleton; `M_Nexus_CharBaked` with baked masks; the robot's energy slots and eye light; the re-captured menu backdrop.
+
+| Suite | Result |
+|---|---|
+| Blender round trip | The unchanged mannequin, UE → Blender → UE: **89/89 bones** match `SKM_Manny_Simple` within 0.0002 cm and 0.0003° |
+| Character import (`import_characters.py`) | `SKM_Nexus_Hero` and `SKM_Nexus_Robot` on `SK_Mannequin` with `PA_Mannequin`: reference pose **PASS** (89/89 bones, same tolerances); 6 and 5 material slots, every slot assigned |
+| Compile; tests | 0 errors; **7/7** |
+| Poses in Blender (the game's exported animations) | Hero in 8 animations, robot in 6, from two sides each: no clipping or tearing seen ([captures](art/captures/2026-11-29_blender_characters/README.md)) |
+| Poses in the engine (`showcase L_PoseStage`) | 20 shots (combo 1–3, charged wind-up and strike, front and back, both characters): no clipping seen. The old armour-overlap count no longer applies, because the armour is part of the skinned mesh |
+| Headless autopilot (district) | **PASS**, mission 83.1 s |
+| Gameplay QA (editor) | **31/31** |
+| Campaign, headless | **PASS 5/5**, 16/16 stations, 837.5 s |
+| Packaged build | Shipping, 714 packages (707 cooked, 7 skipped by platform), **0 errors, 0 warnings**. That is 41 packages fewer than before: the Geometry Script armour pieces and the mannequin materials are no longer referenced |
+| Campaign, packaged Shipping | **PASS 5/5**, 16/16 stations, 914 s. FPS: District 22.99, Foundry Yards 28.10, Skybridge Transit 26.58, Cryo Archive 25.79, Nexus Core 27.45 (previous build: 22.70 / 27.87 / 26.52 / 25.52 / 27.42). The hero is heavier (124.5k triangles at LOD0), each robot much lighter (36.9k, against the mannequin's 92k plus armour pieces); runs vary by about ±1 FPS |
+| UI flow, Shipping | gameplay **31/31** (UI flow 7/7), menus **67/67**; no desktop input in either run |
+| Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-29_blender.zip` (not in git): 363.6 MiB, 31 files, zip test OK, debug symbols left out; sha256 f9b3c369f905dba30cccc59d9b96d6cf25d1ff2f6642686ad57e35af1eed2eb6. Extracted to a new folder and launched with the campaign autopilot: **PASS 5/5**, 16/16 stations, 948 s; FPS 23.58 / 28.64 / 27.16 / 26.46 / 27.96. First launch from the fresh folder: the menu warm-up ran to its 30 s limit (as with every earlier zip), the district then took 14.5 s, every later sector 0.5 s. The morning's `2026-11-29` zip is kept (older build, earlier armour) |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |
