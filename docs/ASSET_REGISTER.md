@@ -23,7 +23,13 @@ Created for NEXUS by project scripts or code; owned by the project.
 | Gateway, version 2: threshold base, front stairs, block ring, inner ring, portal, beacon | Geometry Script | `Content/NEXUS/Environment/Gateway/` |
 | Power station version 2 (base, core, glass, ring, console, screen), kiosk terminal version 2, health pack, pickup ring, light fixture | Geometry Script | `Content/NEXUS/Interactables/` |
 | Drone parts, version 2 (body, Ø80 ring rotor, lens) and laser beam | Geometry Script | `Content/NEXUS/Characters/Enemies/Drone/` |
-| Armor unit shapes: plate, shell, smooth shell, tube, fin. Hero and robot version 2 layouts are in `DA_NexusGame` | Geometry Script | `Content/NEXUS/Characters/Armor/` |
+| Armor unit shapes: plate, shell, smooth shell, tube, fin. Hero and robot version 2 layouts are in `DA_NexusGame` (since ADR-028 only the fallback) | Geometry Script | `Content/NEXUS/Characters/Armor/` |
+| **Hero, Blender version (ADR-028):** `SKM_Nexus_Hero`: 118 armour parts and helmet, skinned to `SK_Mannequin`. The undersuit is Epic's `SKM_Manny_Simple` body, decimated and with the head removed, so that part stays under the UE EULA like the mannequin row above | `Scripts/Blender/build_hero.py` (Blender 5.2.5 LTS, scripted), imported by `Scripts/Editor/import_characters.py` | `Content/NEXUS/Characters/Player/` |
+| **Combat robot, Blender version (ADR-028):** `SKM_Nexus_Robot`: 127 rigid parts on `SK_Mannequin`, with no mannequin geometry | `Scripts/Blender/build_robot.py` | `Content/NEXUS/Characters/Enemies/` |
+| Baked character masks `T_Hero_Suit_M`, `T_Hero_Armor_M` and `T_Robot_M` (occlusion, edge, cavity) | Cycles bakes in `Scripts/Blender/nexus_export.py` | `SourceArt/Characters/` → `Content/NEXUS/Characters/Textures/` |
+| `M_Nexus_CharBaked` and the `MI_HeroB_*` and `MI_RobotB_*` instances | `build_content.py` (`build_blender_characters`) | `Content/NEXUS/Materials/` |
+
+**Tools used to make assets:** Blender 5.2.5 LTS (GPL-3.0; the program's licence does not cover what it outputs), portable, at `..\Tools\blender-5.2.5-windows-x64` outside the repository (ADR-028). The FBX exchange files in `Saved/BlenderExchange` are not committed: the mannequin exports are Epic content, and the character FBX files are rebuilt by the scripts.
 | 22 sound effects, ambience and menu music, including the health pickup | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
 | `DA_NexusGame` (asset wiring, armor layouts) | `build_content.py` | `Content/NEXUS/Data/` |
 | `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |

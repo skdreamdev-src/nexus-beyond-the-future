@@ -40,6 +40,8 @@ if (-not $claude -or -not (Test-Path $claude)) { Write-Log "no claude.exe found 
 Write-Log "using $claude"
 
 if (-not $DryRun) {
+  $branch = Invoke-Git @("rev-parse", "--abbrev-ref", "HEAD")
+  if ($branch -ne "main") { Write-Log "on branch '$branch', not main (a larger piece of work is in progress); skipped today"; exit 0 }
   $dirty = (& git status --porcelain 2>$null | Out-String).Trim()
   if ($dirty) { Write-Log "the project has uncommitted changes (someone is working); skipped today"; exit 0 }
   $busy = Get-Process -Name "UnrealEditor", "UnrealEditor-Cmd", "UnrealBuildTool", "Nexus-Win64-Shipping", "Nexus" -ErrorAction SilentlyContinue

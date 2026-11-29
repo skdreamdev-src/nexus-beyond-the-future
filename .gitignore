@@ -23,3 +23,5 @@ Build/*/FileOpenOrder/
 Thumbs.db
 __pycache__/
 *.pyc
+# Blender round-trip check output (import_characters.py roundtrip; a copy of the Epic mannequin)
+Content/NEXUS/Characters/_Roundtrip/

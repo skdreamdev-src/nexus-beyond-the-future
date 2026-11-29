@@ -75,11 +75,29 @@ void ANexusCombatRobot::BeginPlay()
 				}
 			}
 		}
+		// The Blender-built robot (ADR-028) is one skinned mesh: its eye, chest core and joint lights are material slots
+		// using the energy material, so they get the state colour the same way the separate pieces did
+		USkeletalMeshComponent* Body = GetMesh();
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			UMaterialInterface* SlotMaterial = Body->GetMaterial(Slot);
+			if (SlotMaterial && EnergyBase && SlotMaterial->GetMaterial() == EnergyBase)
+			{
+				GlowMaterials.Add(Body->CreateDynamicMaterialInstance(Slot, SlotMaterial));
+			}
+		}
 		// Place the eye light just in front of the slit (bone-space axes differ from the actor's forward)
 		if (EyePiece && EyeLight)
 		{
 			// 60 cm out (was 35): at 35 cm the light washed the white head block pink (character pass 2, ADR-026)
 			EyeLight->SetWorldLocation(EyePiece->GetComponentLocation() + GetActorForwardVector() * 60.0f);
+		}
+		else if (EyeLight && Body->GetBoneIndex(TEXT("head")) != INDEX_NONE)
+		{
+			// Skinned robot: the eye slit sits about 8.4 cm above the head bone (mannequin scale), 60 cm out as before.
+			// The light stays attached to the head bone, so it follows the head from here on.
+			const FVector Eye = Body->GetSocketLocation(TEXT("head")) + GetActorUpVector() * (8.4f * MeshScale);
+			EyeLight->SetWorldLocation(Eye + GetActorForwardVector() * 60.0f);
 		}
 		if (!AlertSound)
 		{
@@ -100,7 +118,9 @@ void ANexusCombatRobot::ApplyStateColor(const FLinearColor& Color, float Intensi
 	if (EyeLight)
 	{
 		EyeLight->SetLightColor(Color);
-		EyeLight->SetIntensity(Intensity * 0.25f);  // the white head shell sits right next to the light
+		// The white head shell sits right next to the light; the skinned robot's own eye, core and joint slots glow, so
+		// the light only has to tint the surroundings (0.25 washed the Blender robot's head and chest pink, ADR-028)
+		EyeLight->SetIntensity(Intensity * 0.1f);
 	}
 }
 

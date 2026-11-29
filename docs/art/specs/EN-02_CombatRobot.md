@@ -92,3 +92,18 @@ Code changes in `ANexusCombatRobot`:
 - The eye light now sits in front of the slit. Its specular is set to 0, so it no longer leaves a hotspot on the faceplate.
 
 Not yet verified: clipping in attack poses (no capture yet).
+
+## Status (2026-11-29): version 3 built in Blender (ADR-028)
+
+`SKM_Nexus_Robot`, built by `Scripts/Blender/build_robot.py`, is a machine with no mannequin body. It has 127 rigid parts, each on one bone of the UE5 skeleton, so it articulates cleanly and never stretches.
+
+| Part | Version 3 |
+|---|---|
+| Head | Angular white head with a brow, a cheek line, a chin and a recessed red eye slit; graphite crest, ear discs with red lights; two-piston neck with cables |
+| Torso | Graphite chest frame under two white chest shells; red core in a metal ring; white back plate with four graphite fins |
+| Waist | Exposed metal spine in three segments, three graphite rib rings with red light strips (the slim waist of the spec), graphite pelvis with white hip plates and groin plate |
+| Shoulders | Large white superellipsoid guards with red paint stripes over graphite under-lames, graphite shoulder mounts |
+| Arms | Shoulder balls, graphite upper-arm frames under white shells, metal elbow hubs with red lights, heavy white forearms with panel grooves and red wrist lights, graphite palms, white hand backs, three-segment fingers |
+| Legs | Hip balls, graphite thigh frames under white thigh armour with red stripes, metal knee hubs, white knee caps with red lights, white shins with panel grooves, graphite calves with pistons, heavy white feet and toe segments on graphite soles |
+
+Budget: 36,884 triangles (the version 2 robot drew the full 92k-triangle mannequin plus its armour pieces), five material slots, generated LOD1 and LOD2. The eye, core and joint lights are energy slots that follow the AI state colours (amber telegraph, red attack, off when destroyed).

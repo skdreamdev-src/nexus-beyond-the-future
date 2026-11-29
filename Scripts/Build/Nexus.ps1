@@ -11,6 +11,8 @@
     .\Scripts\Build\Nexus.ps1 autopilot [map|campaign]  # one level (default the district) or the whole campaign, headless (PASS/FAIL)
     .\Scripts\Build\Nexus.ps1 autopilot-visual   # same with rendering + screenshots every 6 s
     .\Scripts\Build\Nexus.ps1 showcase [map] [switches]  # capture ShowcaseCam screenshots (default L_Showcase; L_PoseStage = attack poses)
+    .\Scripts\Build\Nexus.ps1 py <script.py> [rhi|editor]  # any editor script in Scripts/Editor (editor = inside the full editor)
+    .\Scripts\Build\Nexus.ps1 blender <script.py> ["args"]  # a Blender script in Scripts/Blender, background mode (ADR-028)
     .\Scripts\Build\Nexus.ps1 perfprobe [cams]   # GPU cost per asset group on fixed district cameras
     .\Scripts\Build\Nexus.ps1 uitest [menus|replay|gameplay] [WxH|fullscreen]  # press every menu button (mouse, keyboard, gamepad), check each result
     .\Scripts\Build\Nexus.ps1 gameplaytest [visual]  # live gameplay checks in the district: prompt, patrols, detection, search (ADR-023)
@@ -77,6 +79,41 @@ switch ($Step) {
   "content" {
     $code = Invoke-Editor @("-run=pythonscript", "-script=`"$Project\Scripts\Editor\build_content.py`"", "-nullrhi", "-NoSound")
     Show-Log "NEXUS_BUILD|LogPython: Error"
+    exit $code
+  }
+  "py" {
+    # Any editor script in Scripts/Editor, headless (e.g. export_mannequin.py, import_characters.py)
+    # Extra "rhi" keeps the renderer: the skeletal-mesh FBX exporter asserts without one (MeshObject, 5.8)
+    if (-not $Arg) { Write-Host "usage: Nexus.ps1 py <script.py in Scripts/Editor> [rhi]"; exit 2 }
+    # Extra "editor" runs the script inside the full editor (a window opens; the script must call quit_editor)
+    $script = if ([IO.Path]::IsPathRooted($Arg)) { $Arg } else { "$Project\Scripts\Editor\$Arg" }
+    if ($Extra -eq "editor") {
+      $code = Invoke-Editor @("-ExecutePythonScript=`"$script`"", "-NoSound") $Editor
+    } else {
+      $rhi = if ($Extra -eq "rhi") { @() } else { @("-nullrhi") }
+      $code = Invoke-Editor (@("-run=pythonscript", "-script=`"$script`"", "-NoSound") + $rhi)
+    }
+    Show-Log "NEXUS_[A-Z]+ |LogPython: Error"
+    exit $code
+  }
+  "blender" {
+    # A Blender script in Scripts/Blender, run in background mode (ADR-028). Blender is the portable 5.2 LTS next to
+    # the project (..\Tools\blender-5.2.5-windows-x64), or the one NEXUS_BLENDER names. Extra = arguments after "--".
+    $blender = $env:NEXUS_BLENDER
+    if (-not $blender) { $blender = Join-Path (Split-Path $Project -Parent) "Tools\blender-5.2.5-windows-x64\blender.exe" }
+    if (-not (Test-Path $blender)) { Write-Host "Blender not found at $blender (set NEXUS_BLENDER)"; exit 2 }
+    if (-not $Arg) { Write-Host "usage: Nexus.ps1 blender <script.py in Scripts/Blender> [args]"; exit 2 }
+    $more = if ($Extra) { @("--") + @($Extra -split " " | Where-Object { $_ }) } else { @() }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $Log = Join-Path $LogDir ("Blender_" + [IO.Path]::GetFileNameWithoutExtension($Arg) + ".log")
+    # Start-Process keeps Blender's UTF-8 output as is (a PowerShell 5.1 redirect would write UTF-16)
+    $bargs = @("-b", "--factory-startup", "--python-exit-code", "1", "-P", "`"$(Join-Path $Project "Scripts\Blender\$Arg")`"") + $more
+    $p = Start-Process -FilePath $blender -ArgumentList $bargs -NoNewWindow -Wait -PassThru -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
+    $code = $p.ExitCode
+    if ((Test-Path "$Log.err") -and (Get-Item "$Log.err").Length -gt 0) { Get-Content "$Log.err" | Add-Content $Log }
+    Remove-Item "$Log.err" -ErrorAction SilentlyContinue
+    Write-Host ("[blender] {0}: exit {1} in {2:N0}s, log: {3}" -f $Arg, $code, $sw.Elapsed.TotalSeconds, $Log)
+    Select-String -Path $Log -Pattern "NEXUS_|Error|Traceback" | ForEach-Object { $_.Line }
     exit $code
   }
   "levels" {

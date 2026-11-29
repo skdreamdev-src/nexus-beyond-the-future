@@ -150,3 +150,20 @@ Material change: `MI_Char_HeroArmor` roughness 0.34. At 0.26 the silver mirrored
 Not done: cloth cape (D1), panel normal detail.
 
 Turnarounds: [captures/2026-11-26_phaseB](../captures/2026-11-26_phaseB/README.md).
+
+## Status (2026-11-29): version 3 built in Blender (ADR-028); design lock still with the owner
+
+The owner asked for Blender ("use blender to make the character models perfectly end to end"). Version 3 is one skinned mesh, `SKM_Nexus_Hero`, on the UE5 skeleton, built by `Scripts/Blender/build_hero.py`. Every §5 feature is modelled; the cape is still not done.
+
+| Part | Version 3 |
+|---|---|
+| Helmet | Navy dome with a silver brow trim, silver faceplate with a jaw keel and cheek vents, black glass visor with the azure V (two slits meeting at the nose bridge), two swept crests, dark ear hubs with azure rings, neck seal |
+| Chest | Upper and lower silver breastplates per side with a panel groove and an azure line, gunmetal keel, ringed azure core at the sternum |
+| Abdomen and back | Three rows of navy chevron plates with two azure seams; silver flanks; silver upper back plate with grooves, navy lower rows, spine ridge; navy power pack with a silver frame, a vertical azure slot and two vents |
+| Shoulders | Layered pauldrons on a sphere about the shoulder joint: a silver cap with a ridge and an azure edge line, a navy lame, a silver lame |
+| Arms | Navy upper-arm plates, silver elbow caps, silver gauntlets with a navy top plate, an azure line and a cuff groove, navy hand plates, silver knuckle guards |
+| Legs | Silver thigh front plates with an azure line, navy outer thigh plates and tassets, silver knee caps with an azure ring, silver shin guards with a ridge and an azure line, navy calf plates |
+| Boots and belt | Navy boot uppers, silver toe caps, gunmetal soles; navy belt with a silver buckle and hip pouches; navy codpiece and collar plates |
+| Undersuit | The mannequin body (head removed inside the helmet, decimated to 42k triangles) in `MI_HeroB_Suit`: dark navy fabric with a woven detail normal and baked occlusion |
+
+Budget and checks: 124,536 triangles at LOD0, plus generated LOD1 and LOD2. It was checked in eight of the game's animations in Blender and in the attack poses on `L_PoseStage`; no clipping was seen. Turnarounds and pose sheets are in [captures/2026-11-29_blender_characters](../captures/2026-11-29_blender_characters/README.md).

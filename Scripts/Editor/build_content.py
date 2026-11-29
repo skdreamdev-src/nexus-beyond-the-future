@@ -950,6 +950,171 @@ return RimColor * pow(1.0 - saturate(dot(normalize(NW), normalize(V))), 3.5) * R
     return mat
 
 
+def build_char_baked_material(dt, masks):
+    """Character master for the Blender-built skinned meshes (ADR-028). UV0 carries an atlas with baked masks
+    (R ambient occlusion, G bevelled-edge mask, B cavity), so the detail sticks to the skinned surface: painted
+    and bare metal at the edges (Wear), occlusion between plates and suit, a tiling detail normal (brushed metal or
+    fabric) and the rim of the other character materials."""
+    mat = new_material(ROOT + "/Materials/M_Nexus_CharBaked")
+    mat.set_editor_property("used_with_skeletal_mesh", True)
+    ST = unreal.MaterialSamplerType
+    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, -1500, 0)
+    mk_t = tex_obj(mat, "Masks", masks, ST.SAMPLERTYPE_MASKS, -1500, 150)
+    dn_t = tex_obj(mat, "DetailNormal", dt["brushed_n"], ST.SAMPLERTYPE_NORMAL, -1500, 300)
+    gr_t = tex_obj(mat, "DetailMasks", dt["masks"], ST.SAMPLERTYPE_MASKS, -1500, 450)
+    base = vparam(mat, "BaseColor", color(0.5, 0.5, 0.5), -1200, 0)
+    edge_c = vparam(mat, "EdgeColor", color(0.62, 0.64, 0.68), -1200, 150)
+    metal = sparam(mat, "Metallic", 0.8, -1200, 300)
+    rough = sparam(mat, "Roughness", 0.35, -1200, 400)
+    wear = sparam(mat, "Wear", 0.3, -1200, 500)
+    aos = sparam(mat, "AOStrength", 1.0, -1200, 600)
+    cvs = sparam(mat, "CavityStrength", 0.7, -1200, 700)
+    dts = sparam(mat, "DetailStrength", 0.5, -1200, 800)
+    dtt = sparam(mat, "DetailTiling", 14.0, -1200, 900)
+    grt = sparam(mat, "GrungeTiling", 3.0, -1200, 1000)
+    rim_c = vparam(mat, "RimColor", color(0.06, 0.32, 1.0), -1200, 1100)
+    rim_s = sparam(mat, "RimStrength", 0.03, -1200, 1250)
+    mask_code = """
+float3 m = Masks.Sample(MasksSampler, UV).rgb;
+float g = DetailMasks.Sample(DetailMasksSampler, UV * GrungeTiling).r;
+return float4(m, g);
+"""
+    color_code = """
+float4 mk = MK;
+float ao = lerp(1.0, mk.r, AOStrength);
+float cav = lerp(1.0, mk.b, CavityStrength);
+float3 c = Base * ao * cav * (0.88 + 0.24 * mk.a);
+float bare = saturate(mk.g * Wear * 1.4);
+return lerp(c, EdgeColor * ao, bare);
+"""
+    rough_code = """
+float4 mk = MK;
+return saturate(Rough + (mk.a - 0.5) * 0.18 + (1.0 - mk.b) * 0.25 - mk.g * Wear * 0.12);
+"""
+    metal_code = "return saturate(Metal + MK.g * Wear * 0.7);"
+    ao_code = """
+float4 mk = MK;
+return lerp(1.0, mk.r, AOStrength) * lerp(1.0, mk.b, CavityStrength);
+"""
+    normal_code = """
+float2 t = (DetailNormal.Sample(DetailNormalSampler, UV * DetailTiling).rg * 2.0 - 1.0) * Strength;
+return normalize(float3(t, 1.0));
+"""
+    rim_code = """
+return RimColor * pow(1.0 - saturate(dot(normalize(NW), normalize(V))), 3.5) * RimStrength;
+"""
+    mk_node = custom(mat, mask_code, ["UV", "Masks", "DetailMasks", "GrungeTiling"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -900, 0, "CharMasks")
+    for src, nm in ((uv, "UV"), (mk_t, "Masks"), (gr_t, "DetailMasks"), (grt, "GrungeTiling")):
+        link(src, mk_node, nm)
+    c_node = custom(mat, color_code, ["MK", "Base", "EdgeColor", "Wear", "AOStrength", "CavityStrength"], F3, -600, 0, "CharColor")
+    for src, nm in ((mk_node, "MK"), (base, "Base"), (edge_c, "EdgeColor"), (wear, "Wear"), (aos, "AOStrength"), (cvs, "CavityStrength")):
+        link(src, c_node, nm)
+    r_node = custom(mat, rough_code, ["MK", "Rough", "Wear"], F1, -600, 250, "CharRoughness")
+    for src, nm in ((mk_node, "MK"), (rough, "Rough"), (wear, "Wear")):
+        link(src, r_node, nm)
+    m_node = custom(mat, metal_code, ["MK", "Metal", "Wear"], F1, -600, 400, "CharMetallic")
+    for src, nm in ((mk_node, "MK"), (metal, "Metal"), (wear, "Wear")):
+        link(src, m_node, nm)
+    a_node = custom(mat, ao_code, ["MK", "AOStrength", "CavityStrength"], F1, -600, 550, "CharAO")
+    for src, nm in ((mk_node, "MK"), (aos, "AOStrength"), (cvs, "CavityStrength")):
+        link(src, a_node, nm)
+    n_node = custom(mat, normal_code, ["UV", "DetailNormal", "DetailTiling", "Strength"], F3, -600, 700, "CharNormal")
+    for src, nm in ((uv, "UV"), (dn_t, "DetailNormal"), (dtt, "DetailTiling"), (dts, "Strength")):
+        link(src, n_node, nm)
+    nws = expr(mat, unreal.MaterialExpressionVertexNormalWS, -900, 900)
+    cv = expr(mat, unreal.MaterialExpressionCameraVectorWS, -900, 1000)
+    e_node = custom(mat, rim_code, ["NW", "V", "RimColor", "RimStrength"], F3, -600, 900, "CharRim")
+    for src, nm in ((nws, "NW"), (cv, "V"), (rim_c, "RimColor"), (rim_s, "RimStrength")):
+        link(src, e_node, nm)
+    to_prop(c_node, unreal.MaterialProperty.MP_BASE_COLOR)
+    to_prop(r_node, unreal.MaterialProperty.MP_ROUGHNESS)
+    to_prop(m_node, unreal.MaterialProperty.MP_METALLIC)
+    to_prop(a_node, unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    to_prop(n_node, unreal.MaterialProperty.MP_NORMAL)
+    to_prop(e_node, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    finish_material(mat)
+    return mat
+
+
+BLENDER_HERO = ROOT + "/Characters/Player/SKM_Nexus_Hero"
+BLENDER_ROBOT = ROOT + "/Characters/Enemies/SKM_Nexus_Robot"
+
+
+def build_blender_characters(m, dt):
+    """Materials for the Blender-built hero and robot (ADR-028), assigned to their skeletal meshes by slot name.
+    The meshes come from Scripts/Editor/import_characters.py; without them nothing changes (the data asset keeps the
+    mannequin with the Geometry Script armour)."""
+    if not (EAL.does_asset_exist(BLENDER_HERO) and EAL.does_asset_exist(BLENDER_ROBOT)):
+        log("Blender characters not imported; skipped")
+        return False
+    TC = unreal.TextureCompressionSettings
+    g = unreal.TextureGroup.TEXTUREGROUP_CHARACTER
+    dest = ROOT + "/Characters/Textures"
+    t_suit = import_texture("Characters/Hero/T_Hero_Suit_M.png", dest, "T_Hero_Suit_M", False, TC.TC_MASKS, g, False)
+    t_armor = import_texture("Characters/Hero/T_Hero_Armor_M.png", dest, "T_Hero_Armor_M", False, TC.TC_MASKS, g, False)
+    t_robot = import_texture("Characters/Robot/T_Robot_M.png", dest, "T_Robot_M", False, TC.TC_MASKS, g, False)
+    CB = build_char_baked_material(dt, t_armor)
+    mi = ROOT + "/Materials/Instances/"
+    AZ = color(0.06, 0.32, 1.0)
+    hero = {
+        "Suit": material_instance(mi + "MI_HeroB_Suit", CB, {"BaseColor": color(0.007, 0.010, 0.022), "EdgeColor": color(0.03, 0.05, 0.11), "RimColor": AZ},
+                                  {"Metallic": 0.0, "Roughness": 0.7, "Wear": 0.0, "AOStrength": 1.0, "CavityStrength": 0.6, "DetailStrength": 0.9,
+                                   "DetailTiling": 22.0, "RimStrength": 0.012}, {"Masks": t_suit, "DetailNormal": dt["fabric_n"]}),
+        "ArmorSilver": material_instance(mi + "MI_HeroB_Silver", CB, {"BaseColor": color(0.55, 0.59, 0.67), "EdgeColor": color(0.82, 0.84, 0.88), "RimColor": AZ},
+                                         {"Metallic": 0.9, "Roughness": 0.32, "Wear": 0.25, "DetailStrength": 0.45, "DetailTiling": 16.0, "RimStrength": 0.03},
+                                         {"Masks": t_armor, "DetailNormal": dt["brushed_n"]}),
+        "ArmorNavy": material_instance(mi + "MI_HeroB_Navy", CB, {"BaseColor": color(0.018, 0.036, 0.095), "EdgeColor": color(0.5, 0.53, 0.58), "RimColor": AZ},
+                                       {"Metallic": 0.55, "Roughness": 0.36, "Wear": 0.45, "DetailStrength": 0.3, "DetailTiling": 16.0, "RimStrength": 0.04},
+                                       {"Masks": t_armor, "DetailNormal": dt["brushed_n"]}),
+        "Trim": material_instance(mi + "MI_HeroB_Trim", CB, {"BaseColor": color(0.07, 0.075, 0.09), "EdgeColor": color(0.6, 0.62, 0.66), "RimColor": AZ},
+                                  {"Metallic": 1.0, "Roughness": 0.3, "Wear": 0.3, "DetailStrength": 0.4, "DetailTiling": 18.0, "RimStrength": 0.02},
+                                  {"Masks": t_armor, "DetailNormal": dt["brushed_n"]}),
+        "Visor": material_instance(mi + "MI_HeroB_Visor", CB, {"BaseColor": color(0.004, 0.006, 0.01), "EdgeColor": color(0.02, 0.03, 0.05), "RimColor": AZ},
+                                   {"Metallic": 0.0, "Roughness": 0.05, "Wear": 0.0, "DetailStrength": 0.0, "CavityStrength": 0.3, "RimStrength": 0.35},
+                                   {"Masks": t_armor}),
+        "Energy": m["energy_azure"],
+    }
+    RED = color(1.0, 0.2, 0.1)
+    robot = {
+        "Shell": material_instance(mi + "MI_RobotB_Shell", CB, {"BaseColor": color(0.64, 0.65, 0.68), "EdgeColor": color(0.42, 0.44, 0.47), "RimColor": RED},
+                                   {"Metallic": 0.1, "Roughness": 0.34, "Wear": 0.45, "DetailStrength": 0.2, "DetailTiling": 12.0, "RimStrength": 0.02},
+                                   {"Masks": t_robot, "DetailNormal": dt["panel_n"]}),
+        "Frame": material_instance(mi + "MI_RobotB_Frame", CB, {"BaseColor": color(0.032, 0.033, 0.037), "EdgeColor": color(0.35, 0.36, 0.38), "RimColor": RED},
+                                   {"Metallic": 0.8, "Roughness": 0.45, "Wear": 0.3, "DetailStrength": 0.4, "DetailTiling": 12.0, "RimStrength": 0.03},
+                                   {"Masks": t_robot, "DetailNormal": dt["brushed_n"]}),
+        "Joint": material_instance(mi + "MI_RobotB_Joint", CB, {"BaseColor": color(0.2, 0.2, 0.21), "EdgeColor": color(0.7, 0.71, 0.73), "RimColor": RED},
+                                   {"Metallic": 1.0, "Roughness": 0.28, "Wear": 0.25, "DetailStrength": 0.5, "DetailTiling": 14.0, "RimStrength": 0.02},
+                                   {"Masks": t_robot, "DetailNormal": dt["brushed_n"]}),
+        "RedPaint": material_instance(mi + "MI_RobotB_RedPaint", CB, {"BaseColor": color(0.44, 0.034, 0.03), "EdgeColor": color(0.5, 0.5, 0.52), "RimColor": RED},
+                                      {"Metallic": 0.1, "Roughness": 0.4, "Wear": 0.5, "DetailStrength": 0.1, "RimStrength": 0.0},
+                                      {"Masks": t_robot, "DetailNormal": dt["panel_n"]}),
+        "RedEnergy": m["energy_red"],
+    }
+    for path, slots in ((BLENDER_HERO, hero), (BLENDER_ROBOT, robot)):
+        mesh = unreal.load_asset(path)
+        # Editing the structs returned by get_editor_property changes copies: build a new slot list instead
+        new = []
+        for sm in mesh.get_editor_property("materials"):
+            name = str(sm.get_editor_property("material_slot_name"))
+            if name not in slots:
+                unreal.log_error("NEXUS_BUILD {}: no material for slot {}".format(path, name))
+            try:
+                ns = unreal.SkeletalMaterial(material_interface=slots.get(name), material_slot_name=name,
+                                             imported_material_slot_name=name)
+            except Exception:  # noqa: BLE001  (the imported name is read-only in some versions)
+                ns = unreal.SkeletalMaterial()
+                ns.set_editor_property("material_interface", slots.get(name))
+                ns.set_editor_property("material_slot_name", name)
+            new.append(ns)
+        mesh.modify()
+        mesh.set_editor_property("materials", new)
+        EAL.save_loaded_asset(mesh)
+        got = [m.get_editor_property("material_interface").get_name() if m.get_editor_property("material_interface") else None
+               for m in unreal.load_asset(path).get_editor_property("materials")]
+        log("{}: slots now {}".format(path.rsplit("/", 1)[1], got))
+    return True
+
+
 def build_campaign_props(m):
     """Props for the campaign sectors (ADR-024): a corrugated cargo container, an industrial tank, a pipe rack and a
     cryo pod. All from Geometry Script primitives like the rest of the kit; materials from the style guide palette
@@ -2433,14 +2598,18 @@ def build_data_asset(m, env, gp, sounds, att, backdrop=None):
     set_("steel_material", m["char_steel"])
     set_("portal_material", m["portal"])
     set_("menu_backdrop", backdrop)
-    set_("hero_mesh", manny)
+    hero_b = unreal.load_asset(BLENDER_HERO) if EAL.does_asset_exist(BLENDER_HERO) else None
+    robot_b = unreal.load_asset(BLENDER_ROBOT) if EAL.does_asset_exist(BLENDER_ROBOT) else None
+    # Blender characters (ADR-028) carry their armour and materials in the mesh; the mannequin + Geometry Script
+    # armour stays as the fallback when they are not imported
+    set_("hero_mesh", hero_b or manny)
     set_("dodge_animation", unreal.load_asset(anims + "Unarmed/Jump/MM_Dash"))
     set_("hit_react_animations", [unreal.load_asset(anims + "Rifle/HitReact/" + n) for n in ("MM_HitReact_Front_Lgt_01", "MM_HitReact_Front_Lgt_02", "MM_HitReact_Front_Med_01", "MM_HitReact_Front_Med_02")])
-    set_("hero_body_materials", [m["hero_body"], m["hero_body"]])
-    set_("hero_armor", hero_armor(gp, m))
-    set_("robot_mesh", manny)
-    set_("robot_body_materials", [m["robot_body"], m["robot_body"]])
-    set_("robot_armor", robot_armor(gp, m))
+    set_("hero_body_materials", [] if hero_b else [m["hero_body"], m["hero_body"]])
+    set_("hero_armor", [] if hero_b else hero_armor(gp, m))
+    set_("robot_mesh", robot_b or manny)
+    set_("robot_body_materials", [] if robot_b else [m["robot_body"], m["robot_body"]])
+    set_("robot_armor", [] if robot_b else robot_armor(gp, m))
     set_("drone_body_mesh", gp["drone_body"])
     set_("drone_rotor_mesh", gp["drone_rotor"])
     set_("drone_eye_mesh", gp["drone_eye"])
@@ -2495,8 +2664,11 @@ def main():
     sounds, att = build_audio()
     backdrop = build_ui_textures()
     build_blueprints()
+    build_blender_characters(mats, build_detail_textures())
     build_data_asset(mats, env, gp, sounds, att, backdrop)
     log("DONE")
 
 
-main()
+# build_characters.py imports this file as a library (NEXUS_CONTENT_LIB=1) to rebuild only the characters
+if os.environ.get("NEXUS_CONTENT_LIB") != "1":
+    main()

@@ -26,7 +26,7 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
   - **Combat robot:** telegraphs each melee attack, then swings using the template's montages.
 - **Campaign:** levels in order from Project Settings; a SECTOR SECURED screen with NEXT SECTOR and REPLAY SECTOR; saved progress and best times; a title card while a sector loads.
 - **Planet and sky:** a generated terrestrial planet (continents, oceans, clouds, ice, city lights on the night side) lit with a real terminator and atmosphere, and a star field with a Milky Way; the sky follows the camera so it stays at infinity on large maps ([ADR-025](docs/ARCHITECTURE_DECISIONS.md)).
-- **Characters:** a suit material on the body (fabric, panels, piping), textured armour, a real-size helmet ([ADR-026](docs/ARCHITECTURE_DECISIONS.md)).
+- **Characters:** the hero and the combat robot are modelled in **Blender** by scripts and skinned to the UE5 mannequin skeleton, so every template animation plays on them. The hero has 118 armour plates fitted to the body and a full helmet; the robot has 127 rigid machine parts with articulated fingers. Both use baked occlusion and edge-wear masks ([ADR-028](docs/ARCHITECTURE_DECISIONS.md)).
 - **Gateway:** stays locked until every station in the sector is online. It then plays an unlock sequence: rings spin up, the portal ignites, the beacon turns cyan and the barrier drops. Walking in starts a scripted ending cinematic and the end screen with mission stats.
 - **UI:** main menu, pause, settings, controls, HUD and end screen, all built in C++. Settings for volume, look sensitivity, invert Y, graphics quality and window mode apply immediately and are saved. While the packaged game compiles its pipelines at launch, the menu shows a real capture of its own scene and then cross-fades to the live view.
 - **Input:** Enhanced Input, keyboard/mouse and gamepad. See [docs/CONTROLS.md](docs/CONTROLS.md).
@@ -43,6 +43,7 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
 ## Requirements
 
 - Windows 10/11, Unreal Engine **5.8**, Visual Studio 2022 Build Tools (MSVC 14.44.35211 or newer).
+- Only to rebuild the characters: Blender **5.2 LTS** (portable is fine; `Nexus.ps1 blender` looks in `..\Tools\blender-5.2.5-windows-x64` or the path in `NEXUS_BLENDER`). The game builds and runs without it.
 - Tuned for and tested on an Intel UHD 630 integrated GPU (Shader Model 5) with baked lighting. On this hardware Nanite, Lumen and Virtual Shadow Maps are not used ([ADR-003](docs/ARCHITECTURE_DECISIONS.md)).
 
 ## Build and run
@@ -66,6 +67,12 @@ python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scrip
 python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
 python -I Scripts\Art\make_planet.py .          # planet and star maps into SourceArt/Planet (committed; content imports them)
 python -I Scripts\Art\make_detail_textures.py . # tileable detail maps into SourceArt/Textures
+# Characters (ADR-028), in this order:
+.\Scripts\Build\Nexus.ps1 py export_mannequin.py editor       # mannequin + animations to FBX (Saved/BlenderExchange)
+.\Scripts\Build\Nexus.ps1 blender build_hero.py "export"      # also "preview front,threequarter,back,head" or "preview poses"
+.\Scripts\Build\Nexus.ps1 blender build_robot.py "export"
+.\Scripts\Build\Nexus.ps1 py import_characters.py             # Interchange import on SK_Mannequin + bone-by-bone check
+.\Scripts\Build\Nexus.ps1 py build_characters.py              # masks, materials by slot, LODs, data asset, menu still
 ```
 
 Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `L_ResearchDistrict` is the mission.
@@ -83,9 +90,9 @@ Open `Nexus.uproject` in UE 5.8 to edit. `L_MainMenu` is the game's start map; `
 | `Source/Nexus/UI` | HUD and menus (UMG built in C++) |
 | `Source/Nexus/Combat` | Combat interfaces and anim notifies (from the Epic template) |
 | `Source/Nexus/Dev`, `Tests` | Autopilot, showcase director, UI flow driver, gameplay QA, recorder, photo director, automation tests |
-| `Scripts/` | Editor Python (content/levels), audio synthesis, build commands, the icon and the trailer edit |
+| `Scripts/` | Editor Python (content/levels), Blender character builds (`Scripts/Blender`), audio synthesis, build commands, the icon and the trailer edit |
 | `docs/` | Design docs, architecture decisions, status, test plan, asset register, model briefs |
 
 ## Credits and licensing
 
-The UE5 mannequins, animations, the combat template code and its montages, the Niagara hit effect and the life bar widget come from Epic Games' UE 5.8 templates and are used under the Unreal Engine EULA. Everything else is original to this project: meshes, materials, audio, levels, UI and gameplay code. See [docs/ASSET_REGISTER.md](docs/ASSET_REGISTER.md).
+The UE5 mannequins, animations, the combat template code and its montages, the Niagara hit effect and the life bar widget come from Epic Games' UE 5.8 templates and are used under the Unreal Engine EULA. The hero's undersuit is the mannequin body under the project's own armour. Everything else is original to this project: meshes, materials, audio, levels, UI and gameplay code. See [docs/ASSET_REGISTER.md](docs/ASSET_REGISTER.md).
