@@ -6,7 +6,7 @@ A third-person sci-fi action game in **Unreal Engine 5.8**: a five-sector campai
 
 [![Gameplay trailer: the hero at the open gateway](trailer_poster.jpg)](NEXUS_Trailer.mp4)
 
-**[Gameplay trailer](NEXUS_Trailer.mp4)** (73 s, 1920×1080, 30 fps, 46 MB). Real gameplay from the running game: Unreal Engine rendered every frame during one playthrough by the project's autopilot, recorded at a fixed 30 fps game step. The soundtrack is the game's own music and sound effects, placed at the frames where they played.
+**[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 68 MB): all five sectors, from the main menu to the final screen. Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-11-29_campaign_trailer/README.md)). The soundtrack is the game's own music and sound effects, placed at the frames where they played.
 
 ## The slice
 
@@ -18,7 +18,7 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 | ![A power station on the mezzanine, the locked gateway behind](screenshots/04_Station_And_Locked_Gateway.jpg)<br>A power station on the mezzanine; the locked gateway behind | ![A drone firing its laser](screenshots/05_Drone_Laser.jpg)<br>A security drone fires its telegraphed laser | ![Melee against a drone](screenshots/06_Drone_Melee.jpg)<br>Fighting back: energy-gauntlet melee |
 | ![Fighting a combat robot](screenshots/07_Robot_Fight_HUD.jpg)<br>A combat robot as the grid comes back (HUD) | ![The open gateway](screenshots/08_Gateway_Open.jpg)<br>The gateway, open | ![Mission complete](screenshots/09_Mission_Complete.jpg)<br>The end screen |
 
-Stills 1, 2, 4, 5, 6 and 8 are photo-mode frames from a real playthrough: time frozen, the HUD hidden, a camera framed on the player and the subject, rendered at 1920×1080. Stills 3, 7 and 9 are frames of the trailer capture, with the game's HUD.
+Stills 1, 2, 4, 5, 6 and 8 are photo-mode frames from a real playthrough: time frozen, the HUD hidden, a camera framed on the player and the subject, rendered at 1920×1080. Stills 3, 7 and 9 are frames of the first trailer's capture capture, with the game's HUD.
 
 ## The campaign (2026-11-28)
 
@@ -31,7 +31,7 @@ The slice grew into five sectors played in order: **Research District**, **Found
 | ![Nexus Core: the last gateway](screenshots/campaign/16_Core_Gateway.jpg)<br>Nexus Core: the last gateway | ![Nexus Core: vista](screenshots/campaign/17_Core_Vista.jpg)<br>Nexus Core: the core and its decks | ![The hero: suit and helmet](screenshots/campaign/18_Hero_Suit_And_Helmet.jpg)<br>The hero: suit material and armour |
 | ![The helmet](screenshots/campaign/19_Hero_Helmet.jpg)<br>Helmet version 3 | ![The combat robot](screenshots/campaign/20_Robot.jpg)<br>The combat robot | |
 
-These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). The trailer and stills 1–9 above show the first sector before the campaign art pass.
+These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). Stills 1–9 above show the first sector before the campaign art pass; the trailer shows the current game.
 
 ## Features
 
@@ -69,7 +69,6 @@ The UE5 mannequins and their animations, the combat template code and montages, 
 
 - **Art fidelity:** the hero, robot and drone are procedural hard-surface assemblies on the UE5 mannequin, now with a textured suit, textured armour and a real helmet: consistent and much closer to finished, but not sculpted characters (the shoulder pads are still smooth shells). Production-quality characters need Blender or licensed models, both waiting for the owner's approval. The character design lock is still with the project owner.
 - **Sectors:** built from the slice's kit and new primitive props, not hand-modelled environments; the planet's clouds are generated noise rather than real weather systems.
-- **Trailer:** it shows the first sector before the campaign art pass.
 - **Hardware:** tuned for an integrated GPU, so reflections, lighting and frame rate are budgeted for it; on this PC the packaged game compiles its pipelines at each launch (about 7–13 s, covered by a still of the menu scene; on the first launch from a freshly extracted folder it ran to its 30 s limit). Later sectors then open in about 0.5 s.
 - **Not measured with players:** control feel and difficulty need a human playtest. The autopilot needs about 14 minutes for the whole campaign; a first-time player will take longer.
 - **Combat style:** energy-gauntlet melee instead of the concepts' sword, because no sword animation set is available.
