@@ -230,7 +230,8 @@ def end_card(fonts):
         # The owner's credit (2026-11-28). The footage itself was played by the project's autopilot, so the card makes no
         # claim about who played; the capture notes in the docs say how it was made.
         ("A game by Sude Karatas", fonts["small"], (W // 2, 600), "ms", (225, 234, 248)),
-        ("A third-person sci-fi action game  ·  Unreal Engine 5.8  ·  C++  ·  NavMesh AI  ·  procedural Geometry Script art", fonts["small"], (W // 2, 650), "ms", (170, 180, 195)),
+        # Since ADR-028 the hero and the robot are Blender meshes (built by scripts); the rest is Geometry Script
+        ("A third-person sci-fi action game  ·  Unreal Engine 5.8  ·  C++  ·  NavMesh AI  ·  scripted Blender and Geometry Script art", fonts["small"], (W // 2, 650), "ms", (170, 180, 195)),
         ("Gameplay captured in engine from the running game.", fonts["small"], (W // 2, 760), "ms", (130, 140, 155)),
     ])
     background = np.zeros((H, W, 3), dtype=np.float32)

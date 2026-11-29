@@ -1,6 +1,6 @@
 # Campaign trailer (2026-11-29)
 
-The capture behind the current portfolio trailer, [docs/portfolio/NEXUS_Trailer.mp4](../../../portfolio/NEXUS_Trailer.mp4) (101.8 s, 1920×1080, 30 fps, 68 MB). It replaces the first trailer (73 s, the district only, before the campaign and the character and planet passes; see [2026-11-27_gameplay](../2026-11-27_gameplay/README.md)).
+The capture behind the second portfolio trailer (101.8 s, 1920×1080, 30 fps, 68 MB), with the character pass 2 armour. The same afternoon it was replaced by a re-record with the Blender-built characters ([2026-11-29_blender_trailer](../2026-11-29_blender_trailer/README.md)); this folder keeps its record. It had replaced the first trailer (73 s, the district only, before the campaign and the character and planet passes; see [2026-11-27_gameplay](../2026-11-27_gameplay/README.md)).
 
 | File | Shows |
 |---|---|

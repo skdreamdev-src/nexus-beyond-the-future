@@ -6,7 +6,7 @@ A third-person sci-fi action game in **Unreal Engine 5.8**: a five-sector campai
 
 [![Gameplay trailer: the hero at the open gateway](trailer_poster.jpg)](NEXUS_Trailer.mp4)
 
-**[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 68 MB): all five sectors, from the main menu to the final screen. Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-11-29_campaign_trailer/README.md)). The soundtrack is the game's own music and sound effects, placed at the frames where they played.
+**[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 67 MB): all five sectors with the Blender-built hero and combat robot, from the main menu to the final screen. Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-11-29_blender_trailer/README.md)). The soundtrack is the game's own music and sound effects, placed at the frames where they played.
 
 ## The slice
 
@@ -18,7 +18,7 @@ You arrive in an abandoned research district whose power grid has failed. A secu
 | ![A power station on the mezzanine, the locked gateway behind](screenshots/04_Station_And_Locked_Gateway.jpg)<br>A power station on the mezzanine; the locked gateway behind | ![A drone firing its laser](screenshots/05_Drone_Laser.jpg)<br>A security drone fires its telegraphed laser | ![Melee against a drone](screenshots/06_Drone_Melee.jpg)<br>Fighting back: energy-gauntlet melee |
 | ![Fighting a combat robot](screenshots/07_Robot_Fight_HUD.jpg)<br>A combat robot as the grid comes back (HUD) | ![The open gateway](screenshots/08_Gateway_Open.jpg)<br>The gateway, open | ![Mission complete](screenshots/09_Mission_Complete.jpg)<br>The end screen |
 
-Stills 1, 2, 4, 5, 6 and 8 are photo-mode frames from a real playthrough: time frozen, the HUD hidden, a camera framed on the player and the subject, rendered at 1920×1080. Stills 3, 7 and 9 are frames of the first trailer's capture capture, with the game's HUD.
+Stills 1, 2, 4, 5, 6 and 8 are photo-mode frames from a real playthrough: time frozen, the HUD hidden, a camera framed on the player and the subject, rendered at 1920×1080. Stills 3, 7 and 9 are frames of the first trailer's capture, with the game's HUD.
 
 ## The campaign (2026-11-28)
 
@@ -31,7 +31,7 @@ The slice grew into five sectors played in order: **Research District**, **Found
 | ![Nexus Core: the last gateway](screenshots/campaign/16_Core_Gateway.jpg)<br>Nexus Core: the last gateway | ![Nexus Core: vista](screenshots/campaign/17_Core_Vista.jpg)<br>Nexus Core: the core and its decks | ![The hero: suit and helmet](screenshots/campaign/18_Hero_Suit_And_Helmet.jpg)<br>The hero: suit material and armour |
 | ![The helmet](screenshots/campaign/19_Hero_Helmet.jpg)<br>Helmet version 3 | ![The combat robot](screenshots/campaign/20_Robot.jpg)<br>The combat robot | |
 
-These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). Stills 1–9 above show the first sector before the campaign art pass. The trailer shows the five-sector campaign, recorded the morning before the Blender characters (it still has the earlier armour).
+These are in-engine renders from the sectors' review cameras (1600×900, Production lighting). Stills 1–9 above show the first sector before the campaign art pass. The trailer shows the five-sector campaign; it was re-recorded after the Blender characters went in, so it shows them.
 
 ## The characters in Blender (2026-11-29)
 

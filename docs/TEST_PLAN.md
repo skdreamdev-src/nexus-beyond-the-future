@@ -103,6 +103,16 @@ The hero and the combat robot modelled in Blender and skinned to the UE5 mannequ
 | UI flow, Shipping | gameplay **31/31** (UI flow 7/7), menus **67/67**; no desktop input in either run |
 | Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-29_blender.zip` (not in git): 363.6 MiB, 31 files, zip test OK, debug symbols left out; sha256 f9b3c369f905dba30cccc59d9b96d6cf25d1ff2f6642686ad57e35af1eed2eb6. Extracted to a new folder and launched with the campaign autopilot: **PASS 5/5**, 16/16 stations, 948 s; FPS 23.58 / 28.64 / 27.16 / 26.46 / 27.96. First launch from the fresh folder: the menu warm-up ran to its 30 s limit (as with every earlier zip), the district then took 14.5 s, every later sector 0.5 s. The morning's `2026-11-29` zip is kept (older build, earlier armour) |
 
+### Trailer re-record (2026-11-29, with the Blender characters)
+
+The portfolio trailer recorded again from a new campaign playthrough, so that it shows the Blender-built hero and robot ([captures/2026-11-29_blender_trailer](art/captures/2026-11-29_blender_trailer/README.md)).
+
+| Suite | Result |
+|---|---|
+| Campaign capture (`record` with `-NexusAutopilotCampaign`) | **PASS** 5/5 sectors, 16/16 stations, mission time 830.4 s. 26,972 of 26,972 frames at 1920×1080, none skipped; 899.1 s of game time recorded in 1,700.7 s; no errors in the log |
+| Cut | The morning's 21 beats re-timed from the game events they show (sector loads, the first drone alert, station activations, the ending sting): shifts of 0 to −9.2 s. In a side-by-side sheet, 20 beats showed the same moments as before. In this run the last Nexus Core robot never spotted the hero, so `core_robot` gave way to a Cryo Archive fight (`cryo_robot`). Cut: `Scripts/Video/trailer_cut_blender.json` |
+| Trailer | 101.8 s, 3,054 frames, 1920×1080, 30 fps, H.264 with stereo AAC, 67 MB; audio mean −16.1 dB, peak −0.3 dB (previous trailer −16.4 / −0.6 dB). Contact sheet checked beat by beat. The closing card now reads "scripted Blender and Geometry Script art" (was "procedural Geometry Script art") |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |

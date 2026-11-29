@@ -1,0 +1,22 @@
+hand-picked cut; 21 beats, 101.8 s in all
+    0.40 s  menu                         frames 9-108 (3.3 s)  
+    3.53 s  district_arrival             frames 132-282 (5.0 s)  Five sectors. One dead power network.
+    8.37 s  district_drone               frames 1122-1272 (5.0 s)  The security system is still awake
+   13.20 s  foundry_card                 frames 2997-3069 (2.4 s)  
+   15.43 s  foundry_arrival              frames 3075-3195 (4.0 s)  
+   19.27 s  foundry_gantry               frames 4968-5118 (5.0 s)  
+   24.10 s  foundry_drone                frames 5238-5373 (4.5 s)  
+   28.43 s  skybridge_card               frames 8022-8094 (2.4 s)  
+   30.67 s  skybridge_span               frames 8760-8970 (7.0 s)  Restore every station
+   37.50 s  skybridge_robot              frames 11535-11655 (4.0 s)  
+   41.33 s  cryo_card                    frames 12981-13053 (2.4 s)  
+   43.57 s  cryo_hall                    frames 13875-14055 (6.0 s)  
+   49.40 s  cryo_station                 frames 15045-15165 (4.0 s)  
+   53.23 s  cryo_robot                   frames 16539-16659 (4.0 s)  
+   57.07 s  cryo_gateway                 frames 19758-19908 (5.0 s)  
+   61.90 s  core_card                    frames 20697-20769 (2.4 s)  
+   64.13 s  core_arrival                 frames 20778-20898 (4.0 s)  
+   67.97 s  core_station                 frames 21438-21588 (5.0 s)  
+   72.80 s  core_gateway                 frames 24558-24768 (7.0 s)  Open the last gateway
+   79.63 s  finale                       frames 26364-26724 (12.0 s)  
+   91.47 s  endscreen                    frames 26799-26964 (5.5 s)  

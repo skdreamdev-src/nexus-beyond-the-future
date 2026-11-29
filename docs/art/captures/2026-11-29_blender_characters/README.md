@@ -24,4 +24,6 @@ The hero and the combat robot, version 3: modelled in Blender by `Scripts/Blende
 | Baked masks (2048²) | `T_Hero_Suit_M`, `T_Hero_Armor_M` | `T_Robot_M` |
 | Skeleton check | 89 of 89 bones match `SKM_Manny_Simple` within 0.0002 cm and 0.0003° | same |
 
+The trailer was re-recorded with both characters: [2026-11-29_blender_trailer](../2026-11-29_blender_trailer/README.md).
+
 Rebuild: see the "Characters" commands in the [README](../../../../README.md#build-and-run).

@@ -62,7 +62,7 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
 .\Scripts\Build\Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"  # menu still for the warm-up backdrop
 .\Scripts\Build\Nexus.ps1 gameplaytest    # live gameplay checks in the district (also: gameplaytest visual; package-test gameplay)
 .\Scripts\Build\Nexus.ps1 record <folder> # every frame of an autopilot playthrough at a fixed 30 fps step, with camera and sound logs
-python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut.json  # cut the trailer
+python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut_blender.json  # cut the trailer (beat times belong to one capture)
 .\Scripts\Build\Nexus.ps1 photos          # photo-mode stills at story moments of an autopilot playthrough
 python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
 python -I Scripts\Art\make_planet.py .          # planet and star maps into SourceArt/Planet (committed; content imports them)
