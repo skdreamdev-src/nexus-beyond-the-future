@@ -78,7 +78,8 @@ void ANexusCombatRobot::BeginPlay()
 		// Place the eye light just in front of the slit (bone-space axes differ from the actor's forward)
 		if (EyePiece && EyeLight)
 		{
-			EyeLight->SetWorldLocation(EyePiece->GetComponentLocation() + GetActorForwardVector() * 35.0f);
+			// 60 cm out (was 35): at 35 cm the light washed the white head block pink (character pass 2, ADR-026)
+			EyeLight->SetWorldLocation(EyePiece->GetComponentLocation() + GetActorForwardVector() * 60.0f);
 		}
 		if (!AlertSound)
 		{
@@ -99,7 +100,7 @@ void ANexusCombatRobot::ApplyStateColor(const FLinearColor& Color, float Intensi
 	if (EyeLight)
 	{
 		EyeLight->SetLightColor(Color);
-		EyeLight->SetIntensity(Intensity * 0.4f);   // the white head shell sits right next to the light
+		EyeLight->SetIntensity(Intensity * 0.25f);  // the white head shell sits right next to the light
 	}
 }
 

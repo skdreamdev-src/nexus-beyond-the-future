@@ -110,7 +110,7 @@ void UNexusMainMenuWidget::Build()
 
 	// Footer
 	Place(Root, Text(WidgetTree,
-		LOCTEXT("Footer", "Restore the power stations. Evade the security network. Open the gateways, sector by sector.\nUnreal Engine 5.8"),
+		LOCTEXT("Footer", "Restore the power stations. Evade the security network. Open the gateways, sector by sector.\nA game by Sude Karatas  |  Unreal Engine 5.8"),
 		13, Color::TextDim, TEXT("Regular")), FAnchors(0.0f, 1.0f), FVector2D(0.0f, 1.0f), FVector2D(110, -40));
 }
 

@@ -878,22 +878,24 @@ float3 nl = normalize(NL * sc);
 float3 w = pow(abs(nl), 4.0);
 w /= max(w.x + w.y + w.z, 1e-4);
 """
-    color_code = tri + r"""
-float4 mx = DetailMasks.Sample(DetailMasksSampler, p.zy);
-float4 my = DetailMasks.Sample(DetailMasksSampler, p.xz);
-float4 mz = DetailMasks.Sample(DetailMasksSampler, p.xy);
-float4 mk = mx * w.x + my * w.y + mz * w.z;
+    # The triplanar mask lookup runs once (ArmorMasks) and feeds colour, roughness and metallic; three separate
+    # lookups cost 9 texture samples per pixel (performance follow-up, 2026-11-29)
+    mask_code = tri + r"""
+return DetailMasks.Sample(DetailMasksSampler, p.zy) * w.x + DetailMasks.Sample(DetailMasksSampler, p.xz) * w.y + DetailMasks.Sample(DetailMasksSampler, p.xy) * w.z;
+"""
+    color_code = r"""
+float4 mk = MK;
 float3 c = Base * (0.86 + 0.28 * mk.r) * (1.0 - 0.45 * mk.b);
 float bare = saturate(mk.g * 1.6 * Wear);
 float3 metalBare = float3(0.55, 0.57, 0.6);
 return lerp(c, metalBare, bare);
 """
-    rough_code = tri + r"""
-float4 mk = DetailMasks.Sample(DetailMasksSampler, p.zy) * w.x + DetailMasks.Sample(DetailMasksSampler, p.xz) * w.y + DetailMasks.Sample(DetailMasksSampler, p.xy) * w.z;
+    rough_code = r"""
+float4 mk = MK;
 return saturate(Rough + (mk.r - 0.5) * 0.25 + mk.b * 0.2 - mk.g * Wear * 0.15);
 """
-    metal_code = tri + r"""
-float4 mk = DetailMasks.Sample(DetailMasksSampler, p.zy) * w.x + DetailMasks.Sample(DetailMasksSampler, p.xz) * w.y + DetailMasks.Sample(DetailMasksSampler, p.xy) * w.z;
+    metal_code = r"""
+float4 mk = MK;
 return saturate(Metal + mk.g * Wear * 0.8);
 """
     normal_code = tri + r"""
@@ -921,12 +923,17 @@ return RimColor * pow(1.0 - saturate(dot(normalize(NW), normalize(V))), 3.5) * R
         link(psize, node, "PanelSize")
         for nm, src in extra:
             link(src, node, nm)
-    c_node = custom(mat, color_code, common + ["DetailMasks", "Base", "Wear"], F3, -600, 0, "ArmorColor")
-    wire(c_node, (("DetailMasks", msk), ("Base", base), ("Wear", wear)))
-    r_node = custom(mat, rough_code, common + ["DetailMasks", "Rough", "Wear"], F1, -600, 250, "ArmorRoughness")
-    wire(r_node, (("DetailMasks", msk), ("Rough", rough), ("Wear", wear)))
-    m_node = custom(mat, metal_code, common + ["DetailMasks", "Metal", "Wear"], F1, -600, 450, "ArmorMetallic")
-    wire(m_node, (("DetailMasks", msk), ("Metal", metal), ("Wear", wear)))
+    mk_node = custom(mat, mask_code, common + ["DetailMasks"], unreal.CustomMaterialOutputType.CMOT_FLOAT4, -900, 0, "ArmorMasks")
+    wire(mk_node, (("DetailMasks", msk),))
+    c_node = custom(mat, color_code, ["MK", "Base", "Wear"], F3, -600, 0, "ArmorColor")
+    for nm, src in (("MK", mk_node), ("Base", base), ("Wear", wear)):
+        link(src, c_node, nm)
+    r_node = custom(mat, rough_code, ["MK", "Rough", "Wear"], F1, -600, 250, "ArmorRoughness")
+    for nm, src in (("MK", mk_node), ("Rough", rough), ("Wear", wear)):
+        link(src, r_node, nm)
+    m_node = custom(mat, metal_code, ["MK", "Metal", "Wear"], F1, -600, 450, "ArmorMetallic")
+    for nm, src in (("MK", mk_node), ("Metal", metal), ("Wear", wear)):
+        link(src, m_node, nm)
     n_node = custom(mat, normal_code, common + ["PanelNormal", "BrushedNormal", "Brushed", "Strength"], F3, -600, 650, "ArmorNormal")
     wire(n_node, (("PanelNormal", pan), ("BrushedNormal", brs), ("Brushed", bmix), ("Strength", nstr)))
     e_node = custom(mat, rim_code, ["NW", "V", "RimColor", "RimStrength"], F3, -600, 900, "ArmorRim")
@@ -2088,6 +2095,7 @@ def build_gameplay_meshes(m):
     add(fin, part_wedge(100, 100, 100, 0), (0, 0, -50))
     mesh["armor_fin"] = save_mesh(fin, ar + "SM_Armor_Fin", [m["hero_armor"]], 0, "none")
     mesh["hero_helmet"] = build_hero_helmet(m)
+    mesh.update(build_armor_parts(m))
     return mesh
 
 
@@ -2269,6 +2277,43 @@ def build_hero_helmet(m):
     return save_mesh(h, ROOT + "/Characters/Armor/SM_Hero_Helmet", [m["hero_armor_dark"], m["hero_armor"], visor, m["energy_cyan"]], 0, "none")
 
 
+def build_armor_parts(m):
+    """Character pass 2 (ADR-026): real-size shoulder pads and breastplates instead of stretched unit ellipsoids.
+
+    Pauldron, in the limb frame of FNexusAttachedPiece (origin at the upper-arm midpoint, X along the arm toward the
+    elbow, Z toward the actor's front, +Y outward on the right arm; the left arm mirrors it with Y scale -1): a domed
+    cap over the shoulder and three overlapping lames down the upper arm, revolved about the arm's own axis over the
+    outer side, with a trim strip on the lowest lame. Slots: 0 main plate, 1 second-tone lame, 2 trim.
+
+    Breastplate, in the spine_05 bone frame (X forward, Z up): a plate revolved about the spine over the front, with a
+    sculpted side profile (rising from the waist, fullest at the chest, rolling back under the collar). Slot 0 only.
+    Each part is saved twice, once per character palette, because a piece's material override would paint every slot."""
+    out = {}
+    arm_rot = (pitch_to(0.0, -1.0), 0, 0)       # turns the revolve axis (local Z) onto the limb axis (X)
+    pa = dm()
+    # Revolve angle 0 lies along local X, which arm_rot turns toward the actor's back; 90 = outward (+Y)
+    add(pa, revolve_band([(0.3, -20.6), (5.8, -19.7), (9.4, -17.0), (11.2, -12.5), (10.2, -12.5), (8.5, -16.3),
+                          (5.3, -18.8), (0.3, -19.6)], 200, 90, 0), rot=arm_rot)
+    add(pa, revolve_band([(10.3, -12.8), (11.3, -12.8), (11.6, -6.5), (10.5, -6.5)], 190, 90, 0), rot=arm_rot)
+    add(pa, revolve_band([(10.6, -7.2), (11.8, -7.2), (12.0, -1.5), (10.9, -1.5)], 184, 90, 1), rot=arm_rot)
+    add(pa, revolve_band([(10.8, -2.2), (12.0, -2.2), (12.2, 3.0), (11.0, 3.0)], 178, 90, 0), rot=arm_rot)
+    add(pa, revolve_band([(12.05, 1.6), (12.45, 1.6), (12.45, 2.5), (12.05, 2.5)], 150, 90, 2), rot=arm_rot)
+    ar = ROOT + "/Characters/Armor/"
+    out["pauldron_hero"] = save_mesh(pa, ar + "SM_Pauldron_Hero", [m["hero_armor"], m["hero_armor_dark"], m["energy_cyan"]], 0, "none")
+    out["pauldron_robot"] = save_mesh(pa, ar + "SM_Pauldron_Robot", [m["robot_shell"], m["robot_frame"], m["red_paint"]], 0, "none")
+
+    bp = dm()
+    add(bp, revolve_band([(12.0, -11.0), (13.0, -11.5), (15.4, -8.0), (16.2, -3.0), (15.6, 2.0), (13.6, 5.5),
+                          (12.6, 5.0), (14.4, 2.0), (15.0, -3.0), (14.3, -8.0)], 140, 0, 0, steps=48))
+    # A raised keel down the centre and two pectoral ridges, so the plate catches light like formed metal
+    add(bp, part_box(2.2, 2.4, 13.0, 0, 0.6), (16.4, 0, -2.5))
+    for sy in (-1, 1):
+        add(bp, part_box(1.6, 9.0, 1.4, 0, 0.4), (14.7, sy * 6.2, 1.6), (0, sy * 23, 0))
+    out["breastplate_hero"] = save_mesh(bp, ar + "SM_Breastplate_Hero", [m["hero_armor"]], 0, "none")
+    out["breastplate_robot"] = save_mesh(bp, ar + "SM_Breastplate_Robot", [m["robot_shell"]], 0, "none")
+    return out
+
+
 def hero_armor(mesh, m):
     """Hero armor v2 (spec CH-01). Frames (see FNexusAttachedPiece / NexusVisuals::AttachPieces):
     - no align bone: origin at the bone, X = actor forward, Z = up
@@ -2285,8 +2330,7 @@ def hero_armor(mesh, m):
         piece(tube, "neck_01", (1.5, 0, 0), (0.07, 0.18, 0.17), D, rot=(90, 0, 0)),
 
         # Segmented chest (upper on spine_05, lower on spine_04), sternum core and two seams to the abdomen
-        piece(shell, "spine_05", (13.5, 0, -3), (0.055, 0.34, 0.17), A),
-        piece(plate, "spine_05", (15.8, 0, -4), (0.035, 0.045, 0.16), A),
+        piece(mesh["breastplate_hero"], "spine_05", (0, 0, 0), (1, 1, 1), None),
         piece(shell, "spine_05", (17.6, 0, -6), (0.02, 0.07, 0.07), E),
         piece(shell, "spine_04", (13, 0, 7), (0.06, 0.27, 0.085), A),
         piece(plate, "spine_04", (16.2, -4.5, 4), (0.008, 0.006, 0.12), E),
@@ -2309,10 +2353,8 @@ def hero_armor(mesh, m):
     for s in ("l", "r"):
         o = -1.0 if s == "l" else 1.0   # outward side in the limb frame (Y = Z x X): -Y on the left arm, +Y on the right
         out += [
-            # Three stacked pauldron plates (silver, silver, navy) on the outer shoulder; the top one rises above it
-            piece(shell, "upperarm_" + s, (-15.5, o * 6.5, 0), (0.16, 0.05, 0.22), A, "lowerarm_" + s),
-            piece(shell, "upperarm_" + s, (-8, o * 7.0, 0), (0.13, 0.045, 0.19), A, "lowerarm_" + s),
-            piece(shell, "upperarm_" + s, (-3, o * 7.0, 0), (0.11, 0.04, 0.16), D, "lowerarm_" + s),
+            # Pauldron v3 (ADR-026): domed cap and three lames (silver, silver, navy) with an azure trim; mirrored left
+            piece(mesh["pauldron_hero"], "upperarm_" + s, (0, 0, 0), (1, o, 1), None, "lowerarm_" + s),
             piece(plate, "upperarm_" + s, (4, 0, 0), (1.0, 0.085, 0.085), D, "lowerarm_" + s, 0.4),
             # Gauntlet: silver sleeve, azure top strip, elbow cap, navy hand plate
             piece(tube, "lowerarm_" + s, (2, 0, 0), (1.0, 0.11, 0.11), A, "hand_" + s, 0.85),
@@ -2345,8 +2387,7 @@ def robot_armor(mesh, m):
         piece(shell, "head", (2.5, 12.7, 10.5), (0.08, 0.05, 0.09), F),
         piece(plate, "head", (17.8, 0, 12), (0.02, 0.17, 0.016), R),
         # Two-layer chest with a ringed red core; back plate
-        piece(shell, "spine_05", (11, 0, -5), (0.16, 0.44, 0.24), W),
-        piece(plate, "spine_05", (16, 0, 3), (0.08, 0.38, 0.10), W),
+        piece(mesh["breastplate_robot"], "spine_05", (0, 0, -1), (1.05, 1.25, 1.2), None),
         piece(shell, "spine_05", (18.5, 0, -6), (0.03, 0.14, 0.14), F),
         piece(shell, "spine_05", (19.6, 0, -6), (0.035, 0.10, 0.10), R),
         piece(plate, "spine_04", (-12, 0, 6), (0.10, 0.36, 0.34), F),
@@ -2358,11 +2399,8 @@ def robot_armor(mesh, m):
     for s in ("l", "r"):
         o = -1.0 if s == "l" else 1.0   # outward side in the limb frame
         out += [
-            # Massive layered shoulder guards: graphite base, two white outer plates, red paint stripe on top
-            piece(shell, "upperarm_" + s, (-9, o * 4, 0), (0.20, 0.12, 0.25), F, "lowerarm_" + s),
-            piece(shell, "upperarm_" + s, (-14.5, o * 8.5, 0), (0.18, 0.07, 0.27), W, "lowerarm_" + s),
-            piece(shell, "upperarm_" + s, (-6, o * 9.5, 0), (0.15, 0.06, 0.24), W, "lowerarm_" + s),
-            piece(plate, "upperarm_" + s, (-17.5, o * 11.8, 0), (0.025, 0.012, 0.20), P, "lowerarm_" + s),
+            # Pauldron v3 (ADR-026) in the robot palette (white plates, graphite lame, red paint trim), enlarged
+            piece(mesh["pauldron_robot"], "upperarm_" + s, (0, 0, 0), (1.15, 1.25 * o, 1.25), None, "lowerarm_" + s),
             piece(tube, "upperarm_" + s, (3, 0, 0), (1.0, 0.09, 0.09), F, "lowerarm_" + s, 0.5),
             # Forearm armor, elbow joint
             piece(plate, "lowerarm_" + s, (2, 0, 0), (1.0, 0.12, 0.13), W, "hand_" + s, 0.8),

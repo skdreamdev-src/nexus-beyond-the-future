@@ -297,7 +297,8 @@ def mix_audio(timeline, total_frames, frames, sounds, loops, audio_dir):
                 return (out_a + frame - src_a) / FPS * SR
         return None
 
-    # Music bed (the game's menu music) under the whole trailer, and the district ambience under the district beats
+    # Music bed (the game's menu music) under the whole trailer, and the district ambience under every gameplay beat (every
+    # sector's game mode plays the same ambient loop; campaign captures span several maps, ADR-024)
     music = wav("SW_Music_Menu_Loop")
     length = int(total_frames / FPS * SR)
     if music is not None:
@@ -312,7 +313,8 @@ def mix_audio(timeline, total_frames, frames, sounds, loops, audio_dir):
         out[:, 1] += reps * env
     ambience = wav("SW_Amb_District_Loop")
     for src_a, src_b, out_a in timeline:
-        if ambience is None or not frames.get(src_a, {}).get("map", "").endswith(DISTRICT_MAP):
+        source_map = frames.get(src_a, {}).get("map", "")
+        if ambience is None or not source_map or source_map.endswith(MENU_MAP):
             continue
         n = int((src_b - src_a + 1) / FPS * SR)
         offset = int(src_a / FPS * SR) % len(ambience)
