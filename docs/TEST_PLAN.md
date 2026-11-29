@@ -69,6 +69,21 @@ The five-sector campaign, the generated planet and sky, and the character pass, 
 | Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-28.zip` (not in git) | **PASS:** 356.5 MiB, 31 files, zip test OK, the 223 MiB debug-symbol file left out; sha256 7d967fa65c8d1f60452cb6c45b5eedd6f930ed6c248146af4efa31ec17991042. Extracted to a new folder and launched with the campaign autopilot: 5/5 sectors, 16/16 stations, 894 s; FPS District 23.27, Foundry Yards 28.14, Skybridge Transit 26.16, Cryo Archive 25.94, Nexus Core 27.59. On this first launch from a fresh folder the menu warm-up ran to its 30 s limit with the backdrop shown, as with the previous zip; the district then took 8.8 s, every later sector 0.5 s |
 | GPU probe (district cameras) | `Nexus.ps1 perfprobe` | Average 38.00 ms over 7 views (before: 36.25 ms). The sky, planet and city floor group costs 1.14 ms (before 0.96 ms). The probe has no group for the characters and props, so the rest of the +1.75 ms is not broken down; the new character and prop materials are the main change in view |
 
+### Character pass 2 build (2026-11-29)
+
+Real-size pauldrons and breastplates, the robot eye-light fix, the armour material's single mask lookup, the main-menu credit and the re-captured menu backdrop (ADR-026 pass 2).
+
+| Suite | Result |
+|---|---|
+| Compile; tests | 0 errors, 0 warnings; **7/7** |
+| Headless autopilot (district) | **PASS**, mission 83.3 s |
+| UI flow: menus (editor) | **PASS 67/67** on the re-run. The first run failed at step 65 of 67 (the pause menu's CONTROLS click did not open the list within 8 s); it did not repeat. With the earlier one-off at step 16 in Shipping, this points to a timing weakness in the driver's clicks right after a page change (listed in the improvement backlog) |
+| Campaign capture for the trailer | `record` with `-NexusAutopilotCampaign`: **PASS** 5/5 sectors, 16/16 stations, 27,247 frames, 908 s of game time |
+| Packaged build | Shipping, 755 packages (748 cooked, 7 skipped by platform), **0 errors, 0 warnings** |
+| Campaign, packaged Shipping | **PASS 5/5**, 16/16 stations, 919 s. FPS: District 22.70, Foundry Yards 27.87, Skybridge Transit 26.52, Cryo Archive 25.52, Nexus Core 27.42 (previous build: 20.54 / 26.35 / 25.25 / 24.60 / 25.88). Runs on this PC vary by about ±1 FPS, so the gain is not attributed to one change |
+| UI flow, Shipping | menus **67/67**, replay **21/21**, gameplay **31/31** (UI flow 7/7); no desktop input in any run |
+| Player zip | `Packaged/NEXUS_Win64_Shipping_2026-11-29.zip` (not in git): 356.5 MiB, 31 files, zip test OK, debug symbols left out; sha256 147fc15536675a41b70044a4a74ba69ba856b46554c083fac71355b856c0fd64. Extracted to a new folder and launched with the campaign autopilot: **PASS 5/5**, 16/16 stations, 828 s; FPS 22.68 / 27.16 / 26.14 / 25.70 / 27.98. First launch from the fresh folder: the menu warm-up ran to its 30 s limit (as with both earlier zips), the district then took 11.8 s, every later sector 0.5 s |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |
