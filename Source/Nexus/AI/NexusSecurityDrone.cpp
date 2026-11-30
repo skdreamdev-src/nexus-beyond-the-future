@@ -154,9 +154,21 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 	HoverRoot->SetRelativeLocation(FVector(0.0f, 0.0f, HoverHeight + FMath::Sin(BobPhase) * BobAmplitude));
 	HoverRoot->SetRelativeRotation(FMath::RInterpTo(HoverRoot->GetRelativeRotation(), FRotator(Pitch, 0.0f, Roll), DeltaSeconds, 4.0f));
 
+	// Rotors spin about their own axis and tilt into acceleration (cosmetic, on top of the body lean):
+	// they swing forward when the drone sets off and back when it brakes, then settle level again.
 	const float RotorSpeed = 900.0f + Velocity.Size() * 2.0f;
-	RotorLeft->AddLocalRotation(FRotator(0.0f, RotorSpeed * DeltaSeconds, 0.0f));
-	RotorRight->AddLocalRotation(FRotator(0.0f, -RotorSpeed * DeltaSeconds, 0.0f));
+	RotorSpinAngle = FMath::Fmod(RotorSpinAngle + RotorSpeed * DeltaSeconds, 360.0f);
+	if (DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		const FVector LocalAccel = (LocalVel - LastLocalVelocity) / DeltaSeconds;
+		const FRotator TargetTilt(FMath::Clamp(-LocalAccel.X / 40.0f, -16.0f, 16.0f), 0.0f,
+		                          FMath::Clamp(LocalAccel.Y / 40.0f, -12.0f, 12.0f));
+		RotorTilt = FMath::RInterpTo(RotorTilt, TargetTilt, DeltaSeconds, 5.0f);
+	}
+	LastLocalVelocity = LocalVel;
+	const FQuat TiltQuat = RotorTilt.Quaternion();
+	RotorLeft->SetRelativeRotation(TiltQuat * FQuat(FVector::UpVector, FMath::DegreesToRadians(RotorSpinAngle)));
+	RotorRight->SetRelativeRotation(TiltQuat * FQuat(FVector::UpVector, FMath::DegreesToRadians(-RotorSpinAngle)));
 
 	// Laser charge / lock / fire
 	if (bCharging)

@@ -77,6 +77,11 @@ private:
 	float BobPhase = 0.0f;
 	float DeathFallElapsed = -1.0f;
 
+	// Cosmetic rotor tilt: the rotors swing into acceleration on top of the body lean
+	float RotorSpinAngle = 0.0f;
+	FVector LastLocalVelocity = FVector::ZeroVector;
+	FRotator RotorTilt = FRotator::ZeroRotator;
+
 	// Laser state
 	bool bCharging = false;
 	float ChargeElapsed = 0.0f;
