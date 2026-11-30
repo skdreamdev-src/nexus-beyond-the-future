@@ -1,11 +1,14 @@
-"""Export this project's Claude Code sessions into ClaudeSessions/ (owner's request 2026-11-30, ADR-029).
+"""Export this project's Claude Code sessions into the private sessions repository (owner's request 2026-11-30, ADR-029).
+
+The export goes to NexusClaudeSessions/ next to this repository: a git repository of its own, pushed to the private
+GitHub repository nexus-claude-sessions. This (public) repository never holds the sessions.
 
 Claude Code keeps each session as JSON lines under ~/.claude/projects/<folder key>/, where the key is the working
 folder with every character other than a letter or digit replaced by "-". Two keys belong to NEXUS: the VS Code
 workspace (the folder above this repository) and the repository itself (the headless daily-improvement sessions).
 
 What the export changes, and nothing else:
-- Images (PNG, JPEG, GIF, WebP) and PDFs held as base64 are written once to ClaudeSessions/blobs/<sha256>.<ext>
+- Images (PNG, JPEG, GIF, WebP) and PDFs held as base64 are written once to blobs/<sha256>.<ext>
   (stored through Git LFS) and replaced in the text by "@blob:<sha256>.<ext>". restore_claude_session.py puts
   them back, byte for byte. Other base64 (thinking-block signatures) stays in the text.
 - Email addresses (other than noreply and example addresses) and anything shaped like an access token or private
@@ -14,7 +17,7 @@ What the export changes, and nothing else:
   end, so finished parts never change again and each push carries only new text.
 Sources that Claude Code later deletes (it cleans up old transcripts) stay in the export.
 
-Usage:  python -I Scripts/Build/export_claude_sessions.py [--out ClaudeSessions] [--state Saved/ClaudeSessionSync/state.json]
+Usage:  python -I Scripts/Build/export_claude_sessions.py [--out ../NexusClaudeSessions] [--state Saved/ClaudeSessionSync/state.json]
 Exit codes: 0 done, 1 error, 3 a token pattern survived in an output (that output is removed; do not commit).
 Standard library only.
 """
@@ -157,7 +160,7 @@ class Exporter:
 def main():
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(repo, "ClaudeSessions"))
+    ap.add_argument("--out", default=os.path.join(os.path.dirname(repo), "NexusClaudeSessions"))
     ap.add_argument("--state", default=os.path.join(repo, "Saved", "ClaudeSessionSync", "state.json"))
     ap.add_argument("--projects", default=os.path.join(os.path.expanduser("~"), ".claude", "projects"))
     args = ap.parse_args()

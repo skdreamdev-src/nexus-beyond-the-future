@@ -1,9 +1,9 @@
-"""Rebuild one Claude Code session file from the export in ClaudeSessions/ (ADR-029).
+"""Rebuild one Claude Code session file from the export in the private sessions repository (ADR-029).
 
 Joins the parts (<name>.part001.jsonl, part002, ...) in order and puts every "@blob:<sha256>.<ext>" back as the
 original base64 text, so the result matches the session Claude Code wrote, apart from the redactions.
 
-Usage:  python -I Scripts/Build/restore_claude_session.py ClaudeSessions/workspace/<session>.jsonl <out.jsonl>
+Usage:  python -I Scripts/Build/restore_claude_session.py ../NexusClaudeSessions/workspace/<session>.jsonl <out.jsonl>
         (pass the name without .partNNN; a single-file export works the same way)
 Standard library only.
 """
@@ -23,7 +23,7 @@ def main():
     src, out = sys.argv[1], sys.argv[2]
     stem, ext = os.path.splitext(src)
     parts = sorted(glob.glob(glob.escape(stem) + ".part[0-9][0-9][0-9]" + ext)) or [src]
-    # The blobs folder sits at the top of the export (ClaudeSessions/blobs): look upwards from the session file
+    # The blobs folder sits at the top of the export: look upwards from the session file
     d = os.path.dirname(os.path.abspath(src))
     while not os.path.isdir(os.path.join(d, "blobs")):
         if os.path.dirname(d) == d:
