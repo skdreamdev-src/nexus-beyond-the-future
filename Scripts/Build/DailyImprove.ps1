@@ -60,6 +60,8 @@ $outFile = Join-Path $env:TEMP ("nexus_daily_out_" + $PID + ".txt")
 # The prompt goes in on standard input: no quoting of a long multi-line text on the command line
 $argList = @("-p", "--permission-mode", "acceptEdits", "--allowedTools", "`"$allowed`"", "--disallowedTools") + ($denied | ForEach-Object { "`"$_`"" })
 $sw = [Diagnostics.Stopwatch]::StartNew()
+# The headless session must not trigger the per-reply GitHub sync (SyncHook.ps1): its work is verified first
+$env:NEXUS_NO_AUTOSYNC = "1"
 $p = Start-Process -FilePath $claude -ArgumentList $argList -WorkingDirectory $Project -NoNewWindow -PassThru -RedirectStandardInput $promptFile -RedirectStandardOutput $outFile
 if (-not $p.WaitForExit($Minutes * 60 * 1000)) {
   Write-Log "time box of $Minutes minutes reached: stopping the session"

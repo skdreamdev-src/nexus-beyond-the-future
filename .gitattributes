@@ -22,3 +22,6 @@
 *.ini text eol=crlf
 *.py text eol=lf
 *.md text
+# Claude Code session export (ClaudeSessions/, ADR-029): JSON lines stay byte-exact; extracted images go through LFS
+ClaudeSessions/** -text
+ClaudeSessions/blobs/** filter=lfs diff=lfs merge=lfs -text
