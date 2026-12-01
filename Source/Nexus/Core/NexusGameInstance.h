@@ -9,6 +9,7 @@
 #include "NexusGameInstance.generated.h"
 
 class UNexusGameData;
+class FViewport;
 
 /**
  *  Owns persistent settings and level flow (menu <-> mission).
@@ -103,6 +104,11 @@ public:
 	bool IsFullscreen() const;
 	void SetFullscreen(bool bFullscreen);
 
+	/** 3D resolution in percent for the current window (ADR-030): 100 / DPI scale in fullscreen, 100 in a window */
+	float GetWantedRenderScale(float* OutDPIScale = nullptr, int32 QualityLevel = -1) const;
+	/** Applies GetWantedRenderScale when it changed (every viewport resize and map load) */
+	void ApplyRenderScale();
+
 	/** Applies volume to the active audio device (called on Init and on every map load) */
 	void ApplyAudioSettings() const;
 
@@ -121,6 +127,7 @@ private:
 	void HandlePostLoadMap(UWorld* LoadedWorld);
 	void HandlePreLoadMap(const FString& MapName);
 	void HandleTravelFailure(UWorld* World, ETravelFailure::Type FailureType, const FString& Error);
+	void HandleViewportResized(FViewport* Viewport, uint32 Unused);
 
 public:
 	/**
@@ -132,6 +139,9 @@ public:
 
 private:
 	bool bTrace = false;
+	/** The level's best time before the run that just ended (0 = none), for its result screen (ADR-030) */
+	float PreviousBestTime = 0.0f;
+	bool bLastRunNewBest = false;
 	FString TracePath;
 
 	UPROPERTY()

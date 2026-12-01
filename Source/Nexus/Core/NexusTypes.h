@@ -6,6 +6,7 @@
 #include "NexusTypes.generated.h"
 
 class UWorld;
+class USoundBase;
 
 /** States of the shared security AI state machine (drone and combat robot) */
 UENUM(BlueprintType)
@@ -110,6 +111,14 @@ struct FNexusCampaignLevel
 	/** One line for the sector select and the loading card */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
 	FString Summary;
+
+	/** The sector's ambience loop (ADR-030); unset = the district loop from DA_NexusGame */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	TSoftObjectPtr<USoundBase> Ambience;
+
+	/** Its 2D volume: the loops differ in loudness (A-weighted), so each sector sets its own */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Campaign")
+	float AmbienceVolume = 0.55f;
 };
 
 /** What the player controller shows when a level's gateway ending finishes */
@@ -151,6 +160,10 @@ struct FNexusLevelResult
 	/** True when this run beat the stored best time for the level */
 	UPROPERTY(BlueprintReadOnly, Category="Campaign")
 	bool bNewBestTime = false;
+
+	/** The level's best time before this run, in seconds (0 = the level had not been completed before) */
+	UPROPERTY(BlueprintReadOnly, Category="Campaign")
+	float PreviousBestTime = 0.0f;
 };
 
 /**

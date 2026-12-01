@@ -70,6 +70,8 @@ void UNexusGameInstance::Init()
 	ApplyAudioSettings();
 
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UNexusGameInstance::HandlePostLoadMap);
+	// High-DPI displays (ADR-030): the game window follows every resize, window-mode change and Alt+Enter
+	FViewport::ViewportResizedEvent.AddUObject(this, &UNexusGameInstance::HandleViewportResized);
 
 	bTrace = FParse::Param(Cmd, TEXT("NexusTrace")) || FParse::Param(Cmd, TEXT("NexusAutopilot")) || bUIFlow;
 	if (bTrace)
@@ -218,6 +220,8 @@ FNexusLevelResult UNexusGameInstance::RecordLevelComplete(const FNexusMissionSta
 	if (!bLevelRecorded)
 	{
 		bLevelRecorded = true;
+		PreviousBestTime = 0.0f;
+		bLastRunNewBest = false;
 		RunStats.Add(Stats);
 		RunLevelIndices.Add(Result.LevelIndex);
 
@@ -228,9 +232,10 @@ FNexusLevelResult UNexusGameInstance::RecordLevelComplete(const FNexusMissionSta
 				Progress->BestTimes.SetNumZeroed(Levels.Num());
 			}
 			float& Best = Progress->BestTimes[CurrentLevelIndex];
+			PreviousBestTime = Best;
 			if (Stats.NodesTotal > 0 && Stats.NodesActivated >= Stats.NodesTotal && (Best <= 0.0f || Stats.ElapsedSeconds < Best))
 			{
-				Result.bNewBestTime = Best > 0.0f;
+				bLastRunNewBest = Best > 0.0f;
 				Best = Stats.ElapsedSeconds;
 			}
 			const int32 Next = FMath::Min(CurrentLevelIndex + 1, Levels.Num() - 1);
@@ -242,6 +247,8 @@ FNexusLevelResult UNexusGameInstance::RecordLevelComplete(const FNexusMissionSta
 		Trace(FString::Printf(TEXT("level %d/%d complete in %.1f s (%s)"), Result.LevelIndex + 1, Result.LevelCount, Stats.ElapsedSeconds,
 			Result.bFinal ? TEXT("campaign end") : TEXT("next sector unlocked")));
 	}
+	Result.PreviousBestTime = PreviousBestTime;
+	Result.bNewBestTime = bLastRunNewBest;
 
 	for (const FNexusMissionStats& S : RunStats)
 	{
@@ -360,10 +367,77 @@ void UNexusGameInstance::SetGraphicsQuality(int32 Level)
 	if (UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings())
 	{
 		GUS->SetOverallScalabilityLevel(FMath::Clamp(Level, 0, 3));
+		// The overall level resets the 3D resolution to the preset's: put back the one this window needs (ADR-030)
+		if (const float Wanted = GetWantedRenderScale(nullptr, FMath::Clamp(Level, 0, 3)); Wanted > 0.0f)
+		{
+			GUS->SetResolutionScaleValueEx(Wanted);
+		}
 		// Quality only: ApplySettings would also re-apply the saved window mode and size, and the window jumped to
 		// fullscreen when it differed from the saved one (a -windowed launch, or after Alt+Enter). ADR-021.
 		GUS->ApplyNonResolutionSettings();
 		GUS->SaveSettings();
+	}
+}
+
+float UNexusGameInstance::GetWantedRenderScale(float* OutDPIScale, int32 QualityLevel) const
+{
+	// The game is DPI-aware (ADR-030), so its UI is drawn at the display's native resolution. In fullscreen the 3D scene
+	// renders at the quality preset's screen percentage / DPI scale: the same number of pixels a DPI-unaware build
+	// rendered (1536x864 at Epic on a 1920x1080 display at 125 %), so the frame rate stays where it was while text and UI
+	// are sharp. A window renders at the preset's percentage, as before. Returns 0 (leave the engine's choice alone)
+	// on a display at 100 %, where DPI awareness changes nothing.
+	float DPIScale = 1.0f;
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow())
+		{
+			DPIScale = FMath::Max(1.0f, Window->GetDPIScaleFactor());
+		}
+	}
+	if (OutDPIScale)
+	{
+		*OutDPIScale = DPIScale;
+	}
+	if (DPIScale <= 1.01f)
+	{
+		return 0.0f;
+	}
+	Scalability::FQualityLevels Preset;
+	Preset.SetFromSingleQualityLevel(QualityLevel >= 0 ? QualityLevel : GetGraphicsQuality());
+	const float Base = Preset.ResolutionQuality > 0.0f ? Preset.ResolutionQuality : 100.0f;
+	return IsFullscreen() ? FMath::Clamp(Base / DPIScale, 25.0f, 100.0f) : Base;
+}
+
+void UNexusGameInstance::ApplyRenderScale()
+{
+	UGameUserSettings* GUS = UGameUserSettings::GetGameUserSettings();
+	if (!GUS || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	float DPIScale = 1.0f;
+	const float Wanted = GetWantedRenderScale(&DPIScale);
+	float Normalized = 0.0f, Current = 0.0f, MinScale = 0.0f, MaxScale = 0.0f;
+	GUS->GetResolutionScaleInformationEx(Normalized, Current, MinScale, MaxScale);
+	if (Wanted <= 0.0f || FMath::IsNearlyEqual(Current, Wanted, 0.5f))
+	{
+		return;
+	}
+	GUS->SetResolutionScaleValueEx(Wanted);
+	GUS->ApplyNonResolutionSettings();
+	GUS->SaveSettings();
+	const FIntPoint Size = GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+	UE_LOG(LogNexus, Log, TEXT("Render scale: %dx%d %s, DPI scale %.2f, 3D at %.0f %% (was %.0f %%)"),
+		Size.X, Size.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, Wanted, Current);
+	Trace(FString::Printf(TEXT("render scale: %dx%d %s, DPI scale %.2f, 3D at %.0f %%"),
+		Size.X, Size.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, Wanted));
+}
+
+void UNexusGameInstance::HandleViewportResized(FViewport* Viewport, uint32 /*Unused*/)
+{
+	if (GEngine && GEngine->GameViewport && Viewport == GEngine->GameViewport->Viewport)
+	{
+		ApplyRenderScale();
 	}
 }
 
@@ -393,6 +467,7 @@ void UNexusGameInstance::SetFullscreen(bool bFullscreen)
 		GUS->SetFullscreenMode(bFullscreen ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
 		GUS->ApplyResolutionSettings(false);
 		GUS->SaveSettings();
+		ApplyRenderScale();
 	}
 }
 
@@ -445,4 +520,5 @@ void UNexusGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
 	Trace(FString::Printf(TEXT("loaded map %s (URL %s), campaign level %d/%d"), LoadedWorld ? *LoadedWorld->GetMapName() : TEXT("none"),
 		LoadedWorld ? *LoadedWorld->URL.ToString() : TEXT(""), Found == INDEX_NONE ? 0 : Found + 1, Levels.Num()));
 	ApplyAudioSettings();
+	ApplyRenderScale();
 }

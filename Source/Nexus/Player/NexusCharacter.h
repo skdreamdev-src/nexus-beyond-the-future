@@ -17,6 +17,7 @@ class UCombatLifeBar;
 class UNexusInteractionComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnNexusHealthChanged, float, Current, float, Max);
@@ -264,4 +265,20 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmorPieces;
+
+	// Suit lights (cosmetic): the hero mesh's energy slots (visor V and suit strips) flicker for a moment when the hero is
+	// hit and fade out on death. A respawn spawns a fresh character, so nothing needs restoring.
+	void FindSuitLights();
+	void SetSuitLights(float Scale);
+	void UpdateSuitLights(float DeltaSeconds);
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> SuitLights;
+	TArray<float> SuitLightBase;
+	float SuitFlickerRemaining = 0.0f;
+	float SuitFlickerClock = 0.0f;
+	float SuitDeathFade = 1.0f;
+
+	/** Gamepad rumble on the owning player's controller (no effect without a force-feedback device) */
+	void Rumble(float Intensity, float Duration) const;
 };

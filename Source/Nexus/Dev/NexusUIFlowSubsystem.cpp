@@ -278,6 +278,24 @@ void UNexusUIFlowSubsystem::Tick(float DeltaTime)
 		ActionDetail.Reset();
 		if (Step.Action && !Step.Action(ActionDetail))
 		{
+			// Actions fail before they send any input (widget not found, not laid out, covered), so a retry is safe. A
+			// click right after a page change can meet the new page still settling: two one-off failures were seen
+			// (Shipping step 16, editor step 65). Try again for up to 1.5 s; a later success reports the first reason.
+			if (ActionRetryUntil <= 0.0)
+			{
+				ActionRetryUntil = Real + 1.5;
+				FirstActionFailure = ActionDetail;
+			}
+			if (Real < ActionRetryUntil)
+			{
+				++ActionRetries;
+				bActed = false;
+				StepStart = Real - Step.Settle;   // retry on the next frame, without a second settle wait
+				return;
+			}
+			ActionDetail = FString::Printf(TEXT("%s (still failing after %d retries in 1.5 s)"), *ActionDetail, ActionRetries);
+			ActionRetryUntil = 0.0;
+			ActionRetries = 0;
 			if (Step.bSoft)
 			{
 				++SoftFails;
@@ -288,6 +306,12 @@ void UNexusUIFlowSubsystem::Tick(float DeltaTime)
 			}
 			Fail(FString::Printf(TEXT("%s: %s"), *Step.Name, *ActionDetail), Step.FailCode);
 			return;
+		}
+		if (ActionRetryUntil > 0.0)
+		{
+			ActionDetail += FString::Printf(TEXT(" (landed after %d retries; first try: %s)"), ActionRetries, *FirstActionFailure);
+			ActionRetryUntil = 0.0;
+			ActionRetries = 0;
 		}
 		if (InputQueue.Num() > 0)
 		{
@@ -324,8 +348,12 @@ void UNexusUIFlowSubsystem::Tick(float DeltaTime)
 	if (FPlatformTime::Seconds() - StepStart > Step.Timeout)
 	{
 		// The frame count tells a stalled game (the desktop session minimised, a GPU hang) from a wrong result
-		const FString Why = FString::Printf(TEXT("%s (after %.0f s and %d frames)"), Detail.IsEmpty() ? TEXT("timed out") : *Detail,
+		FString Why = FString::Printf(TEXT("%s (after %.0f s and %d frames)"), Detail.IsEmpty() ? TEXT("timed out") : *Detail,
 			FPlatformTime::Seconds() - StepStart, FramesInStep);
+		if (!ActionDetail.IsEmpty())
+		{
+			Why += TEXT("; the action: ") + ActionDetail;   // e.g. where a click landed, to tell a missed click from a dead button
+		}
 		if (Step.bSoft)
 		{
 			++SoftFails;
@@ -734,6 +762,27 @@ void UNexusUIFlowSubsystem::BuildReplayFlow()
 			Stats.ElapsedSeconds, Since, Stats.NodesActivated, Stats.NodesTotal, Stats.EnemiesDisabled, Stats.LogsFound, Stats.LogsTotal, Stats.Respawns);
 		return Stats.NodesActivated == Stats.NodesTotal && Stats.NodesTotal > 0 && Stats.ElapsedSeconds <= Since + 1.0;
 	});
+	// The second completion compares with the first (ADR-030): a slower run lists the stored best time, a faster one
+	// says "(new best)"; the stats block must say one of them, and still fit
+	Add(TEXT("end screen: the second run shows the best time or a new best"), nullptr, [this](FString& Out)
+	{
+		for (UTextBlock* Block : ShownWidgets<UTextBlock>())
+		{
+			const FString Shown = Block->GetText().ToString();
+			if (Shown.StartsWith(TEXT("Sector time")))
+			{
+				const int32 Best = Shown.Find(TEXT("Best time"));
+				const bool bNew = Shown.Contains(TEXT("(new best)"));
+				Out = bNew ? TEXT("\"(new best)\" shown") : Best != INDEX_NONE ? TEXT("\"") + Shown.Mid(Best).Left(Shown.Mid(Best).Find(TEXT("\n"))) + TEXT("\" shown")
+				                                                  : TEXT("neither the best time nor a new best is shown: ") + Shown.Replace(TEXT("\n"), TEXT(" / "));
+				return bNew || Best != INDEX_NONE;
+			}
+		}
+		Out = TEXT("no stats text on screen");
+		return false;
+	}, 8.0f, 0.5f);
+	AddShot(TEXT("UI_R1b_SecondEndScreen.png"));
+	AddAudit(TEXT("end screen (second run)"));
 	if (bCampaign)
 	{
 		Add(TEXT("end screen: D-pad down moves focus to REPLAY SECTOR"), Press({ EKeys::Gamepad_DPad_Down }), Focused(TEXT("REPLAY SECTOR")));

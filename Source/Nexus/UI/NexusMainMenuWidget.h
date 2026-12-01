@@ -102,6 +102,8 @@ protected:
 
 	virtual void Build() override;
 	virtual void HandleBack() override;
+	/** Refreshes the sector line and the current objective each time the menu opens */
+	virtual void NativeConstruct() override;
 
 	UFUNCTION() void HandleResume();
 	UFUNCTION() void HandleRestart();
@@ -118,6 +120,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UNexusSettingsPanel> SettingsPanel;
 	UPROPERTY(Transient) TObjectPtr<UNexusControlsPanel> ControlsPanel;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ResumeButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SectorText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> ObjectiveText;
 };
 
 /**

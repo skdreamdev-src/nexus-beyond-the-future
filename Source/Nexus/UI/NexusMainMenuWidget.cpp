@@ -7,6 +7,8 @@
 #include "NexusGradient.h"
 #include "NexusGameData.h"
 #include "NexusWarmupComponent.h"
+#include "NexusObjectiveSubsystem.h"
+#include "Nexus.h"
 #include "Blueprint/WidgetTree.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CanvasPanel.h"
@@ -345,7 +347,13 @@ void UNexusPauseMenuWidget::Build()
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	Place(Root, Column, FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 
-	AddV(Column, Text(WidgetTree, LOCTEXT("Paused", "PAUSED"), 40, Color::Cyan, TEXT("Bold"), 400), FMargin(0, 0, 0, 24), HAlign_Center);
+	AddV(Column, Text(WidgetTree, LOCTEXT("Paused", "PAUSED"), 40, Color::Cyan, TEXT("Bold"), 400), FMargin(0, 0, 0, 10), HAlign_Center);
+	// Where the player is and what to do next (filled in NativeConstruct, each time the menu opens)
+	SectorText = Text(WidgetTree, FText::GetEmpty(), 16, Color::Yellow, TEXT("Bold"), 200);
+	AddV(Column, SectorText, FMargin(0, 0, 0, 4), HAlign_Center);
+	ObjectiveText = Text(WidgetTree, FText::GetEmpty(), 16, Color::TextDim, TEXT("Regular"));
+	ObjectiveText->SetJustification(ETextJustify::Center);
+	AddV(Column, ObjectiveText, FMargin(0, 0, 0, 22), HAlign_Center);
 
 	Switcher = WidgetTree->ConstructWidget<UWidgetSwitcher>();
 	AddV(Column, Switcher, FMargin(0), HAlign_Center);
@@ -377,6 +385,30 @@ void UNexusPauseMenuWidget::Build()
 	ControlsPanel = CreateWidget<UNexusControlsPanel>(GetOwningPlayer(), UNexusControlsPanel::StaticClass());
 	ControlsPanel->OnBack.BindUObject(this, &UNexusPauseMenuWidget::ShowMain);
 	Switcher->AddChild(ControlsPanel);
+}
+
+void UNexusPauseMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	if (SectorText)
+	{
+		FString Line;
+		if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+		{
+			if (const FNexusCampaignLevel* Level = GI->GetCurrentLevel())
+			{
+				Line = FString::Printf(TEXT("SECTOR %d / %d  —  %s"), GI->GetCurrentLevelIndex() + 1, GI->GetLevelCount(), *Level->Title.ToUpper());
+			}
+		}
+		SectorText->SetText(FText::FromString(Line));
+		SectorText->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
+	if (ObjectiveText)
+	{
+		const UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this);
+		ObjectiveText->SetText(Objectives ? Objectives->GetObjectiveText() : FText::GetEmpty());
+		ObjectiveText->SetVisibility(Objectives ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 }
 
 void UNexusPauseMenuWidget::ShowMain()
@@ -503,9 +535,12 @@ void UNexusEndScreenWidget::SetResult(const FNexusLevelResult& Result)
 	}
 	bFinal = Result.bFinal;
 	const FNexusMissionStats& S = Result.Stats;
+	// A level completed before shows its best time under this run's, unless this run beat it ("(new best)" instead)
+	const bool bShowBest = !Result.bNewBestTime && Result.PreviousBestTime > 0.0f;
+	const FString BestLine = bShowBest ? FString::Printf(TEXT("\nBest time   %s"), *FormatTime(Result.PreviousBestTime)) : FString();
 	FString Lines = FString::Printf(
-		TEXT("Sector time   %s%s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
-		*FormatTime(S.ElapsedSeconds), Result.bNewBestTime ? TEXT("   (new best)") : TEXT(""), S.NodesActivated, S.NodesTotal,
+		TEXT("Sector time   %s%s%s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
+		*FormatTime(S.ElapsedSeconds), Result.bNewBestTime ? TEXT("   (new best)") : TEXT(""), *BestLine, S.NodesActivated, S.NodesTotal,
 		S.EnemiesDisabled, S.LogsFound, S.LogsTotal, S.Respawns);
 
 	if (bFinal)
@@ -546,6 +581,7 @@ void UNexusEndScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 
 void UNexusEndScreenWidget::HandlePrimary()
 {
+	UE_LOG(LogNexus, Log, TEXT("End screen: primary (NEXT SECTOR / PLAY AGAIN) pressed%s"), bLeaving ? TEXT(" (ignored: already leaving)") : TEXT(""));
 	if (bLeaving)
 	{
 		return;
@@ -567,6 +603,7 @@ void UNexusEndScreenWidget::HandlePrimary()
 
 void UNexusEndScreenWidget::HandleReplay()
 {
+	UE_LOG(LogNexus, Log, TEXT("End screen: REPLAY SECTOR pressed%s"), bLeaving ? TEXT(" (ignored: already leaving)") : TEXT(""));
 	if (bLeaving)
 	{
 		return;
@@ -581,6 +618,7 @@ void UNexusEndScreenWidget::HandleReplay()
 
 void UNexusEndScreenWidget::HandleMainMenu()
 {
+	UE_LOG(LogNexus, Log, TEXT("End screen: MAIN MENU pressed%s"), bLeaving ? TEXT(" (ignored: already leaving)") : TEXT(""));
 	if (bLeaving)
 	{
 		return;

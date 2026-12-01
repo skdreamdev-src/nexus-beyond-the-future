@@ -44,8 +44,16 @@ if (-not $DryRun) {
   if ($branch -ne "main") { Write-Log "on branch '$branch', not main (a larger piece of work is in progress); skipped today"; exit 0 }
   $dirty = (& git status --porcelain 2>$null | Out-String).Trim()
   if ($dirty) { Write-Log "the project has uncommitted changes (someone is working); skipped today"; exit 0 }
-  $busy = Get-Process -Name "UnrealEditor", "UnrealEditor-Cmd", "UnrealBuildTool", "Nexus-Win64-Shipping", "Nexus" -ErrorAction SilentlyContinue
-  if ($busy) { Write-Log ("Unreal or the game is running (" + (($busy | ForEach-Object { $_.ProcessName }) -join ", ") + "); skipped today"); exit 0 }
+  # Only this project's Unreal processes count: other projects on this PC run their own editors, and on 2026-11-30 one
+  # of them made this session skip (ADR-030). The editor, its commandlets and UnrealBuildTool (run by dotnet) all carry
+  # the .uproject path on their command line; the packaged game has its own process names.
+  $uproject = Join-Path $Project "Nexus.uproject"
+  $busy = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    ($_.Name -in "Nexus-Win64-Shipping.exe", "Nexus.exe") -or
+    (($_.Name -match '^(UnrealEditor(-Cmd)?|UnrealBuildTool|dotnet)\.exe$') -and $_.CommandLine -and
+     $_.CommandLine.IndexOf($uproject, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+  })
+  if ($busy.Count -gt 0) { Write-Log ("this project's Unreal or the game is running (" + (($busy | ForEach-Object { $_.Name }) -join ", ") + "); skipped today"); exit 0 }
 }
 
 $head = Invoke-Git @("rev-parse", "HEAD")

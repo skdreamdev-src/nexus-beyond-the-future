@@ -278,6 +278,118 @@ def amb_district_loop():
     return make_loop(s, 2.0)
 
 
+# Sector ambiences (ADR-030). Each is built 2 s longer than its loop and crossfaded by make_loop, and every periodic
+# part repeats a whole number of times in the loop, so rhythms and swells continue across the seam.
+LOOP = 24.0
+XF = 2.0
+
+
+def _scatter(out, seconds, count, seed, make, gain, margin=1.0):
+    """Adds `count` one-shots from make(rng) at random times."""
+    rng = random.Random(seed)
+    for _ in range(count):
+        start = rng.uniform(margin, seconds - margin - XF)
+        shot = make(rng)
+        i0 = int(start * RATE)
+        for j, v in enumerate(shot):
+            if i0 + j < len(out):
+                out[i0 + j] += v * gain
+
+
+def _at(out, start, shot, gain):
+    i0 = int(start * RATE)
+    for j, v in enumerate(shot):
+        if 0 <= i0 + j < len(out):
+            out[i0 + j] += v * gain
+
+
+def amb_foundry_loop():
+    """Foundry Yards: furnace roar, mains hum, a drop hammer every 3 s far off, and metal clanks."""
+    seconds = LOOP + XF
+    roar = lowpass(noise(seconds, 211), lambda t: 140 + 60 * math.sin(TAU * t / 12.0))
+    roar = [v * (0.75 + 0.25 * math.sin(TAU * t / 8.0)) for v, t in zip(roar, (i / RATE for i in range(len(roar))))]
+    hum = mix((tone(lambda t: 50.0, seconds), 0.5), (tone(lambda t: 100.0, seconds), 0.35), (tone(lambda t: 150.0, seconds), 0.18),
+              (tone(lambda t: 200.3, seconds), 0.08))
+    hum = lowpass(hum, lambda t: 420)
+    hammer = silence(seconds)
+    for k in range(int(seconds / 3.0) + 1):
+        body = env(tone(lambda t: 46.0 * (1.0 + 0.6 * math.exp(-t * 18.0)), 0.9), 0.004, 0.85, curve=2.5)
+        thud = env(lowpass(noise(0.25, 300 + k % 4), lambda t: 900), 0.002, 0.24, curve=3.0)
+        _at(hammer, k * 3.0, mix((body, 1.0), (thud, 0.5)), 1.0)
+        # the yard's echo off the container walls, 0.42 s later
+        _at(hammer, k * 3.0 + 0.42, lowpass(mix((body, 1.0), (thud, 0.5)), lambda t: 300), 0.28)
+
+    def clank(rng):
+        f = rng.uniform(310.0, 620.0)
+        return env(mix(*[(tone(lambda t, f=f, r=r: f * r, 1.8), a) for r, a in ((1.0, 0.6), (2.76, 0.35), (5.40, 0.2), (8.93, 0.1))]),
+                   0.002, 1.75, curve=4.0)
+
+    clanks = silence(seconds)
+    _scatter(clanks, seconds, 6, 17, clank, 0.30)
+    clanks = lowpass(clanks, lambda t: 4500)
+    # gas burners: a mid-band breath that swells with the roar, so the yard is heard on small speakers too
+    burners = highpass(lowpass(noise(seconds, 212), lambda t: 1500), 380)
+    burners = [v * (0.7 + 0.3 * math.sin(TAU * i / RATE / 8.0)) for i, v in enumerate(burners)]
+    return make_loop(mix((roar, 0.7), (hum, 0.22), (hammer, 0.55), (clanks, 1.0), (burners, 0.55)), XF)
+
+
+def amb_skybridge_loop():
+    """Skybridge Transit: high-altitude wind in gusts, a cable whistle that rises with them, the city's rumble far below."""
+    seconds = LOOP + XF
+    gust = lambda t: 0.55 + 0.25 * math.sin(TAU * t / 8.0) + 0.15 * math.sin(TAU * t / 3.0 + 1.3) + 0.05 * math.sin(TAU * t / 1.2)  # noqa: E731
+    wind = lowpass(noise(seconds, 401), lambda t: 380 + 900 * gust(t))
+    wind = highpass(wind, 90)
+    wind = [v * gust(i / RATE) for i, v in enumerate(wind)]
+    whistle = mix((tone(lambda t: 880.0 + 140.0 * gust(t), seconds), 0.6), (tone(lambda t: 1318.0 + 190.0 * gust(t), seconds), 0.3))
+    whistle = [v * max(0.0, gust(i / RATE) - 0.55) ** 2 * 2.5 for i, v in enumerate(whistle)]
+    rumble = lowpass(noise(seconds, 402), lambda t: 70)
+    return make_loop(mix((wind, 1.0), (whistle, 0.05), (rumble, 1.4)), XF)
+
+
+def amb_cryo_loop():
+    """Cryo Archive: a cold coolant hiss, the compressor's beat, a vent sigh every 6 s and ice ticks."""
+    seconds = LOOP + XF
+    hiss = highpass(noise(seconds, 501), 2600)
+    hiss = [v * (0.6 + 0.4 * math.sin(TAU * i / RATE / 6.0) ** 2) for i, v in enumerate(hiss)]
+    comp = mix((tone(lambda t: 60.0, seconds), 0.6), (tone(lambda t: 120.5, seconds), 0.4), (tone(lambda t: 180.0, seconds), 0.12))
+    comp = lowpass(comp, lambda t: 300)
+    vents = silence(seconds)
+    for k in range(int(seconds / 6.0) + 1):
+        sigh = env(highpass(lowpass(noise(2.2, 520 + k % 3), lambda t: 1400 - 400 * t), 300), 0.5, 1.6, curve=2.0)
+        _at(vents, k * 6.0 + 2.0, sigh, 1.0)
+
+    def tick(rng):
+        f = rng.uniform(2600.0, 4200.0)
+        return env(mix((tone(lambda t, f=f: f, 0.35), 0.7), (tone(lambda t, f=f: f * 1.5, 0.35), 0.3)), 0.001, 0.34, curve=5.0)
+
+    ticks = silence(seconds)
+    _scatter(ticks, seconds, 9, 23, tick, 0.05)
+    return make_loop(mix((hiss, 0.15), (comp, 0.35), (vents, 0.45), (ticks, 1.0)), XF)
+
+
+def amb_core_loop():
+    """Nexus Core: the network's slow pulse (a sub-bass throb every 2 s), a shimmering chord and faint arcing."""
+    seconds = LOOP + XF
+    pulse = lambda t: math.exp(-((t % 2.0) / 0.35)) + 0.5 * math.exp(-(((t - 0.45) % 2.0) / 0.3))  # noqa: E731
+    # the pulse's fundamental plus harmonics up to 220 Hz, so it is felt on headphones and laptop speakers alike
+    throb = mix((tone(lambda t: 36.7, seconds), 1.0), (tone(lambda t: 73.4, seconds), 0.6), (tone(lambda t: 110.1, seconds), 0.35),
+                (tone(lambda t: 220.2, seconds), 0.12))
+    throb = [v * (0.25 + pulse(i / RATE)) for i, v in enumerate(throb)]
+    throb = lowpass(throb, lambda t: 320)
+    shimmer = mix(*[(tone(lambda t, f=f, k=k: f * (1.0 + 0.003 * math.sin(TAU * t / (4.0 + 2.0 * k))), seconds, "tri"), 0.3)
+                    for k, f in enumerate((220.0, 329.6, 440.0, 554.4))])
+    shimmer = lowpass(shimmer, lambda t: 900 + 300 * math.sin(TAU * t / 12.0))
+    bed = lowpass(noise(seconds, 601), lambda t: 900)
+
+    def arc(rng):
+        n = noise(rng.uniform(0.06, 0.16), rng.randint(1, 9999))
+        return env(highpass(n, 1800), 0.001, 0.05, curve=2.0)
+
+    arcs = silence(seconds)
+    _scatter(arcs, seconds, 7, 31, arc, 0.25)
+    return make_loop(mix((throb, 1.0), (shimmer, 0.35), (bed, 0.45), (arcs, 1.0)), XF)
+
+
 def music_menu_loop():
     seconds = 32.0
     # slow evolving pad: Am - F - C - G, each 8 s, with soft attack
@@ -323,14 +435,22 @@ SOUNDS = {
     "SW_Dodge": sfx_dodge,
     "SW_Punch_Swing": sfx_punch_swing,
     "SW_Amb_District_Loop": amb_district_loop,
+    "SW_Amb_Foundry_Loop": amb_foundry_loop,
+    "SW_Amb_Skybridge_Loop": amb_skybridge_loop,
+    "SW_Amb_Cryo_Loop": amb_cryo_loop,
+    "SW_Amb_Core_Loop": amb_core_loop,
     "SW_Music_Menu_Loop": music_menu_loop,
 }
 
 
 def main():
+    """generate_sfx.py <out dir> [name ...]: all sounds, or only the named ones"""
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "SourceArt/Audio"
+    only = set(sys.argv[2:])
     os.makedirs(out_dir, exist_ok=True)
     for name, fn in SOUNDS.items():
+        if only and name not in only:
+            continue
         path = os.path.join(out_dir, name + ".wav")
         samples = fn()
         write(path, samples)

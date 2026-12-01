@@ -81,6 +81,10 @@ private:
 	float RotorSpinAngle = 0.0f;
 	FVector LastLocalVelocity = FVector::ZeroVector;
 	FRotator RotorTilt = FRotator::ZeroRotator;
+	// Death: the rotors spin down from their last speed (deg/s) instead of stopping at once
+	float LastRotorSpeed = 900.0f;
+	float RotorDeathSpeed = 0.0f;
+	float RotorDeathDecel = 0.0f;
 
 	// Laser state
 	bool bCharging = false;

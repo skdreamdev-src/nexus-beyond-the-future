@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
 #include "GameFramework/Character.h"
 
 #define LOCTEXT_NAMESPACE "NexusGameMode"
@@ -60,10 +61,32 @@ void ANexusGameMode::BeginPlay()
 		Objectives->OnAllNodesActivated.AddDynamic(this, &ANexusGameMode::HandleAllNodesActivated);
 	}
 
-	if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->AmbientLoop)
+	// Each sector has its own ambience (ADR-030); the district and any level without one use the district loop
+	USoundBase* Loop = nullptr;
+	float LoopVolume = 0.55f;
+	if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
-		Ambience = UGameplayStatics::SpawnSound2D(this, Data->AmbientLoop, 0.55f);
-		NexusVisuals::ReportSound({ Data->AmbientLoop, FVector::ZeroVector, true, true, 0.55f, 1.0f, Ambience.Get() });
+		if (const FNexusCampaignLevel* Level = GI->GetCurrentLevel(); Level && !Level->Ambience.IsNull())
+		{
+			Loop = Level->Ambience.LoadSynchronous();
+			LoopVolume = Level->AmbienceVolume;
+			if (!Loop)
+			{
+				UE_LOG(LogNexus, Warning, TEXT("Sector ambience %s did not load; using the district loop"), *Level->Ambience.ToString());
+			}
+		}
+	}
+	if (!Loop)
+	{
+		const UNexusGameData* Data = UNexusGameData::Get();
+		Loop = Data ? Data->AmbientLoop.Get() : nullptr;
+		LoopVolume = 0.55f;
+	}
+	if (Loop)
+	{
+		Ambience = UGameplayStatics::SpawnSound2D(this, Loop, LoopVolume);
+		NexusVisuals::ReportSound({ Loop, FVector::ZeroVector, true, true, LoopVolume, 1.0f, Ambience.Get() });
+		UE_LOG(LogNexus, Log, TEXT("Ambience: %s at %.2f"), *Loop->GetName(), LoopVolume);
 	}
 
 	UE_LOG(LogNexus, Log, TEXT("Mission started: %d data logs in level"), LogsTotal);

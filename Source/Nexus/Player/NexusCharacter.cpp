@@ -20,6 +20,9 @@
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "Engine/DamageEvents.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 
 ANexusCharacter::ANexusCharacter()
@@ -103,6 +106,7 @@ void ANexusCharacter::BeginPlay()
 		NexusVisuals::ApplyBodyMaterials(GetMesh(), Data->HeroBodyMaterials);
 		NexusVisuals::AttachPieces(GetMesh(), Data->HeroArmor, ArmorPieces);
 	}
+	FindSuitLights();
 
 	SetGauntletGlow(2.0f);
 	BroadcastHealth();
@@ -121,6 +125,7 @@ void ANexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ANexusCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateSuitLights(DeltaSeconds);
 
 	if (bIsDead)
 	{
@@ -570,6 +575,10 @@ void ANexusCharacter::ApplyDamage(float Damage, AActor* DamageCauser, const FVec
 		GetMesh()->AddImpulseAtLocation(DamageImpulse * GetMesh()->GetMass(), DamageLocation);
 	}
 
+	SuitFlickerRemaining = 0.3f;
+	SuitFlickerClock = 0.0f;
+	Rumble(bIsDead ? 1.0f : 0.6f, bIsDead ? 0.45f : 0.2f);
+
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
 		NexusVisuals::Play2D(this, Data->PlayerHit, 0.8f);
@@ -660,4 +669,86 @@ void ANexusCharacter::Landed(const FHitResult& Hit)
 void ANexusCharacter::BroadcastHealth()
 {
 	OnHealthChanged.Broadcast(CurrentHP, MaxHP);
+}
+
+// ---------------------------------------------------------------------------
+// Suit lights and rumble (cosmetic)
+// ---------------------------------------------------------------------------
+
+void ANexusCharacter::FindSuitLights()
+{
+	SuitLights.Reset();
+	SuitLightBase.Reset();
+	const UNexusGameData* Data = UNexusGameData::Get();
+	const UMaterial* EnergyBase = Data && Data->EnergyMaterial ? Data->EnergyMaterial->GetBaseMaterial() : nullptr;
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!EnergyBase || !Body)
+	{
+		return;
+	}
+	for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+	{
+		UMaterialInterface* Material = Body->GetMaterial(Slot);
+		if (!Material || Material->GetBaseMaterial() != EnergyBase)
+		{
+			continue;
+		}
+		float Base = 6.0f;
+		Material->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Base);
+		if (UMaterialInstanceDynamic* Instance = Body->CreateDynamicMaterialInstance(Slot, Material))
+		{
+			SuitLights.Add(Instance);
+			SuitLightBase.Add(Base);
+		}
+	}
+	UE_LOG(LogNexus, Log, TEXT("Hero suit lights: %d energy slots"), SuitLights.Num());
+}
+
+void ANexusCharacter::SetSuitLights(float Scale)
+{
+	for (int32 i = 0; i < SuitLights.Num(); ++i)
+	{
+		if (SuitLights[i])
+		{
+			SuitLights[i]->SetScalarParameterValue(TEXT("Intensity"), SuitLightBase[i] * Scale);
+		}
+	}
+}
+
+void ANexusCharacter::UpdateSuitLights(float DeltaSeconds)
+{
+	if (SuitLights.IsEmpty())
+	{
+		return;
+	}
+	if (bIsDead)
+	{
+		// Fade to a faint glow over 0.8 s, with the hit flicker still running on top at first
+		if (SuitDeathFade > 0.08f || SuitFlickerRemaining > 0.0f)
+		{
+			SuitDeathFade = FMath::Max(0.08f, SuitDeathFade - DeltaSeconds / 0.8f);
+			SuitFlickerRemaining = FMath::Max(0.0f, SuitFlickerRemaining - DeltaSeconds);
+			SuitFlickerClock += DeltaSeconds;
+			const bool bFlickerOff = SuitFlickerRemaining > 0.0f && FMath::Fmod(SuitFlickerClock, 0.1f) < 0.045f;
+			SetSuitLights(SuitDeathFade * (bFlickerOff ? 0.2f : 1.0f));
+		}
+		return;
+	}
+	if (SuitFlickerRemaining > 0.0f)
+	{
+		SuitFlickerRemaining -= DeltaSeconds;
+		SuitFlickerClock += DeltaSeconds;
+		// Irregular stutter: off for part of each 0.1 s, brighter in between, back to normal at the end
+		const float Phase = FMath::Fmod(SuitFlickerClock, 0.1f) / 0.1f;
+		const float Scale = SuitFlickerRemaining <= 0.0f ? 1.0f : (Phase < 0.45f ? 0.12f : 1.35f);
+		SetSuitLights(Scale);
+	}
+}
+
+void ANexusCharacter::Rumble(float Intensity, float Duration) const
+{
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->PlayDynamicForceFeedback(Intensity, Duration, true, true, true, true);
+	}
 }

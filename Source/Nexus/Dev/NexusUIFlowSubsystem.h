@@ -156,6 +156,10 @@ private:
 	bool bSnapshotTaken = false;
 	bool bSnapshotRestored = false;
 	FString ActionDetail;
+	// Retrying an action that failed before sending input (a page still settling, ADR-030)
+	double ActionRetryUntil = 0.0;
+	int32 ActionRetries = 0;
+	FString FirstActionFailure;
 	int32 Passed = 0;
 	int32 SoftFails = 0;
 	TArray<FString> Report;

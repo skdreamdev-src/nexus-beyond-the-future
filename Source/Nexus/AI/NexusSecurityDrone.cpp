@@ -142,6 +142,15 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 			HoverRoot->SetRelativeLocation(FVector(0.0f, 0.0f, FMath::Lerp(HoverHeight, -GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 25.0f, Alpha * Alpha)));
 			HoverRoot->SetRelativeRotation(FRotator(-25.0f * Alpha, 0.0f, 35.0f * Alpha));
 		}
+		// The rotors wind down to a stop over the drop instead of freezing at once
+		if (RotorDeathSpeed > 0.0f)
+		{
+			RotorDeathSpeed = FMath::Max(0.0f, RotorDeathSpeed - RotorDeathDecel * DeltaSeconds);
+			RotorSpinAngle = FMath::Fmod(RotorSpinAngle + RotorDeathSpeed * DeltaSeconds, 360.0f);
+			const FQuat TiltQuat = RotorTilt.Quaternion();
+			RotorLeft->SetRelativeRotation(TiltQuat * FQuat(FVector::UpVector, FMath::DegreesToRadians(RotorSpinAngle)));
+			RotorRight->SetRelativeRotation(TiltQuat * FQuat(FVector::UpVector, FMath::DegreesToRadians(-RotorSpinAngle)));
+		}
 		return;
 	}
 
@@ -157,6 +166,7 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 	// Rotors spin about their own axis and tilt into acceleration (cosmetic, on top of the body lean):
 	// they swing forward when the drone sets off and back when it brakes, then settle level again.
 	const float RotorSpeed = 900.0f + Velocity.Size() * 2.0f;
+	LastRotorSpeed = RotorSpeed;
 	RotorSpinAngle = FMath::Fmod(RotorSpinAngle + RotorSpeed * DeltaSeconds, 360.0f);
 	if (DeltaSeconds > KINDA_SMALL_NUMBER)
 	{
@@ -320,6 +330,8 @@ void ANexusSecurityDrone::HandleDeath()
 {
 	Super::HandleDeath();
 	DeathFallElapsed = 0.0f;
+	RotorDeathSpeed = LastRotorSpeed;
+	RotorDeathDecel = LastRotorSpeed / 0.7f;   // to rest just after the 0.6 s drop lands
 	if (HoverAudio)
 	{
 		HoverAudio->FadeOut(0.4f, 0.0f);

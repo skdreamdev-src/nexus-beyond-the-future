@@ -194,6 +194,11 @@ void ANexusGateway::Unlock()
 		// The unlock is the payoff of the mission: also play it 2D so it is heard from anywhere in the district
 		NexusVisuals::Play2D(this, Data->GatewayUnlock, 0.5f);
 	}
+	// A long, soft rumble with the unlock sound (gamepad only; nothing happens without a force-feedback device)
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		PC->PlayDynamicForceFeedback(0.35f, 0.9f, true, false, true, false);
+	}
 }
 
 FVector ANexusGateway::GetPortalCenter() const
