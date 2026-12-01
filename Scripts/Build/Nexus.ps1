@@ -241,11 +241,21 @@ switch ($Step) {
     exit $code
   }
   "package" {
-    # -WaitForUATMutex / -WaitMutex: other projects on this PC build with the same engine, and AutomationTool and
-    # UnrealBuildTool each run one instance at a time; without them the build failed at once (2026-12-01)
+    # Other projects on this PC build with the same engine, and AutomationTool and UnrealBuildTool each run one instance
+    # at a time (2026-12-01). BuildCookRun's own editor build ignores -ubtargs and failed at once with "ConflictingInstance"
+    # (exit 10) while another project built, ten retries in a row. So the editor is compiled here first with -WaitMutex
+    # (the "compile" step), BuildCookRun skips it (-nocompileeditor), and its Shipping build waits via -ubtargs=-WaitMutex.
+    & (Join-Path $Engine "Engine\Build\BatchFiles\Build.bat") NexusEditor Win64 Development "-Project=$UProject" -WaitMutex -NoHotReloadFromIDE
+    if ($LASTEXITCODE -ne 0) { Write-Host "[package] the editor build failed"; exit $LASTEXITCODE }
     $out = Join-Path $Project "Packaged"
-    & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") -WaitForUATMutex BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output "-ubtargs=-WaitMutex"
-    exit $LASTEXITCODE
+    for ($try = 1; $try -le 10; $try++) {
+      & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") -WaitForUATMutex BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -nocompileeditor -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output "-ubtargs=-WaitMutex"
+      $code = $LASTEXITCODE
+      if ($code -ne 10) { break }
+      Write-Host "[package] UnrealBuildTool is busy with another build (exit 10); retry $try of 10 in 45 s"
+      Start-Sleep -Seconds 45
+    }
+    exit $code
   }
   "package-test" {
     # Runs the packaged Shipping build end to end, the way a player starts it: Shipping ignores a map on the command

@@ -136,6 +136,24 @@ DPI-aware game with a 3D resolution rule for high-DPI displays, sector ambiences
 | Player zip | `Packaged/NEXUS_Win64_Shipping_2026-12-01.zip` (not in git): 365.4 MiB, 31 files, CRC test OK, debug symbols left out, every extracted file identical to the package; sha256 6377139caeab1e5876357d26dc8ab0a1d6320456fa2c251f587236a9084c50da. From a fresh folder, campaign autopilot **PASS 5/5**, 16/16 stations, 833.7 s; FPS 22.33 / 27.20 / 25.75 / 24.98 / 26.32. The first launch from the new folder hit the menu warm-up's 30 s cap, as with earlier zips |
 | Not checked | The suit-light flicker, the rotor spin-down and the rumble were not seen or felt: they ran without errors in every run (the gameplay QA's laser hits trigger the flicker), but no capture was taken of them and no gamepad is connected |
 
+### v1.0 build (2026-12-01, ADR-031)
+
+The released build: the T04 movement checks, the dodge fix, and the final trailer. Other projects kept this PC busy most of the time (up to 100 % CPU, game at about 8 fps in one run), so frame rates below are as measured under that load; the clean A/B in the completion pass section shows the game code's frame rate unchanged.
+
+| Suite | Result |
+|---|---|
+| Compile; tests | 0 errors, 0 warnings; **8/8** |
+| Gameplay QA, editor | **37/37** headless (three runs) and rendered, where keys go through Slate to the focused game viewport, as real keys do |
+| Gameplay QA, Shipping (the released build) | **37/37**. T04: first motion 0.061 s after the key, 90 % of jog after 0.222 s, top 450 cm/s, stopped 0.099 s after release, no height change; jump apex 196 cm, 1.31 s in the air; dodge 3.68 m in 0.40 s at 1,294 cm/s, then jog again; wall gap 0.3 cm, no movement over 0.5 s; camera lag 0.00°, arm 388.1 cm. T12 alert 1.01 s (setting 1.0 s) |
+| Dodge before and after the fix | Before: 8.66 m in 0.52 s at up to 2,591 cm/s (the dash animation's root motion). After: 3.68–3.97 m in 0.40–0.42 s at 1,281–1,296 cm/s |
+| A run under load | The first Shipping run of the new checks came at about 8 fps: 35/37 (the run step's start time, 0.21 s, and the T12 alert, 0.85 s, each off by under a frame). The QA now allows one frame of measuring tolerance and reports the frame time; the run above passed at 40–45 ms frames |
+| Packaged build | Shipping, 774 packages, **0 errors, 0 warnings**, built with the editor compiled first (`-nocompileeditor`) after BuildCookRun's own editor build failed ten times on another project's build lock |
+| Packaged UI flows (the released build) | gameplay **37/37**, replay **24/24**, menus **67/67** in a 1280×720 window and in fullscreen; no desktop input |
+| Campaign, packaged (the released build) | **PASS 5/5**, 16/16 stations, 965 s; FPS under outside load 16.98 / 26.47 / 23.97 / 18.78 / 22.67 |
+| Trailer capture | `record` with the campaign autopilot: **PASS** 5/5, 16/16 stations, 27,026 of 27,026 frames at 1920×1080, none skipped; each sector logged its own ambience |
+| Trailer cut | 21 beats re-timed by `retime_cut.py` (−1.8 to +3.0 s), all 21 matched side by side; 101.8 s, mean −16.8 dB, peak −1.0 dB; each beat's ambience checked against the logged loops ([capture notes](art/captures/2026-12-01_final_trailer/README.md)) |
+| Player zip v1.0 | `Packaged/NEXUS_Win64_Shipping_2026-12-01_v1.0.zip`: 365.4 MiB, 31 files, CRC test OK, every extracted file identical to the package, debug symbols left out; sha256 d74a2f14738b736fec3aa696707d0eaad477f71c36e9b5a1a1f880f79a533037. From a fresh folder: campaign **PASS 5/5**, 16/16 stations, 831.8 s (FPS under outside load 10.89 / 26.51 / 20.47 / 24.76 / 26.16) |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |
@@ -143,7 +161,7 @@ DPI-aware game with a 3D resolution rule for high-DPI displays, sector ambiences
 | T01 | Open project | No blocking load/module errors | Pass (auto) | Headless editor loads; asset verify |
 | T02 | Main menu | Appears; buttons respond | Pass (auto) | `uitest menus` / `package-test menus`: every button pressed by mouse click, plus gamepad D-pad/A/B and keyboard arrows/Enter/Escape; each result checked. Settings: both sliders, invert, 4 quality levels, display mode both ways, saved and restored. Quit closes the game (exit 0) (ADR-021) |
 | T03 | Start game | Player spawns at the arrival platform | Pass (auto) | Packaged Shipping: the first gameplay frame is the arrival platform, objective 0/3 |
-| T04 | Movement, camera, jump | Responsive; stable collision | Needs human | Code paths exercised by the autopilot |
+| T04 | Movement, camera, jump | Responsive; stable collision | **Pass (auto)** (2026-12-01) | Live gameplay QA, 5 measured steps through the game's input route, headless and rendered (Slate key route): first motion 0.03-0.08 s after the key, 90 % of jog speed after 0.21-0.26 s, top speed 450 cm/s (= jog), stopped 0.09-0.11 s after release, 0 cm height change; jump apex 196 cm, 1.28-1.33 s in the air, landed at the start height; dodge 3.9-4.0 m in 0.40-0.42 s at about 1,290 cm/s, then jog again; into a wall: 0.1-0.4 cm gap, no movement over 0.5 s; camera follows a look input with 0.00 deg lag, arm 388.1 cm (as set). Found and fixed: the dodge dashed 8.7 m (ADR-031). Limits are stated in each step's name; how the controls feel to a person is not measured |
 | T05 | Interaction detection | Prompt appears and disappears correctly | Pass (auto) | `gameplaytest`, live in the district (ADR-023): facing a station in reach shows "Activate Power Station ALPHA"; facing away, a wall dropped between player and station, and 4 m back (547 cm from the focus point, reach 240 cm) each hide it, and it returns when the condition clears; after use it hides. The briefing terminal shows "Access control terminal" the same way. 8/8 checks in each of 5 final runs (3 headless, 1 rendered, 1 in Win64 Shipping) |
 | T06 | Activate node | Count increments once | Pass (auto) | NodeActivationCountsOnce. Live (`gameplaytest`): the E key takes the station from 0/3 to 1/3, through Slate in the rendered and Shipping runs and through the game viewport client headless |
 | T07 | Reactivate same node | No duplicate progress | Pass (auto) | NodeActivationCountsOnce. Live (`gameplaytest`): a second E press at the used station leaves 1/3 |
@@ -166,7 +184,7 @@ DPI-aware game with a 3D resolution rule for high-DPI displays, sector ambiences
 | Hero, robot, drone, node, terminal turnarounds, version 1 | Pass (visual) | Inspected from `Saved/Screenshots` (not committed) |
 | Kit, props, station, terminal and gateway, version 2 | Pass (visual) | [captures/2026-11-26_phaseA](art/captures/2026-11-26_phaseA/README.md) |
 | District zones, baked | Pass (visual) | Same folder (`Shot_*`, `InGame_*`) |
-| Hero, robot and drone, version 2 turnarounds | Pass (visual); design lock pending | [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
+| Hero, robot and drone, version 2 turnarounds | Pass (visual); design locked 2026-12-01 (ADR-031) | [captures/2026-11-26_phaseB](art/captures/2026-11-26_phaseB/README.md) |
 | Skyline v2, spire halo, backdrop, street props, hub reactor v2 | Pass (visual) | [captures/2026-11-26_phaseC](art/captures/2026-11-26_phaseC/README.md) |
 | Menus, HUD, terminal, pause and end screen at 1280×720 and 1536×864 (T17) | Pass (audit and visual); 9 UI bugs fixed (ADR-021) | [captures/2026-11-26_uiflow](art/captures/2026-11-26_uiflow/README.md), `BeforeAfter_UIFixes.png` |
 | Polish pass: planet, facades, portal, halo, material-ID fixes, menu warm-up backdrop (ADR-022) | Pass (visual): three capture-review rounds (round 1 checked by hand, rounds 2 and 3 with a sceptic per finding); round 3, on the final build, found only cosmetic items | [captures/2026-11-27_polish](art/captures/2026-11-27_polish/README.md) |

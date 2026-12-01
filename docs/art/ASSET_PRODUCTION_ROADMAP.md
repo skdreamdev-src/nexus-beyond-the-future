@@ -62,7 +62,7 @@ Evidence is in [captures/2026-11-26_phaseA](captures/2026-11-26_phaseA/README.md
 | B1 | Hero armor v2: jaw guard, V visor, dual crest, segmented chest, 3-layer pauldrons, silver thighs, hand plates, boots, collar | CH-01 | M | **Built** (proposal for B4) |
 | B2 | Drone v2: 220 span, Ø 80 rings with spokes, white top cap, sensor housing, running lights | EN-01 | S | **Built** |
 | B3 | Combat robot v2: angular head with slit, 2-layer chest with core, layered shoulders, abdomen ribs, foot shells, scale 1.1 | EN-02 | M | **Built** (+ eye slit and core follow the AI state) |
-| B4 | **Design lock review:** turnarounds of B1–B3 presented for user approval (C1/C2 decisions) | MISSING_REFERENCES §4 | S | **Waiting on the user.** Sheet: [captures/2026-11-26_phaseB](captures/2026-11-26_phaseB/README.md) |
+| B4 | **Design lock review:** turnarounds of B1–B3 presented for user approval (C1/C2 decisions) | MISSING_REFERENCES §4 | S | **Locked (2026-12-01, ADR-031)** on the owner's instruction "complete this project without any condition by yourself end to end": C1 dual-blade crest, C2 V visor, and the hero and robot as built in Blender (ADR-028), the drone version 2. Sheet: [captures/2026-11-26_phaseB](captures/2026-11-26_phaseB/README.md) |
 
 **Exit criteria:**
 - Turnarounds pass G3.

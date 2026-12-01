@@ -9,8 +9,8 @@ frame and position). This script:
   2. cuts them together with short dissolves, a few captions, and a closing card,
   3. rebuilds the soundtrack from the game's own sound files (SourceArt/Audio) at the frames where they played: one-shots
      with the game's distance falloff (SA_World: 4 m inner radius, 32 m linear falloff) and stereo position relative to
-     the camera, the looping emitters (drone hover, laser charge, station hum, portal) from their logged positions, the
-     district ambience, and the game's menu music as the music bed.
+     the camera, the looping emitters (drone hover, laser charge, station hum, portal) from their logged positions, each
+     sector's ambience as logged (ADR-030), and the game's menu music as the music bed.
 Nothing is staged: every picture is a frame the game rendered during an autopilot playthrough.
 
     python Scripts/Video/make_trailer.py <capture_dir> <out.mp4> [--audio-dir SourceArt/Audio] [--font-dir <dir>]
@@ -298,8 +298,7 @@ def mix_audio(timeline, total_frames, frames, sounds, loops, audio_dir):
                 return (out_a + frame - src_a) / FPS * SR
         return None
 
-    # Music bed (the game's menu music) under the whole trailer, and the district ambience under every gameplay beat (every
-    # sector's game mode plays the same ambient loop; campaign captures span several maps, ADR-024)
+    # Music bed (the game's menu music) under the whole trailer, and the sector's ambience under every gameplay beat
     music = wav("SW_Music_Menu_Loop")
     length = int(total_frames / FPS * SR)
     if music is not None:
@@ -312,14 +311,32 @@ def mix_audio(timeline, total_frames, frames, sounds, loops, audio_dir):
         env[length - tail:length] *= np.linspace(1.0, 0.0, tail)
         out[:, 0] += reps * env
         out[:, 1] += reps * env
-    ambience = wav("SW_Amb_District_Loop")
+    # Each sector's own ambience since ADR-030: the 2D ambience loop the game logged as playing at the beat's first frame,
+    # at its logged volume. Older captures (every sector on the district loop) give the same result as before.
+    ambiences = [loop for loop in loops.values()
+                 if loop.get("kind") == "loop_2d" and str(loop.get("sound", "")).startswith("SW_Amb_")]
+
+    def ambience_at(frame):
+        if not ambiences:
+            return "SW_Amb_District_Loop", 0.55   # a capture that logged no ambience: the district loop, as before
+        playing = [loop for loop in ambiences
+                   if loop["start"] <= frame and (loop.get("stop") is None or frame <= loop["stop"])]
+        if playing:
+            latest = max(playing, key=lambda loop: loop["start"])
+            return latest["sound"], latest["volume"]
+        return None, 0.0   # the game had stopped its ambience (the ending): none in the trailer either
+
     for src_a, src_b, out_a in timeline:
         source_map = frames.get(src_a, {}).get("map", "")
-        if ambience is None or not source_map or source_map.endswith(MENU_MAP):
+        if not source_map or source_map.endswith(MENU_MAP):
+            continue
+        sound_name, volume = ambience_at(src_a)
+        ambience = wav(sound_name) if sound_name else None
+        if ambience is None:
             continue
         n = int((src_b - src_a + 1) / FPS * SR)
         offset = int(src_a / FPS * SR) % len(ambience)
-        piece = np.tile(ambience, int((offset + n) / len(ambience)) + 2)[offset:offset + n] * 0.55 * 0.55
+        piece = np.tile(ambience, int((offset + n) / len(ambience)) + 2)[offset:offset + n] * volume * 0.55
         ramp = min(int(0.15 * SR), n // 2)
         piece[:ramp] *= np.linspace(0, 1, ramp)
         piece[-ramp:] *= np.linspace(1, 0, ramp)

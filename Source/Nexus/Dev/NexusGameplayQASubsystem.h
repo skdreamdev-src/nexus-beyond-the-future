@@ -173,6 +173,7 @@ private:
 	int32 StepIndex = 0;
 	bool bActed = false;
 	float Clock = 0.0f;
+	float AvgDelta = 1.0f / 30.0f;   // smoothed frame time, for measurements accurate to a frame
 	float StepClock = 0.0f;
 	FString ActionDetail;
 	int32 Passed = 0;

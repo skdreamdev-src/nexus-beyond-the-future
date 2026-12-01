@@ -40,8 +40,8 @@ A resolution never invents a view as if it existed on the boards.
 
 | # | Asset | Conflict | Resolution |
 |---|---|---|---|
-| C1 | Hero helmet | Pointed "ear" crest (T, S3, P-1) vs smooth dome (S4, P-2/3) | Low swept **dual-blade crest** (original design; keeps the silhouette) |
-| C2 | Hero visor | Narrow V (T, S3) vs wide band (S4) | **V visor** (2 slits) |
+| C1 | Hero helmet | Pointed "ear" crest (T, S3, P-1) vs smooth dome (S4, P-2/3) | Low swept **dual-blade crest** (original design; keeps the silhouette). **Locked 2026-12-01** (ADR-031) |
+| C2 | Hero visor | Narrow V (T, S3) vs wide band (S4) | **V visor** (2 slits). **Locked 2026-12-01** (ADR-031) |
 | C3 | Hero weapon | Sword in action shots; none in turnarounds | Gauntlets (animation-backed); sword is stretch |
 | C4 | Drone | 4 designs (ring-rotor, legged, winged, sphere) | **Ring-rotor with red eye** (T, P, U agree) |
 | C5 | Power station | Glass tube (S3, G) vs pedestal with dome (U) vs tower (T) | **Glass tube + separate console** (S3 + G gameplay shot) |

@@ -150,6 +150,9 @@ void UNexusGameplayQASubsystem::Tick(float DeltaTime)
 		return;
 	}
 	Clock += DeltaTime;
+	// Smoothed frame time: a duration measured between two observations is only accurate to about one frame, which
+	// matters when other work on the PC slows the game to a few frames a second (2026-12-01: about 8 fps)
+	AvgDelta = FMath::Lerp(AvgDelta, DeltaTime, 0.1f);
 	if (Clock > 900.0f)
 	{
 		++Failures;
@@ -556,7 +559,7 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		return AlertAt >= 0.0f && AlertAt - Mark <= 1.0f;
 	}, 1.5f, 0.0f).ShotOnPass = TEXT("QA_T12_DroneAlert.png");
 
-	Add(TEXT("T12"), TEXT("alert telegraph: at least 0.9 s of warning before the drone chases or shoots"), nullptr, [this](FString& Out)
+	Add(TEXT("T12"), TEXT("alert telegraph: at least 0.9 s of warning before the drone chases or shoots (to within one frame)"), nullptr, [this](FString& Out)
 	{
 		const float AlertAt = EntryTime(ENexusAIState::Alert, Mark);
 		ENexusAIState Next = ENexusAIState::Alert;
@@ -566,8 +569,8 @@ void UNexusGameplayQASubsystem::BuildSteps()
 			Out = TEXT("still alerted");
 			return false;
 		}
-		Out = FString::Printf(TEXT("Alert lasted %.2f s (drone setting %.1f s), then %s"), NextAt - AlertAt, TestDrone->GetAITuning().AlertDuration, StateName(Next));
-		const bool bOk = (Next == ENexusAIState::Pursue || Next == ENexusAIState::Attack) && NextAt - AlertAt >= 0.9f;
+		Out = FString::Printf(TEXT("Alert lasted %.2f s (drone setting %.1f s), then %s; frame %.0f ms"), NextAt - AlertAt, TestDrone->GetAITuning().AlertDuration, StateName(Next), AvgDelta * 1000.0f);
+		const bool bOk = (Next == ENexusAIState::Pursue || Next == ENexusAIState::Attack) && NextAt - AlertAt >= 0.9f - AvgDelta;
 		bFailNow = !bOk;
 		return bOk;
 	}, 4.0f, 0.0f);
@@ -932,7 +935,7 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		return true;
 	}, nullptr, 5.0f, 0.5f);
 
-	Add(TEXT("T04"), TEXT("run: holding W, the hero moves within 0.10 s, reaches 90 % of jog speed within 0.35 s, tops out at jog speed (within 3 %), stops within 0.35 s of the release, and stays level (within 3 cm)"),
+	Add(TEXT("T04"), TEXT("run: holding W, the hero moves within 0.10 s (or 2 frames), reaches 90 % of jog speed within 0.35 s and stops within 0.35 s of the release (each to within one frame), tops out at jog speed (within 3 %), and stays level (within 3 cm)"),
 		[this](FString& Out)
 	{
 		ResetFeel();
@@ -966,9 +969,10 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		const float Move = FeelFirstMoveAt < 0.0f ? 99.0f : FeelFirstMoveAt - FeelDownAt;
 		const float To90 = FeelReach90At < 0.0f ? 99.0f : FeelReach90At - FeelDownAt;
 		const float Stop = FeelStopAt < 0.0f ? 99.0f : FeelStopAt - FeelUpAt;
-		Out = FString::Printf(TEXT("first motion after %.3f s, 90 %% of jog after %.3f s, top %.0f cm/s (jog %.0f), stopped %.3f s after release, height range %.1f cm (input route: %s)"),
-			Move, To90, FeelTopSpeed, Jog, Stop, FeelMaxZ - FeelMinZ, *InputRoute);
-		const bool bOk = Move <= 0.10f && To90 <= 0.35f && FMath::Abs(FeelTopSpeed - Jog) <= 0.03f * Jog && Stop <= 0.35f && FeelMaxZ - FeelMinZ <= 3.0f;
+		Out = FString::Printf(TEXT("first motion after %.3f s, 90 %% of jog after %.3f s, top %.0f cm/s (jog %.0f), stopped %.3f s after release, height range %.1f cm; frame %.0f ms (input route: %s)"),
+			Move, To90, FeelTopSpeed, Jog, Stop, FeelMaxZ - FeelMinZ, AvgDelta * 1000.0f, *InputRoute);
+		const bool bOk = Move <= FMath::Max(0.10f, 2.0f * AvgDelta + 0.01f) && To90 <= 0.35f + AvgDelta && FMath::Abs(FeelTopSpeed - Jog) <= 0.03f * Jog
+			&& Stop <= 0.35f + AvgDelta && FeelMaxZ - FeelMinZ <= 3.0f;
 		bFailNow = !bOk;
 		return bOk;
 	}, 4.0f, 0.5f);

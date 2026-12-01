@@ -6,7 +6,9 @@ A third-person sci-fi action game in **Unreal Engine 5.8**: a five-sector campai
 
 [![Gameplay trailer: the hero at the open gateway](trailer_poster.jpg)](NEXUS_Trailer.mp4)
 
-**[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 67 MB): all five sectors with the Blender-built hero and combat robot, from the main menu to the final screen. Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-11-29_blender_trailer/README.md)). The soundtrack is the game's own music and sound effects, placed at the frames where they played. (It was recorded before the sectors got their own ambiences, so the later sectors carry the district's.)
+**[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 68 MB): all five sectors with the Blender-built hero and combat robot, from the main menu to the final screen, recorded from the final build (2026-12-01). Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-12-01_final_trailer/README.md)). The soundtrack is the game's own music, sound effects and each sector's ambience, placed at the frames where they played.
+
+**[Play it: NEXUS v1.0 for Windows](https://github.com/skdreamdev-src/nexus-beyond-the-future/releases/tag/v1.0)** (365 MiB zip; unzip and run `NEXUS\Nexus.exe`). The whole campaign was played through from a freshly unzipped copy before release ([release notes](RELEASE_v1.0.md)).
 
 ## The slice
 
@@ -79,9 +81,9 @@ The UE5 mannequins and their animations (the hero's undersuit is the mannequin b
 - **Art fidelity:** the hero and the robot are Blender-built skinned meshes made by scripts on the UE5 mannequin's skeleton and proportions, not hand-sculpted or hand-textured, and they use the template's animation set. The hero has no cape, and the drone is still a Geometry Script assembly.
 - **Sectors:** built from the slice's kit and new primitive props, not hand-modelled environments; the planet's clouds are generated noise rather than real weather systems.
 - **Hardware:** tuned for an integrated GPU, so reflections, lighting and frame rate are budgeted for it; on this PC the packaged game compiles its pipelines at each launch (about 7–13 s, covered by a still of the menu scene; on the first launch from a freshly extracted folder it ran to its 30 s limit). Later sectors then open in about 0.5 s.
-- **Not measured with players:** control feel and difficulty need a human playtest. The autopilot needs about 14 minutes for the whole campaign; a first-time player will take longer.
+- **Not measured with players:** movement, jumps, dodges, collision and the camera are measured by the automated checks, but how the controls and the difficulty feel has not been tested with players. The autopilot needs about 14 minutes for the whole campaign; a first-time player will take longer.
 - **Combat style:** energy-gauntlet melee instead of the concepts' sword, because no sword animation set is available.
 
 ## Roadmap
 
-Optional next steps, none started: a heavy mech mini-boss, Q/R energy abilities, a cloth cape, mid-run checkpoint saves, a minimap, and a Lumen tier for discrete GPUs. Next for the characters: the owner's design review, a cloth cape, and hand-authored texture passes.
+Optional next steps, none started: a heavy mech mini-boss, Q/R energy abilities, a cloth cape, mid-run checkpoint saves, a minimap, and a Lumen tier for discrete GPUs. The character designs were locked on 2026-12-01; next for them: a cloth cape and hand-authored texture passes.

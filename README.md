@@ -14,6 +14,8 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
 
 ![Arrival vista](docs/screenshots/Showcase_Shot_10_Vista.png)
 
+**Play it:** [NEXUS v1.0 for Windows](https://github.com/skdreamdev-src/nexus-beyond-the-future/releases/tag/v1.0) (zip; unzip and run `NEXUS\Nexus.exe`).
+
 **Portfolio:** [project overview](docs/portfolio/README.md), with the gameplay trailer and screenshots, and a [technical breakdown](docs/portfolio/TECHNICAL_BREAKDOWN.md).
 
 ## Features
@@ -62,7 +64,8 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
 .\Scripts\Build\Nexus.ps1 showcase L_MainMenu "NexusShowcaseHighRes=1920x1080"  # menu still for the warm-up backdrop
 .\Scripts\Build\Nexus.ps1 gameplaytest    # live gameplay checks in the district (also: gameplaytest visual; package-test gameplay)
 .\Scripts\Build\Nexus.ps1 record <folder> # every frame of an autopilot playthrough at a fixed 30 fps step, with camera and sound logs
-python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut_blender.json  # cut the trailer (beat times belong to one capture)
+python -I Scripts\Video\retime_cut.py <old capture> <new capture> <old cut.json> <new cut.json> --sheet check.jpg  # move a cut onto a new capture
+python -I Scripts\Video\make_trailer.py <folder> NEXUS_Trailer.mp4 --beats Scripts\Video\trailer_cut_final.json  # cut the trailer (beat times belong to one capture)
 .\Scripts\Build\Nexus.ps1 photos          # photo-mode stills at story moments of an autopilot playthrough
 python -I Scripts\Art\make_icon.py .   # draw Build/Windows/Application.ico from the gateway's layout
 python -I Scripts\Art\make_planet.py .          # planet and star maps into SourceArt/Planet (committed; content imports them)
