@@ -14,8 +14,6 @@ The sectors: **Research District**, **Foundry Yards**, **Skybridge Transit**, **
 
 ![Arrival vista](docs/screenshots/Showcase_Shot_10_Vista.png)
 
-**Play it:** [NEXUS v1.0 for Windows](https://github.com/skdreamdev-src/nexus-beyond-the-future/releases/tag/v1.0) (zip; unzip and run `NEXUS\Nexus.exe`).
-
 **Portfolio:** [project overview](docs/portfolio/README.md), with the gameplay trailer and screenshots, and a [technical breakdown](docs/portfolio/TECHNICAL_BREAKDOWN.md).
 
 ## Features

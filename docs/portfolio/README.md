@@ -8,8 +8,6 @@ A third-person sci-fi action game in **Unreal Engine 5.8**: a five-sector campai
 
 **[Gameplay trailer](NEXUS_Trailer.mp4)** (102 s, 1920×1080, 30 fps, 68 MB): all five sectors with the Blender-built hero and combat robot, from the main menu to the final screen, recorded from the final build (2026-12-01). Real gameplay from the running game: Unreal Engine rendered every frame during one campaign playthrough by the project's autopilot, recorded at a fixed 30 fps game step ([capture notes](../art/captures/2026-12-01_final_trailer/README.md)). The soundtrack is the game's own music, sound effects and each sector's ambience, placed at the frames where they played.
 
-**[Play it: NEXUS v1.0 for Windows](https://github.com/skdreamdev-src/nexus-beyond-the-future/releases/tag/v1.0)** (365 MiB zip; unzip and run `NEXUS\Nexus.exe`). The whole campaign was played through from a freshly unzipped copy before release ([release notes](RELEASE_v1.0.md)).
-
 ## The slice
 
 You arrive in an abandoned research district whose power grid has failed. A security AI still runs its drones and combat robots. A briefing terminal explains the job: restore three power stations, then walk through the reawakened gateway. The mission has a beginning, a middle and an end: main menu, briefing, three objectives under watch, an unlock sequence, an ending cinematic and an end screen with stats, plus pause, restart and return to menu.
