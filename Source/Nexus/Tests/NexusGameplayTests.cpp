@@ -401,4 +401,30 @@ bool FNexusRenderScaleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ADR-032: Easy is easier than Medium is easier than Hard, and no level breaks the fairness limits
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusDifficultyTableTest, "Nexus.Settings.DifficultyTable", NexusTest::Flags)
+bool FNexusDifficultyTableTest::RunTest(const FString& Parameters)
+{
+	const FNexusDifficultyTuning& E = NexusDifficulty::Tuning(ENexusDifficulty::Easy);
+	const FNexusDifficultyTuning& M = NexusDifficulty::Tuning(ENexusDifficulty::Medium);
+	const FNexusDifficultyTuning& H = NexusDifficulty::Tuning(ENexusDifficulty::Hard);
+	TestTrue(TEXT("Medium is the tuning the checks were made against"), M.PlayerMaxHPScale == 1.0f && M.PlayerDamageScale == 1.0f && M.EnemyCooldownScale == 1.0f
+		&& M.EnemySightScale == 1.0f && M.EnemyAlertScale == 1.0f && M.EnemyChaseScale == 1.0f && M.RegenDelayScale == 1.0f && M.RegenRateScale == 1.0f);
+	TestTrue(TEXT("integrity: Easy > Medium > Hard (16 / 10 / 6 from 10)"), FMath::RoundToInt(10.0f * E.PlayerMaxHPScale) == 16 && FMath::RoundToInt(10.0f * H.PlayerMaxHPScale) == 6);
+	TestTrue(TEXT("strikes: Easy > Medium > Hard"), E.PlayerDamageScale > M.PlayerDamageScale && M.PlayerDamageScale > H.PlayerDamageScale);
+	TestTrue(TEXT("regeneration: sooner and faster on Easy, later and slower on Hard"), E.RegenDelayScale < 1.0f && E.RegenRateScale > 1.0f && H.RegenDelayScale > 1.0f && H.RegenRateScale < 1.0f);
+	TestTrue(TEXT("units attack less often on Easy, more often on Hard"), E.EnemyCooldownScale > 1.0f && H.EnemyCooldownScale < 1.0f);
+	TestTrue(TEXT("units see less far on Easy, further on Hard"), E.EnemySightScale < 1.0f && H.EnemySightScale > 1.0f);
+	for (const FNexusDifficultyTuning* T : { &E, &M, &H })
+	{
+		TestTrue(TEXT("fair: the alert telegraph is never shorter than Medium's"), T->EnemyAlertScale >= 1.0f);
+		TestTrue(TEXT("fair: units never chase faster than on Medium"), T->EnemyChaseScale <= 1.0f);
+	}
+	ENexusDifficulty Parsed = ENexusDifficulty::Medium;
+	TestTrue(TEXT("parse hard"), NexusDifficulty::Parse(TEXT("hard"), Parsed) && Parsed == ENexusDifficulty::Hard);
+	TestTrue(TEXT("parse Easy"), NexusDifficulty::Parse(TEXT("Easy"), Parsed) && Parsed == ENexusDifficulty::Easy);
+	TestFalse(TEXT("parse rejects other words"), NexusDifficulty::Parse(TEXT("nightmare"), Parsed));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

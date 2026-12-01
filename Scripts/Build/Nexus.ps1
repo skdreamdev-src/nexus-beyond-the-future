@@ -154,9 +154,14 @@ switch ($Step) {
     exit $code
   }
   "autopilot" {
-    # [map] = one level (default L_ResearchDistrict); "campaign" = every sector in order through NEXT SECTOR (ADR-024)
+    # [map] = one level (default L_ResearchDistrict); "campaign" = every sector in order through NEXT SECTOR (ADR-024);
+    # an optional second argument easy | medium | hard picks the difficulty (default Medium)
     $map = if ($Arg -and $Arg -ne "campaign") { $Arg } else { "L_ResearchDistrict" }
-    $extraArgs = if ($Arg -eq "campaign") { @("-NexusAutopilotCampaign") } else { @() }
+    # A list from the start: "$x = if (..) { @(one) }" unrolls to a string, and += then glued the next switch onto it
+    $extraArgs = @()
+    if ($Arg -eq "campaign") { $extraArgs += "-NexusAutopilotCampaign" }
+    # Optional difficulty (ADR-032): autopilot campaign hard. Automated runs play Medium otherwise.
+    if ($Extra -match '^(easy|medium|hard)$') { $extraArgs += "-NexusDifficulty=$Extra" }
     $code = Invoke-Editor (@("/Game/NEXUS/Maps/$map", "-game", "-nullrhi", "-NoSound", "-NexusAutopilot", "-NexusAutopilotQuit", "-ExecCmds=`"t.MaxFPS 60`"") + $extraArgs) $Editor
     Show-Log "NEXUS_AUTOPILOT|MISSION COMPLETE|Objective:|Error"
     exit $code

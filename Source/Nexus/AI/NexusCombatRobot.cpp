@@ -195,7 +195,7 @@ void ANexusCombatRobot::BeginSwing()
 void ANexusCombatRobot::AttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
 	bIsAttacking = false;
-	NextAttackTime = GetWorld()->GetTimeSeconds() + AttackCooldown;
+	NextAttackTime = GetWorld()->GetTimeSeconds() + GetAttackCooldown();
 }
 
 void ANexusCombatRobot::CancelAttack()

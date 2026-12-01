@@ -78,6 +78,10 @@ public:
 	/** Re-reads current values into the controls */
 	void RefreshFromSettings();
 
+	/** For the UI flow QA: these buttons' labels can coincide ("MEDIUM" is a quality and a difficulty) */
+	UButton* GetQualityButton() const { return QualityButton; }
+	UButton* GetDifficultyButton() const { return DifficultyButton; }
+
 protected:
 
 	virtual void Build() override;
@@ -87,6 +91,7 @@ protected:
 	UFUNCTION() void HandleSensitivityChanged(float Value);
 	UFUNCTION() void HandleInvertChanged(bool bChecked);
 	UFUNCTION() void HandleQualityClicked();
+	UFUNCTION() void HandleDifficultyClicked();
 	UFUNCTION() void HandleWindowClicked();
 	UFUNCTION() void HandleBackClicked();
 
@@ -100,6 +105,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SensitivityValue;
 	UPROPERTY(Transient) TObjectPtr<UCheckBox> InvertCheck;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityLabel;
+	UPROPERTY(Transient) TObjectPtr<UButton> QualityButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DifficultyLabel;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> DifficultyValue;
+	UPROPERTY(Transient) TObjectPtr<UButton> DifficultyButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> WindowLabel;
 	bool bRefreshing = false;
 };

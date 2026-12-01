@@ -530,17 +530,42 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 	Add(TEXT("settings: click Invert look Y"), ClickCheckbox(), [this, InvertIs](FString& Out) { return InvertIs(!Snap.Player.bInvertLookY)(Out); });
 	Add(TEXT("settings: click Invert look Y again"), ClickCheckbox(), [this, InvertIs](FString& Out) { return InvertIs(Snap.Player.bInvertLookY)(Out); });
 
-	auto QualityButton = [this]() -> UButton*
+	// Through the settings panel: a label alone is ambiguous since "MEDIUM" is also a difficulty (ADR-032)
+	auto SettingsPanel = [this]() -> UNexusSettingsPanel*
 	{
-		for (const TCHAR* Name : QualityNames)
-		{
-			if (UButton* Button = FindButton(Name))
-			{
-				return Button;
-			}
-		}
-		return nullptr;
+		const TArray<UNexusSettingsPanel*> Panels = ShownWidgets<UNexusSettingsPanel>();
+		return Panels.Num() > 0 ? Panels[0] : nullptr;
 	};
+	auto QualityButton = [SettingsPanel]() -> UButton*
+	{
+		const UNexusSettingsPanel* Panel = SettingsPanel();
+		return Panel ? Panel->GetQualityButton() : nullptr;
+	};
+	auto DifficultyButton = [SettingsPanel]() -> UButton*
+	{
+		const UNexusSettingsPanel* Panel = SettingsPanel();
+		return Panel ? Panel->GetDifficultyButton() : nullptr;
+	};
+	// Difficulty: three presses go round Easy -> Medium -> Hard and back to where the player had it. Each press must change
+	// the label, the saved setting and what the game applies (the hero's integrity scale)
+	for (int32 Press = 1; Press <= 3; ++Press)
+	{
+		Add(FString::Printf(TEXT("settings: click Difficulty (%d of 3, cycles back to the start)"), Press), [DifficultyButton, this](FString& Out)
+		{
+			return ClickWidget(DifficultyButton(), FVector2D(0.5f, 0.5f), Out);
+		}, [this, Press, DifficultyButton](FString& Out)
+		{
+			const ENexusDifficulty Expected = static_cast<ENexusDifficulty>((static_cast<int32>(Snap.Player.Difficulty) + Press) % 3);
+			const UButton* Button = DifficultyButton();
+			const FString Label = Button ? LabelOf(Button) : TEXT("?");
+			const UNexusSaveGame* Saved = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(UNexusGameInstance::GetSettingsSlot(), 0));
+			const bool bSaved = Saved && Saved->Settings.Difficulty == Expected;
+			const ENexusDifficulty Live = GI()->GetDifficulty();
+			Out = FString::Printf(TEXT("difficulty %s, label %s, saved %s, integrity scale %.1f"), *NexusDifficulty::Name(Live).ToString(), *Label,
+				bSaved ? TEXT("yes") : TEXT("no"), NexusDifficulty::CurrentTuning(this).PlayerMaxHPScale);
+			return Live == Expected && Label == NexusDifficulty::Name(Expected).ToString() && bSaved;
+		}, 8.0f);
+	}
 	for (int32 Press = 1; Press <= 4; ++Press)
 	{
 		Add(FString::Printf(TEXT("settings: click Graphics quality (%d of 4, cycles back to the start)"), Press), [QualityButton, this](FString& Out)

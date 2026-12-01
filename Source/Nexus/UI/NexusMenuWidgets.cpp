@@ -237,8 +237,16 @@ void UNexusSettingsPanel::Build()
 	RegisterFocusable(InvertCheck);
 	AddRow(LOCTEXT("Invert", "Invert look Y"), InvertCheck, nullptr);
 
+	// Difficulty first among the buttons: it changes the game, the two below change the picture (ADR-032)
+	UTextBlock* DifficultyText = nullptr;
+	DifficultyButton = MakeMenuButton(FText::GetEmpty(), &DifficultyText);
+	DifficultyLabel = DifficultyText;
+	DifficultyButton->OnClicked.AddDynamic(this, &UNexusSettingsPanel::HandleDifficultyClicked);
+	DifficultyValue = Text(WidgetTree, FText::GetEmpty(), 15, Color::TextDim);
+	AddRow(LOCTEXT("Difficulty", "Difficulty"), DifficultyButton, DifficultyValue);
+
 	UTextBlock* QualityText = nullptr;
-	UButton* QualityButton = MakeMenuButton(FText::GetEmpty(), &QualityText);
+	QualityButton = MakeMenuButton(FText::GetEmpty(), &QualityText);
 	QualityLabel = QualityText;
 	QualityButton->OnClicked.AddDynamic(this, &UNexusSettingsPanel::HandleQualityClicked);
 	AddRow(LOCTEXT("Quality", "Graphics quality"), QualityButton, nullptr);
@@ -284,6 +292,8 @@ void UNexusSettingsPanel::UpdateLabels()
 	VolumeValue->SetText(FText::AsPercent(GI->GetPlayerSettings().MasterVolume));
 	SensitivityValue->SetText(FText::FromString(FString::Printf(TEXT("%.2fx"), GI->GetPlayerSettings().LookSensitivity)));
 	QualityLabel->SetText(QualityName(GI->GetGraphicsQuality()));
+	DifficultyLabel->SetText(NexusDifficulty::Name(GI->GetDifficulty()));
+	DifficultyValue->SetText(NexusDifficulty::Description(GI->GetDifficulty()));
 	WindowLabel->SetText(GI->IsFullscreen() ? LOCTEXT("Fullscreen", "FULLSCREEN") : LOCTEXT("Windowed", "WINDOWED"));
 }
 
@@ -328,6 +338,18 @@ void UNexusSettingsPanel::HandleQualityClicked()
 	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
 	{
 		GI->SetGraphicsQuality((GI->GetGraphicsQuality() + 1) % 4);
+		PlayClickSound();
+		UpdateLabels();
+	}
+}
+
+void UNexusSettingsPanel::HandleDifficultyClicked()
+{
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		// Easy -> Medium -> Hard -> Easy
+		const int32 Next = (static_cast<int32>(GI->GetDifficulty()) + 1) % 3;
+		GI->SetDifficulty(static_cast<ENexusDifficulty>(Next));
 		PlayClickSound();
 		UpdateLabels();
 	}

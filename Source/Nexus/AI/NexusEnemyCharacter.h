@@ -48,9 +48,11 @@ public:
 	ANexusPatrolRoute* GetPatrolRoute() const { return PatrolRoute; }
 
 	float GetPatrolSpeed() const { return PatrolSpeed; }
-	float GetChaseSpeed() const { return ChaseSpeed; }
-	float GetSightRadius() const { return SightRadius; }
-	float GetLoseSightRadius() const { return LoseSightRadius; }
+	/** These follow the difficulty (ADR-032) */
+	float GetChaseSpeed() const;
+	float GetSightRadius() const;
+	float GetLoseSightRadius() const;
+	float GetAttackCooldown() const;
 	float GetSightHalfAngle() const { return SightHalfAngle; }
 	FName GetUnitName() const { return UnitName; }
 

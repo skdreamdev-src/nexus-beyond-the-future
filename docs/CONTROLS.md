@@ -18,6 +18,7 @@ These settings are in the Settings panel, are saved between sessions, and apply 
 - master volume
 - look sensitivity
 - invert look Y
+- difficulty (Easy / Medium / Hard): the hero's integrity (16 / 10 / 6) and how sharp the security units are; it applies at once, and best times are kept per difficulty (ADR-032)
 - graphics quality (Low / Medium / High / Epic)
 - display mode (fullscreen / windowed)
 

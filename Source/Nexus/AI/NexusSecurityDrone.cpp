@@ -292,7 +292,7 @@ void ANexusSecurityDrone::FireLaser()
 	UpdateBeam(Start, BeamEnd, 5.0f, 60.0f);
 	BeamFadeRemaining = 0.18f;
 	bIsAttacking = false;
-	NextAttackTime = GetWorld()->GetTimeSeconds() + AttackCooldown;
+	NextAttackTime = GetWorld()->GetTimeSeconds() + GetAttackCooldown();
 }
 
 void ANexusSecurityDrone::UpdateBeam(const FVector& Start, const FVector& End, float Thickness, float Intensity)

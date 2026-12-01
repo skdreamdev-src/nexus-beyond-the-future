@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "CombatAttacker.h"
 #include "CombatDamageable.h"
+#include "NexusTypes.h"
 #include "Animation/AnimInstance.h"
 #include "NexusCharacter.generated.h"
 
@@ -151,6 +152,13 @@ protected:
 	/** HP per second once out of combat */
 	UPROPERTY(EditAnywhere, Category="Damage|Regeneration")
 	float RegenRate = 0.75f;
+
+	/** MaxHP as set on the class: the difficulty scales it (ADR-032) */
+	float BaseMaxHP = 10.0f;
+	/** Integrity follows the difficulty: set at spawn, and rescaled in proportion when the difficulty changes */
+	void ApplyDifficultyToHealth(bool bAtSpawn);
+	void HandleDifficultyChanged(ENexusDifficulty Level);
+	FDelegateHandle DifficultyHandle;
 
 	// ---- Movement -------------------------------------------------------------------
 

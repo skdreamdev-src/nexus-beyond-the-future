@@ -89,7 +89,12 @@ void ANexusCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentHP = MaxHP;
+	BaseMaxHP = MaxHP;
+	ApplyDifficultyToHealth(/*bAtSpawn*/ true);
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		DifficultyHandle = GI->OnDifficultyChanged.AddUObject(this, &ANexusCharacter::HandleDifficultyChanged);
+	}
 	GetCharacterMovement()->MaxWalkSpeed = JogSpeed;
 	CameraBoom->TargetArmLength = DefaultCameraDistance;
 
@@ -120,6 +125,10 @@ void ANexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(InvulnerabilityTimer);
 		World->GetTimerManager().ClearTimer(DodgeRootMotionTimer);
 	}
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->OnDifficultyChanged.Remove(DifficultyHandle);
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -135,9 +144,10 @@ void ANexusCharacter::Tick(float DeltaSeconds)
 
 	// Out-of-combat regeneration
 	const float Now = GetWorld()->GetTimeSeconds();
-	if (CurrentHP < MaxHP && Now - LastDamageTime > RegenDelay)
+	const FNexusDifficultyTuning& Difficulty = NexusDifficulty::CurrentTuning(this);
+	if (CurrentHP < MaxHP && Now - LastDamageTime > RegenDelay * Difficulty.RegenDelayScale)
 	{
-		CurrentHP = FMath::Min(MaxHP, CurrentHP + RegenRate * DeltaSeconds);
+		CurrentHP = FMath::Min(MaxHP, CurrentHP + RegenRate * Difficulty.RegenRateScale * DeltaSeconds);
 		BroadcastHealth();
 	}
 
@@ -501,8 +511,9 @@ void ANexusCharacter::DoAttackTrace(FName DamageSourceBone)
 		{
 			Damaged.Add(Actor);
 			const FVector Impulse = (Hit.ImpactNormal * -MeleeKnockbackImpulse) + (FVector::UpVector * MeleeLaunchImpulse);
-			Damageable->ApplyDamage(MeleeDamage, this, Hit.ImpactPoint, Impulse);
-			DealtDamage(MeleeDamage, Hit.ImpactPoint);
+			const float Damage = MeleeDamage * NexusDifficulty::CurrentTuning(this).PlayerDamageScale;   // ADR-032
+			Damageable->ApplyDamage(Damage, this, Hit.ImpactPoint, Impulse);
+			DealtDamage(Damage, Hit.ImpactPoint);
 		}
 	}
 }
@@ -682,6 +693,27 @@ void ANexusCharacter::Landed(const FHitResult& Hit)
 void ANexusCharacter::BroadcastHealth()
 {
 	OnHealthChanged.Broadcast(CurrentHP, MaxHP);
+}
+
+void ANexusCharacter::ApplyDifficultyToHealth(bool bAtSpawn)
+{
+	const float NewMax = FMath::Max(1.0f, FMath::RoundToFloat(BaseMaxHP * NexusDifficulty::CurrentTuning(this).PlayerMaxHPScale));
+	if (bAtSpawn || MaxHP <= 0.0f)
+	{
+		CurrentHP = NewMax;
+	}
+	else if (!bIsDead)
+	{
+		CurrentHP = FMath::Clamp(CurrentHP / MaxHP * NewMax, 0.1f, NewMax);   // keep the same share of integrity
+	}
+	MaxHP = NewMax;
+}
+
+void ANexusCharacter::HandleDifficultyChanged(ENexusDifficulty Level)
+{
+	ApplyDifficultyToHealth(/*bAtSpawn*/ false);
+	BroadcastHealth();
+	UE_LOG(LogNexus, Log, TEXT("Hero integrity for %s: %.1f / %.0f"), *NexusDifficulty::Name(Level).ToString(), CurrentHP, MaxHP);
 }
 
 // ---------------------------------------------------------------------------

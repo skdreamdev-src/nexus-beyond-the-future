@@ -6,6 +6,7 @@
 #include "NexusEncounterSubsystem.h"
 #include "NexusPatrolRoute.h"
 #include "NexusCharacter.h"
+#include "NexusGameInstance.h"
 #include "Nexus.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISenseConfig_Sight.h"
@@ -64,11 +65,13 @@ void ANexusSecurityAIController::OnPossess(APawn* InPawn)
 		return;
 	}
 
-	// Per-unit senses
-	SightConfig->SightRadius = Enemy->GetSightRadius();
-	SightConfig->LoseSightRadius = Enemy->GetLoseSightRadius();
-	SightConfig->PeripheralVisionAngleDegrees = Enemy->GetSightHalfAngle();
-	PerceptionComponent->ConfigureSense(*SightConfig);
+	// Per-unit senses; the sight radius follows the difficulty (ADR-032), also when it changes during a sector
+	ApplySightConfig();
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		GI->OnDifficultyChanged.Remove(DifficultyHandle);
+		DifficultyHandle = GI->OnDifficultyChanged.AddWeakLambda(this, [this](ENexusDifficulty) { ApplySightConfig(); });
+	}
 	PerceptionComponent->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &ANexusSecurityAIController::HandlePerception);
 
 	HomeLocation = Enemy->GetActorLocation();
@@ -615,4 +618,17 @@ float ANexusSecurityAIController::DistanceFromPatrolArea(const ANexusEnemyCharac
 		Best = FMath::Min(Best, static_cast<float>(FVector2D::Distance(Here, A + AB * T)));
 	}
 	return Best;
+}
+
+void ANexusSecurityAIController::ApplySightConfig()
+{
+	const ANexusEnemyCharacter* Enemy = GetEnemy();
+	if (!Enemy || !SightConfig || !PerceptionComponent)
+	{
+		return;
+	}
+	SightConfig->SightRadius = Enemy->GetSightRadius();
+	SightConfig->LoseSightRadius = Enemy->GetLoseSightRadius();
+	SightConfig->PeripheralVisionAngleDegrees = Enemy->GetSightHalfAngle();
+	PerceptionComponent->ConfigureSense(*SightConfig);
 }

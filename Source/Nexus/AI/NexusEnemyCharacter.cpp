@@ -1,6 +1,7 @@
 // NEXUS: Beyond the Future
 
 #include "NexusEnemyCharacter.h"
+#include "NexusGameInstance.h"
 #include "NexusSecurityAIController.h"
 #include "NexusGameMode.h"
 #include "NexusGameData.h"
@@ -74,10 +75,30 @@ bool ANexusEnemyCharacter::IsAttackReady() const
 	return !bIsDead && !bIsAttacking && GetWorld() && GetWorld()->GetTimeSeconds() >= NextAttackTime;
 }
 
+float ANexusEnemyCharacter::GetChaseSpeed() const
+{
+	return ChaseSpeed * NexusDifficulty::CurrentTuning(this).EnemyChaseScale;
+}
+
+float ANexusEnemyCharacter::GetSightRadius() const
+{
+	return SightRadius * NexusDifficulty::CurrentTuning(this).EnemySightScale;
+}
+
+float ANexusEnemyCharacter::GetLoseSightRadius() const
+{
+	return LoseSightRadius * NexusDifficulty::CurrentTuning(this).EnemySightScale;
+}
+
+float ANexusEnemyCharacter::GetAttackCooldown() const
+{
+	return AttackCooldown * NexusDifficulty::CurrentTuning(this).EnemyCooldownScale;
+}
+
 FNexusAITuning ANexusEnemyCharacter::GetAITuning() const
 {
 	FNexusAITuning T;
-	T.AlertDuration = AlertDuration;
+	T.AlertDuration = AlertDuration * NexusDifficulty::CurrentTuning(this).EnemyAlertScale;
 	T.ReacquireAlertDuration = FMath::Min(0.35f, AlertDuration);
 	T.LoseTargetGrace = LoseTargetGrace;
 	T.SearchDuration = SearchDuration;

@@ -397,7 +397,8 @@ void UNexusPauseMenuWidget::NativeConstruct()
 		{
 			if (const FNexusCampaignLevel* Level = GI->GetCurrentLevel())
 			{
-				Line = FString::Printf(TEXT("SECTOR %d / %d  —  %s"), GI->GetCurrentLevelIndex() + 1, GI->GetLevelCount(), *Level->Title.ToUpper());
+				Line = FString::Printf(TEXT("SECTOR %d / %d  —  %s  —  %s"), GI->GetCurrentLevelIndex() + 1, GI->GetLevelCount(), *Level->Title.ToUpper(),
+					*NexusDifficulty::Name(GI->GetDifficulty()).ToString());
 			}
 		}
 		SectorText->SetText(FText::FromString(Line));
@@ -555,10 +556,12 @@ void UNexusEndScreenWidget::SetResult(const FNexusLevelResult& Result)
 	// A level completed before shows its best time under this run's, unless this run beat it ("(new best)" instead)
 	const bool bShowBest = !Result.bNewBestTime && Result.PreviousBestTime > 0.0f;
 	const FString BestLine = bShowBest ? FString::Printf(TEXT("\nBest time   %s"), *FormatTime(Result.PreviousBestTime)) : FString();
+	// The difficulty the run was played on (ADR-032); best times are kept per difficulty
+	const FString DifficultyLine = FString::Printf(TEXT("\nDifficulty   %s"), *NexusDifficulty::Name(NexusDifficulty::Current(this)).ToString());
 	FString Lines = FString::Printf(
-		TEXT("Sector time   %s%s%s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
+		TEXT("Sector time   %s%s%s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d%s"),
 		*FormatTime(S.ElapsedSeconds), Result.bNewBestTime ? TEXT("   (new best)") : TEXT(""), *BestLine, S.NodesActivated, S.NodesTotal,
-		S.EnemiesDisabled, S.LogsFound, S.LogsTotal, S.Respawns);
+		S.EnemiesDisabled, S.LogsFound, S.LogsTotal, S.Respawns, *DifficultyLine);
 
 	if (bFinal)
 	{
@@ -571,8 +574,9 @@ void UNexusEndScreenWidget::SetResult(const FNexusLevelResult& Result)
 		{
 			const FNexusMissionStats& T = Result.RunTotals;
 			Lines = FString::Printf(
-				TEXT("Sectors cleared   %d\nTotal time   %s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d"),
-				Result.LevelsPlayed, *FormatTime(T.ElapsedSeconds), T.NodesActivated, T.NodesTotal, T.EnemiesDisabled, T.LogsFound, T.LogsTotal, T.Respawns);
+				TEXT("Sectors cleared   %d\nTotal time   %s\nPower stations   %d / %d\nSecurity units disabled   %d\nData logs recovered   %d / %d\nSystem reboots   %d%s"),
+				Result.LevelsPlayed, *FormatTime(T.ElapsedSeconds), T.NodesActivated, T.NodesTotal, T.EnemiesDisabled, T.LogsFound, T.LogsTotal, T.Respawns,
+				*DifficultyLine);
 		}
 	}
 	else

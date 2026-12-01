@@ -9,6 +9,48 @@ class UWorld;
 class USoundBase;
 
 /** States of the shared security AI state machine (drone and combat robot) */
+/** Difficulty levels (ADR-032). Medium is the tuning every check and measurement was made against. */
+UENUM(BlueprintType)
+enum class ENexusDifficulty : uint8
+{
+	Easy,
+	Medium,
+	Hard
+};
+
+/**
+ *  What a difficulty level changes (ADR-032). Applied live, through the accessors that read it, so a change in the
+ *  settings takes effect at once. Two limits keep every level fair: the warning before a security unit attacks is never
+ *  shorter than Medium's (EnemyAlertScale >= 1), and units never chase faster than on Medium, which is slower than the
+ *  hero jogs (EnemyChaseScale <= 1). The drone's laser telegraph is the same on every level.
+ */
+struct FNexusDifficultyTuning
+{
+	float PlayerMaxHPScale = 1.0f;     // the hero's integrity (10 on Medium)
+	float RegenDelayScale = 1.0f;      // seconds without damage before integrity regenerates
+	float RegenRateScale = 1.0f;       // integrity regenerated per second
+	float PlayerDamageScale = 1.0f;    // the hero's strikes against security units
+	float EnemyCooldownScale = 1.0f;   // time between a unit's attacks
+	float EnemySightScale = 1.0f;      // sight and lose-sight radius
+	float EnemyAlertScale = 1.0f;      // the alert telegraph before a chase or attack (never below 1)
+	float EnemyChaseScale = 1.0f;      // chase speed (never above 1)
+};
+
+namespace NexusDifficulty
+{
+	/** The tuning of a level */
+	const FNexusDifficultyTuning& Tuning(ENexusDifficulty Level);
+	/** "EASY" / "MEDIUM" / "HARD" */
+	FText Name(ENexusDifficulty Level);
+	/** One line for the settings panel */
+	FText Description(ENexusDifficulty Level);
+	/** The level in effect (the game instance's; Medium without one, e.g. in automation tests) */
+	ENexusDifficulty Current(const UObject* WorldContext);
+	inline const FNexusDifficultyTuning& CurrentTuning(const UObject* WorldContext) { return Tuning(Current(WorldContext)); }
+	/** Parses "Easy" / "Medium" / "Hard" (any case); false if it is none of them */
+	bool Parse(const FString& Text, ENexusDifficulty& Out);
+}
+
 UENUM(BlueprintType)
 enum class ENexusAIState : uint8
 {

@@ -53,6 +53,21 @@ void UNexusGameInstance::Init()
 	// QA runs keep their own progress and start from none, so automated runs never touch a player's campaign and every
 	// run sees the menu a new player sees (code review: progress left by earlier runs made CONTINUE the focused button
 	// in captures while the autopilot pressed NEW GAME)
+	// Difficulty (ADR-032): automated runs play Medium, the tuning every check was made against, unless the command line
+	// names a level; they never read or change what the player chose
+	FString DifficultyArg;
+	if (FParse::Value(Cmd, TEXT("NexusDifficulty="), DifficultyArg))
+	{
+		bDifficultyPinned = NexusDifficulty::Parse(DifficultyArg, PinnedDifficulty);
+	}
+	if (bUIFlow || FParse::Param(Cmd, TEXT("NexusAutopilot")) || FParse::Param(Cmd, TEXT("NexusGameplayQA")))
+	{
+		bDifficultyPinned = true;
+	}
+	if (bDifficultyPinned)
+	{
+		UE_LOG(LogNexus, Display, TEXT("Difficulty for this run: %s (pinned; the player's saved setting is not used)"), *NexusDifficulty::Name(PinnedDifficulty).ToString());
+	}
 	if (bUIFlow || FParse::Param(Cmd, TEXT("NexusAutopilot")) || FParse::Param(Cmd, TEXT("NexusGameplayQA")))
 	{
 		ProgressSlot = TEXT("NexusProgress_QA");
@@ -228,11 +243,12 @@ FNexusLevelResult UNexusGameInstance::RecordLevelComplete(const FNexusMissionSta
 
 		if (Progress && Levels.IsValidIndex(CurrentLevelIndex))
 		{
-			if (Progress->BestTimes.Num() < Levels.Num())
+			TArray<float>& Times = *BestTimesFor(GetDifficulty());
+			if (Times.Num() < Levels.Num())
 			{
-				Progress->BestTimes.SetNumZeroed(Levels.Num());
+				Times.SetNumZeroed(Levels.Num());
 			}
-			float& Best = Progress->BestTimes[CurrentLevelIndex];
+			float& Best = Times[CurrentLevelIndex];
 			PreviousBestTime = Best;
 			if (Stats.NodesTotal > 0 && Stats.NodesActivated >= Stats.NodesTotal && (Best <= 0.0f || Stats.ElapsedSeconds < Best))
 			{
@@ -292,7 +308,22 @@ int32 UNexusGameInstance::GetContinueLevel() const
 
 float UNexusGameInstance::GetBestTime(int32 Index) const
 {
-	return Progress && Progress->BestTimes.IsValidIndex(Index) ? Progress->BestTimes[Index] : 0.0f;
+	const TArray<float>* Times = BestTimesFor(GetDifficulty());
+	return Times && Times->IsValidIndex(Index) ? (*Times)[Index] : 0.0f;
+}
+
+TArray<float>* UNexusGameInstance::BestTimesFor(ENexusDifficulty Level) const
+{
+	if (!Progress)
+	{
+		return nullptr;
+	}
+	switch (Level)
+	{
+	case ENexusDifficulty::Easy: return &Progress->BestTimesEasy;
+	case ENexusDifficulty::Hard: return &Progress->BestTimesHard;
+	default:                     return &Progress->BestTimes;
+	}
 }
 
 bool UNexusGameInstance::IsCampaignComplete() const
@@ -346,13 +377,31 @@ void UNexusGameInstance::QuitToDesktop()
 	UKismetSystemLibrary::QuitGame(this, UGameplayStatics::GetPlayerController(this, 0), EQuitPreference::Quit, false);
 }
 
+void UNexusGameInstance::SetDifficulty(ENexusDifficulty Level)
+{
+	FNexusPlayerSettings S = PlayerSettings;
+	S.Difficulty = Level;
+	SetPlayerSettings(S);
+}
+
 void UNexusGameInstance::SetPlayerSettings(const FNexusPlayerSettings& NewSettings)
 {
+	const ENexusDifficulty Before = GetDifficulty();
+	if (bDifficultyPinned && NewSettings.Difficulty != PlayerSettings.Difficulty)
+	{
+		PinnedDifficulty = NewSettings.Difficulty;   // a choice made in the menus of an automated run applies to that run
+	}
 	PlayerSettings = NewSettings;
 	PlayerSettings.MasterVolume = FMath::Clamp(PlayerSettings.MasterVolume, 0.0f, 1.0f);
 	PlayerSettings.LookSensitivity = FMath::Clamp(PlayerSettings.LookSensitivity, 0.1f, 4.0f);
 	ApplyAudioSettings();
 	SavePlayerSettings();
+	if (GetDifficulty() != Before)
+	{
+		UE_LOG(LogNexus, Log, TEXT("Difficulty: %s"), *NexusDifficulty::Name(GetDifficulty()).ToString());
+		Trace(FString::Printf(TEXT("difficulty: %s"), *NexusDifficulty::Name(GetDifficulty()).ToString()));
+		OnDifficultyChanged.Broadcast(GetDifficulty());
+	}
 }
 
 int32 UNexusGameInstance::GetGraphicsQuality() const
@@ -543,4 +592,78 @@ void UNexusGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
 		LoadedWorld ? *LoadedWorld->URL.ToString() : TEXT(""), Found == INDEX_NONE ? 0 : Found + 1, Levels.Num()));
 	ApplyAudioSettings();
 	ApplyRenderScale();
+}
+
+// ---------------------------------------------------------------------------
+// Difficulty (ADR-032)
+// ---------------------------------------------------------------------------
+
+namespace NexusDifficulty
+{
+	const FNexusDifficultyTuning& Tuning(ENexusDifficulty Level)
+	{
+		static const FNexusDifficultyTuning Easy = [] {
+			FNexusDifficultyTuning T;
+			T.PlayerMaxHPScale = 1.6f;     // 16 integrity
+			T.RegenDelayScale = 0.6f;
+			T.RegenRateScale = 1.5f;
+			T.PlayerDamageScale = 1.5f;    // a drone falls in 2 strikes instead of 3
+			T.EnemyCooldownScale = 1.4f;
+			T.EnemySightScale = 0.8f;
+			T.EnemyAlertScale = 1.5f;
+			T.EnemyChaseScale = 0.9f;
+			return T;
+		}();
+		static const FNexusDifficultyTuning Medium;
+		static const FNexusDifficultyTuning Hard = [] {
+			FNexusDifficultyTuning T;
+			T.PlayerMaxHPScale = 0.6f;     // 6 integrity
+			T.RegenDelayScale = 1.5f;
+			T.RegenRateScale = 0.75f;
+			T.PlayerDamageScale = 0.75f;   // a drone takes 4 strikes
+			T.EnemyCooldownScale = 0.75f;
+			T.EnemySightScale = 1.15f;
+			return T;
+		}();
+		switch (Level)
+		{
+		case ENexusDifficulty::Easy: return Easy;
+		case ENexusDifficulty::Hard: return Hard;
+		default:                     return Medium;
+		}
+	}
+
+	FText Name(ENexusDifficulty Level)
+	{
+		switch (Level)
+		{
+		case ENexusDifficulty::Easy: return NSLOCTEXT("NexusDifficulty", "Easy", "EASY");
+		case ENexusDifficulty::Hard: return NSLOCTEXT("NexusDifficulty", "Hard", "HARD");
+		default:                     return NSLOCTEXT("NexusDifficulty", "Medium", "MEDIUM");
+		}
+	}
+
+	FText Description(ENexusDifficulty Level)
+	{
+		switch (Level)
+		{
+		case ENexusDifficulty::Easy: return NSLOCTEXT("NexusDifficulty", "EasyText", "16 integrity, gentler security");
+		case ENexusDifficulty::Hard: return NSLOCTEXT("NexusDifficulty", "HardText", "6 integrity, sharper security");
+		default:                     return NSLOCTEXT("NexusDifficulty", "MediumText", "10 integrity, as designed");
+		}
+	}
+
+	ENexusDifficulty Current(const UObject* WorldContext)
+	{
+		const UNexusGameInstance* GI = WorldContext ? UNexusGameInstance::Get(WorldContext) : nullptr;
+		return GI ? GI->GetDifficulty() : ENexusDifficulty::Medium;
+	}
+
+	bool Parse(const FString& Text, ENexusDifficulty& Out)
+	{
+		if (Text.Equals(TEXT("Easy"), ESearchCase::IgnoreCase)) { Out = ENexusDifficulty::Easy; return true; }
+		if (Text.Equals(TEXT("Medium"), ESearchCase::IgnoreCase) || Text.Equals(TEXT("Normal"), ESearchCase::IgnoreCase)) { Out = ENexusDifficulty::Medium; return true; }
+		if (Text.Equals(TEXT("Hard"), ESearchCase::IgnoreCase)) { Out = ENexusDifficulty::Hard; return true; }
+		return false;
+	}
 }

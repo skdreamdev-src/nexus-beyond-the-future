@@ -1,8 +1,19 @@
-# NEXUS: Beyond the Future — v1.0
+# NEXUS: Beyond the Future — v1.1
 
 **A game by Sude Karatas.** A third-person sci-fi action game made in Unreal Engine 5.8.
 
 The power network of a futuristic city has failed, and its security AI still guards it. Across five sectors you restore the power stations, deal with security drones and combat robots, and open each sector's gateway: Research District, Foundry Yards, Skybridge Transit, Cryo Archive and Nexus Core.
+
+**New in v1.1: difficulty levels.** Choose Easy, Medium or Hard in Settings (also from the pause menu; it applies at once):
+
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Your integrity | 16 | 10 | 6 |
+| Regeneration | sooner and faster | normal | later and slower |
+| Your strikes | stronger (a drone falls in 2) | normal (3) | weaker (4) |
+| Security units | see less far, attack less often, slower chase | as designed | see further, attack more often |
+
+No level shortens the warnings before an attack (Easy lengthens them), so Hard is harder, never less readable. Best times are kept per difficulty.
 
 [Gameplay trailer](https://github.com/skdreamdev-src/nexus-beyond-the-future/blob/main/docs/portfolio/NEXUS_Trailer.mp4) · [Project overview](https://github.com/skdreamdev-src/nexus-beyond-the-future/blob/main/docs/portfolio/README.md)
 

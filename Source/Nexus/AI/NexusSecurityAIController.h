@@ -59,6 +59,9 @@ protected:
 	TObjectPtr<UAISenseConfig_Sight> SightConfig;
 
 private:
+	/** Sight radius, lose-sight radius and angle from the unit, which follow the difficulty (ADR-032) */
+	void ApplySightConfig();
+	FDelegateHandle DifficultyHandle;
 
 	void UpdateAI();
 	void EnterState(ENexusAIState NewState);

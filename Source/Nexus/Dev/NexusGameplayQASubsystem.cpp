@@ -1143,6 +1143,40 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		return bOk;
 	}, 4.0f, 0.3f);
 
+	// ---- Difficulty (ADR-032): applied live to the hero and the security units, then back to Medium ---------------
+	Add(TEXT("DIFF"), TEXT("difficulty: Easy, Medium and Hard set the hero's integrity (16 / 10 / 6) and the units' sight, chase and alert; the warning never gets shorter and units never chase faster than on Medium"),
+		[this](FString& Out)
+	{
+		UNexusGameInstance* Instance = UNexusGameInstance::Get(this);
+		ANexusCharacter* Player = Hero();
+		const ANexusSecurityDrone* Drone = TestDrone.Get();
+		if (!Instance || !Player || !Drone)
+		{
+			Out = TEXT("no game instance, hero or drone");
+			return false;
+		}
+		const ENexusDifficulty Before = Instance->GetDifficulty();
+		const float MediumAlert = Drone->GetAITuning().AlertDuration;
+		const float MediumChase = Drone->GetChaseSpeed();
+		bool bOk = Before == ENexusDifficulty::Medium;
+		TArray<FString> Parts;
+		for (const ENexusDifficulty Level : { ENexusDifficulty::Easy, ENexusDifficulty::Medium, ENexusDifficulty::Hard })
+		{
+			Instance->SetDifficulty(Level);
+			const float Expected = Level == ENexusDifficulty::Easy ? 16.0f : Level == ENexusDifficulty::Hard ? 6.0f : 10.0f;
+			const float Alert = Drone->GetAITuning().AlertDuration;
+			const float Chase = Drone->GetChaseSpeed();
+			Parts.Add(FString::Printf(TEXT("%s: integrity %.0f/%.0f, drone sight %.0f, chase %.0f, alert %.2f s"), *NexusDifficulty::Name(Level).ToString(),
+				Player->GetCurrentHP(), Player->GetMaxHP(), Drone->GetSightRadius(), Chase, Alert));
+			bOk &= FMath::IsNearlyEqual(Player->GetMaxHP(), Expected) && FMath::IsNearlyEqual(Player->GetCurrentHP(), Expected)
+				&& Alert >= MediumAlert - KINDA_SMALL_NUMBER && Chase <= MediumChase + KINDA_SMALL_NUMBER && Chase < Player->GetJogSpeed();
+		}
+		Instance->SetDifficulty(ENexusDifficulty::Medium);
+		bOk &= FMath::IsNearlyEqual(Player->GetMaxHP(), 10.0f);
+		Out = FString::Join(Parts, TEXT("; "));
+		return bOk;
+	}, nullptr, 5.0f, 0.3f);
+
 	Add(TEXT("setup"), TEXT("restore: walls gone, every unit can see again, player back at the start"), [this](FString& Out)
 	{
 		ClearBlockers();

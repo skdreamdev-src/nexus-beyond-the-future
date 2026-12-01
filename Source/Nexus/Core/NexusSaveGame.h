@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "NexusTypes.h"
 #include "NexusSaveGame.generated.h"
 
 /** Player-facing settings persisted between sessions (graphics/window mode live in GameUserSettings) */
@@ -22,6 +23,10 @@ struct FNexusPlayerSettings
 
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category="Settings")
 	bool bInvertLookY = false;
+
+	/** ADR-032. Saves from before it load as Medium, the game as it was tuned */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category="Settings")
+	ENexusDifficulty Difficulty = ENexusDifficulty::Medium;
 };
 
 /**
@@ -43,9 +48,17 @@ public:
 	UPROPERTY(SaveGame)
 	int32 ContinueLevel = 0;
 
-	/** Best completion time per level index, in seconds (0 = never completed) */
+	/** Best completion time per level index on Medium, in seconds (0 = never completed). Saves from before ADR-032 kept
+	 *  one list, played on Medium tuning, so it is Medium's */
 	UPROPERTY(SaveGame)
 	TArray<float> BestTimes;
+
+	/** The same on Easy and on Hard (ADR-032): a best time only compares runs on the same difficulty */
+	UPROPERTY(SaveGame)
+	TArray<float> BestTimesEasy;
+
+	UPROPERTY(SaveGame)
+	TArray<float> BestTimesHard;
 
 	/** The final level has been completed at least once */
 	UPROPERTY(SaveGame)

@@ -11,6 +11,8 @@
 class UNexusGameData;
 class FViewport;
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FNexusOnDifficultyChanged, ENexusDifficulty);
+
 /**
  *  Owns persistent settings and level flow (menu <-> mission).
  *  Settings are loaded on Init, applied immediately, and saved when changed.
@@ -97,6 +99,13 @@ public:
 	/** Stores, applies and saves new settings */
 	void SetPlayerSettings(const FNexusPlayerSettings& NewSettings);
 
+	/** The difficulty in effect (ADR-032): the player's setting, or for automated runs Medium or -NexusDifficulty= */
+	ENexusDifficulty GetDifficulty() const { return bDifficultyPinned ? PinnedDifficulty : PlayerSettings.Difficulty; }
+	/** Saves the player's difficulty and applies it at once (the hero's integrity, the security units) */
+	void SetDifficulty(ENexusDifficulty Level);
+	/** Broadcast when the difficulty in effect changes */
+	FNexusOnDifficultyChanged OnDifficultyChanged;
+
 	/** 0 = Low .. 3 = Epic */
 	int32 GetGraphicsQuality() const;
 	void SetGraphicsQuality(int32 Level);
@@ -159,6 +168,11 @@ private:
 
 	/** -NexusStartLevel=N (1-based) for QA runs: NEW GAME starts there */
 	int32 StartLevelOverride = INDEX_NONE;
+	/** Automated runs play a fixed difficulty (Medium, or -NexusDifficulty=) and never the player's saved one */
+	bool bDifficultyPinned = false;
+	ENexusDifficulty PinnedDifficulty = ENexusDifficulty::Medium;
+	/** The best-time list of a difficulty in the progress save (null without one) */
+	TArray<float>* BestTimesFor(ENexusDifficulty Level) const;
 
 	/** Stats of the levels completed in this run, in order; RunLevelIndices says which level each entry is */
 	TArray<FNexusMissionStats> RunStats;
