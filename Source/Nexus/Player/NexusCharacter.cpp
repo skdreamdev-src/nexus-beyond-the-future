@@ -118,6 +118,7 @@ void ANexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(RespawnTimer);
 		World->GetTimerManager().ClearTimer(InvulnerabilityTimer);
+		World->GetTimerManager().ClearTimer(DodgeRootMotionTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -307,15 +308,25 @@ void ANexusCharacter::DoDodge()
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
 		// The dash animation is a forward dash, so a standing backstep plays no animation
-		if (!bBackstep)
+		if (!bBackstep && Data->DodgeAnimation)
 		{
+			// Its root motion drives the dash: scale it to the dodge's speed for the length of the animation
+			SetAnimRootMotionTranslationScale(DodgeRootMotionScale);
 			PlaySlotAnimation(Data->DodgeAnimation, 1.25f);
+			GetWorld()->GetTimerManager().SetTimer(DodgeRootMotionTimer, this, &ANexusCharacter::RestoreRootMotionScale,
+				Data->DodgeAnimation->GetPlayLength() / 1.25f + 0.05f, false);
 		}
 		NexusVisuals::PlayAt(this, Data->Dodge, GetActorLocation(), 0.8f);
 	}
 
 	bInvulnerable = true;
 	GetWorld()->GetTimerManager().SetTimer(InvulnerabilityTimer, this, &ANexusCharacter::EndInvulnerability, DodgeInvulnerabilityTime, false);
+}
+
+void ANexusCharacter::RestoreRootMotionScale()
+{
+	GetWorld()->GetTimerManager().ClearTimer(DodgeRootMotionTimer);
+	SetAnimRootMotionTranslationScale(1.0f);
 }
 
 void ANexusCharacter::EndInvulnerability()
@@ -399,6 +410,7 @@ void ANexusCharacter::DoChargedAttackEnd()
 
 void ANexusCharacter::ComboAttack()
 {
+	RestoreRootMotionScale();   // an attack right after a dash keeps its own root motion
 	bIsAttacking = true;
 	ComboCount = 0;
 	NotifyEnemiesOfIncomingAttack();
@@ -421,6 +433,7 @@ void ANexusCharacter::ComboAttack()
 
 void ANexusCharacter::ChargedAttack()
 {
+	RestoreRootMotionScale();   // an attack right after a dash keeps its own root motion
 	bIsAttacking = true;
 	bHasLoopedChargedAttack = false;
 	bHasReleasedChargedAttack = false;

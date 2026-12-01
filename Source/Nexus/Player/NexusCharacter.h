@@ -169,6 +169,11 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Dodge", meta=(Units="s"))
 	float DodgeInvulnerabilityTime = 0.4f;
 
+	/** The forward dash plays the template's MM_Dash, whose root motion (8.75 m) overrides the launch. This scales it so the
+	 *  dash peaks near DodgeSpeed: about 4.4 m (ADR-031, measured by the gameplay QA's T04 steps) */
+	UPROPERTY(EditAnywhere, Category="Dodge", meta=(ClampMin="0.1", ClampMax="1.0"))
+	float DodgeRootMotionScale = 0.5f;
+
 	// ---- Melee (template values) ---------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, Category="Melee Attack", meta=(ClampMin=0, ClampMax=5, Units="s"))
@@ -262,6 +267,8 @@ private:
 	FOnMontageEnded OnAttackMontageEnded;
 	FTimerHandle RespawnTimer;
 	FTimerHandle InvulnerabilityTimer;
+	FTimerHandle DodgeRootMotionTimer;
+	void RestoreRootMotionScale();
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmorPieces;

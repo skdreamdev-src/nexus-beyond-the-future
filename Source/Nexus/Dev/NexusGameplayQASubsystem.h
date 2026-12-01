@@ -228,4 +228,35 @@ private:
 	int32 ReachedAfterStall = INDEX_NONE;
 	float ReachedAt = 0.0f;
 	float StallSince = -1.0f;
+
+	// Movement feel (T04, ADR-031): measured through the game's input route
+	void ResetFeel();
+	void HoldKey(const FKey& Key, float From, float To);
+	bool FindRunway(float Length, FVector& OutSpot, float& OutYaw, FString& Out) const;
+	FVector FeelSpot = FVector::ZeroVector;
+	float FeelYaw = 0.0f;
+	float FeelDownAt = -1.0f;
+	float FeelUpAt = -1.0f;
+	float FeelFirstMoveAt = -1.0f;
+	float FeelReach90At = -1.0f;
+	float FeelStopAt = -1.0f;
+	float FeelTopSpeed = 0.0f;
+	float FeelStartZ = 0.0f;
+	float FeelMinZ = 0.0f;
+	float FeelMaxZ = 0.0f;
+	float FeelApex = 0.0f;
+	float FeelLandAt = -1.0f;
+	bool bFeelLeftGround = false;
+	float FeelDashStartAt = -1.0f;
+	float FeelDashEndAt = -1.0f;
+	float FeelDashPeak = 0.0f;
+	float FeelResumeSpeed = -1.0f;
+	FVector FeelDashFrom = FVector::ZeroVector;
+	FVector FeelDashTo = FVector::ZeroVector;
+	FVector FeelWallFace = FVector::ZeroVector;
+	TArray<FVector> FeelRecent;
+	float FeelLookBefore = 1000.0f;
+	float FeelLookAt = -1.0f;
+	float FeelArmRest = 0.0f;
+	float FeelArmExpected = 0.0f;
 };

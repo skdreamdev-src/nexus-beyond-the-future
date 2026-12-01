@@ -29,6 +29,8 @@
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -902,6 +904,241 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		return false;
 	}, 90.0f, 0.0f);
 
+	// ---- T04 movement, jump, dodge, collision and camera (ADR-031) -----------------------------------------------------
+	// Measured numbers in place of a person's impression; each limit is stated in the step's name. Keys go through the
+	// game's input route (SendKey); the camera step enters at the Look action's handler (DoLook).
+	Add(TEXT("setup"), TEXT("T04 set-up: walls gone, the AI blind to the player, an open, level runway of 13 m"), [this](FString& Out)
+	{
+		ClearBlockers();
+		for (const TWeakObjectPtr<ANexusEnemyCharacter>& Enemy : Enemies)
+		{
+			if (Enemy.IsValid())
+			{
+				SetSight(Enemy.Get(), false);
+			}
+		}
+		SetHeroVisibleToAI(false);
+		Hero()->SetGodMode(true);
+		if (!FindRunway(1300.0f, FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		const FString Runway = Out;
+		if (!PlaceHero(FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		Out = Runway + TEXT("; ") + Out;
+		return true;
+	}, nullptr, 5.0f, 0.5f);
+
+	Add(TEXT("T04"), TEXT("run: holding W, the hero moves within 0.10 s, reaches 90 % of jog speed within 0.35 s, tops out at jog speed (within 3 %), stops within 0.35 s of the release, and stays level (within 3 cm)"),
+		[this](FString& Out)
+	{
+		ResetFeel();
+		FeelStartZ = FeelMinZ = FeelMaxZ = Hero()->GetActorLocation().Z;
+		FeelDownAt = Clock + 0.1f;
+		FeelUpAt = Clock + 1.6f;
+		HoldKey(EKeys::W, 0.1f, 1.6f);
+		Out = TEXT("W held for 1.5 s");
+		return true;
+	}, [this](FString& Out)
+	{
+		const ANexusCharacter* Player = Hero();
+		const float Speed = Player->GetVelocity().Size2D();
+		const float Jog = Player->GetJogSpeed();
+		if (Clock >= FeelDownAt)
+		{
+			if (FeelFirstMoveAt < 0.0f && Speed > 5.0f) { FeelFirstMoveAt = Clock; }
+			if (FeelReach90At < 0.0f && Speed >= 0.9f * Jog) { FeelReach90At = Clock; }
+			FeelTopSpeed = FMath::Max(FeelTopSpeed, Speed);
+		}
+		if (Clock >= FeelUpAt && FeelStopAt < 0.0f && Speed < 10.0f) { FeelStopAt = Clock; }
+		if (Player->GetCharacterMovement()->IsMovingOnGround())
+		{
+			FeelMinZ = FMath::Min(FeelMinZ, Player->GetActorLocation().Z);
+			FeelMaxZ = FMath::Max(FeelMaxZ, Player->GetActorLocation().Z);
+		}
+		if (Clock < FeelUpAt + 0.8f)
+		{
+			return false;
+		}
+		const float Move = FeelFirstMoveAt < 0.0f ? 99.0f : FeelFirstMoveAt - FeelDownAt;
+		const float To90 = FeelReach90At < 0.0f ? 99.0f : FeelReach90At - FeelDownAt;
+		const float Stop = FeelStopAt < 0.0f ? 99.0f : FeelStopAt - FeelUpAt;
+		Out = FString::Printf(TEXT("first motion after %.3f s, 90 %% of jog after %.3f s, top %.0f cm/s (jog %.0f), stopped %.3f s after release, height range %.1f cm (input route: %s)"),
+			Move, To90, FeelTopSpeed, Jog, Stop, FeelMaxZ - FeelMinZ, *InputRoute);
+		const bool bOk = Move <= 0.10f && To90 <= 0.35f && FMath::Abs(FeelTopSpeed - Jog) <= 0.03f * Jog && Stop <= 0.35f && FeelMaxZ - FeelMinZ <= 3.0f;
+		bFailNow = !bOk;
+		return bOk;
+	}, 4.0f, 0.5f);
+
+	Add(TEXT("T04"), TEXT("jump: Space lifts the hero 60-250 cm, lands within 1.6 s and back at the start height (within 5 cm)"), [this](FString& Out)
+	{
+		if (!PlaceHero(FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		ResetFeel();
+		FeelDownAt = Clock + 0.6f;   // after the teleport's 2 cm settle
+		HoldKey(EKeys::SpaceBar, 0.6f, 0.75f);
+		return true;
+	}, [this](FString& Out)
+	{
+		const ANexusCharacter* Player = Hero();
+		const UCharacterMovementComponent* Move = Player->GetCharacterMovement();
+		const float Z = Player->GetActorLocation().Z;
+		if (Clock < FeelDownAt)
+		{
+			FeelStartZ = Z;
+			return false;
+		}
+		if (Move->IsFalling()) { bFeelLeftGround = true; }
+		FeelApex = FMath::Max(FeelApex, Z - FeelStartZ);
+		if (bFeelLeftGround && FeelLandAt < 0.0f && Move->IsMovingOnGround()) { FeelLandAt = Clock; }
+		if (FeelLandAt < 0.0f || Clock < FeelLandAt + 0.2f)
+		{
+			Out = FString::Printf(TEXT("apex so far %.0f cm, %s"), FeelApex, bFeelLeftGround ? TEXT("in the air") : TEXT("not off the ground yet"));
+			return false;
+		}
+		const float Air = FeelLandAt - FeelDownAt;
+		const float Landing = Z - FeelStartZ;
+		Out = FString::Printf(TEXT("apex %.0f cm, back on the ground after %.2f s, landed %.1f cm from the start height (jump velocity %.0f cm/s, gravity scale %.2f)"),
+			FeelApex, Air, Landing, Move->JumpZVelocity, Move->GravityScale);
+		const bool bOk = FeelApex >= 60.0f && FeelApex <= 250.0f && Air <= 1.6f && FMath::Abs(Landing) <= 5.0f;
+		bFailNow = !bOk;
+		return bOk;
+	}, 4.0f, 0.3f);
+
+	Add(TEXT("T04"), TEXT("dodge: Ctrl while running dashes the hero 1.5-6 m at over twice jog speed in under 0.8 s, then the run goes on at jog speed (within 5 %)"), [this](FString& Out)
+	{
+		if (!PlaceHero(FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		ResetFeel();
+		FeelDownAt = Clock + 1.2f;   // the dodge press; W is held from 0.5 s to 2.4 s
+		FeelUpAt = Clock + 2.4f;
+		HoldKey(EKeys::W, 0.5f, 2.4f);
+		HoldKey(EKeys::LeftControl, 1.2f, 1.32f);
+		return true;
+	}, [this](FString& Out)
+	{
+		const ANexusCharacter* Player = Hero();
+		const float Speed = Player->GetVelocity().Size2D();
+		const float Jog = Player->GetJogSpeed();
+		const FVector Location = Player->GetActorLocation();
+		if (Clock >= FeelDownAt)
+		{
+			if (FeelDashStartAt < 0.0f && Speed > 1.3f * Jog) { FeelDashStartAt = Clock; FeelDashFrom = Location; }
+			FeelDashPeak = FMath::Max(FeelDashPeak, Speed);
+			if (FeelDashStartAt >= 0.0f && FeelDashEndAt < 0.0f && Speed <= 1.05f * Jog) { FeelDashEndAt = Clock; FeelDashTo = Location; }
+			if (FeelDashEndAt >= 0.0f && FeelResumeSpeed < 0.0f && Clock >= FeelDashEndAt + 0.4f) { FeelResumeSpeed = Speed; }
+		}
+		if (Clock < FeelUpAt - 0.05f)
+		{
+			return false;
+		}
+		const float Distance = FeelDashEndAt >= 0.0f ? FVector::Dist2D(FeelDashFrom, FeelDashTo) : 0.0f;
+		const float Duration = FeelDashEndAt >= 0.0f ? FeelDashEndAt - FeelDashStartAt : 99.0f;
+		Out = FString::Printf(TEXT("dash %.0f cm in %.2f s, peak %.0f cm/s (jog %.0f), run speed 0.4 s after the dash %.0f cm/s"),
+			Distance, Duration, FeelDashPeak, Jog, FeelResumeSpeed);
+		const bool bOk = Distance >= 150.0f && Distance <= 600.0f && FeelDashPeak >= 2.0f * Jog && Duration <= 0.8f && FMath::Abs(FeelResumeSpeed - Jog) <= 0.05f * Jog;
+		bFailNow = !bOk;
+		return bOk;
+	}, 4.0f, 0.3f);
+
+	Add(TEXT("T04"), TEXT("collision: running into a wall stops the hero at the wall, not in it, and holds still there (under 2 cm of movement over 0.5 s)"), [this](FString& Out)
+	{
+		if (!PlaceHero(FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		ResetFeel();
+		const FVector Dir = FRotator(0.0f, FeelYaw, 0.0f).Vector();
+		SpawnBlocker(FeelSpot + Dir * 420.0f + FVector(0.0f, 0.0f, 150.0f), FVector(20.0f, 250.0f, 150.0f), FRotator(0.0f, FeelYaw, 0.0f));
+		FeelWallFace = FeelSpot + Dir * 400.0f;
+		FeelUpAt = Clock + 2.8f;
+		HoldKey(EKeys::W, 0.3f, 2.8f);
+		Out += TEXT(", a wall 4 m ahead");
+		return true;
+	}, [this](FString& Out)
+	{
+		const ANexusCharacter* Player = Hero();
+		const FVector Location = Player->GetActorLocation();
+		if (Clock >= FeelUpAt - 0.5f && Clock < FeelUpAt)
+		{
+			FeelRecent.Add(Location);
+		}
+		if (Clock < FeelUpAt)
+		{
+			return false;
+		}
+		float Jitter = 0.0f;
+		for (const FVector& A : FeelRecent)
+		{
+			for (const FVector& B : FeelRecent)
+			{
+				Jitter = FMath::Max(Jitter, FVector::Dist(A, B));
+			}
+		}
+		const FVector Dir = FRotator(0.0f, FeelYaw, 0.0f).Vector();
+		const float Radius = Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		const float Gap = FVector::DotProduct(FeelWallFace - Location, Dir) - Radius;   // < 0 = inside the wall
+		Out = FString::Printf(TEXT("gap between capsule and wall %.1f cm, movement over the last 0.5 s %.2f cm (%d samples)"), Gap, Jitter, FeelRecent.Num());
+		ClearBlockers();
+		const bool bOk = FeelRecent.Num() >= 3 && Gap >= -1.0f && Gap <= 5.0f && Jitter <= 2.0f;
+		bFailNow = !bOk;
+		return bOk;
+	}, 4.0f, 0.3f);
+
+	Add(TEXT("T04"), TEXT("camera: a look input turns the view in the same frame (no rotation lag), and in the open the camera sits at its set distance (within 10 cm)"), [this](FString& Out)
+	{
+		if (!PlaceHero(FeelSpot, FeelYaw, Out))
+		{
+			return false;
+		}
+		ResetFeel();
+		FeelDownAt = Clock + 1.0f;   // the camera's position lag settles after the teleport first
+		return true;
+	}, [this](FString& Out)
+	{
+		ANexusCharacter* Player = Hero();
+		const ANexusPlayerController* Controller = PC();
+		if (!Controller)
+		{
+			Out = TEXT("no player controller");
+			return false;
+		}
+		const USpringArmComponent* Boom = Player->GetCameraBoom();
+		const UCameraComponent* Camera = Player->GetFollowCamera();
+		if (Clock < FeelDownAt)
+		{
+			return false;
+		}
+		if (FeelLookBefore > 900.0f)
+		{
+			const FVector Expected = FVector(-Boom->TargetArmLength, 0.0f, 0.0f) + Boom->SocketOffset;
+			FeelArmRest = FVector::Dist(Camera->GetComponentLocation(), Boom->GetComponentLocation());
+			FeelArmExpected = Expected.Size();
+			FeelLookBefore = Controller->GetControlRotation().Yaw;
+			Player->DoLook(12.0f, 0.0f);   // the Look action's handler: what a mouse or stick movement calls
+			FeelLookAt = Clock;
+			return false;
+		}
+		if (Clock < FeelLookAt + 0.25f)
+		{
+			return false;
+		}
+		const float Turned = FMath::Abs(FRotator::NormalizeAxis(Controller->GetControlRotation().Yaw - FeelLookBefore));
+		const float Lag = FMath::Abs(FRotator::NormalizeAxis(Camera->GetComponentRotation().Yaw - Controller->GetControlRotation().Yaw));
+		Out = FString::Printf(TEXT("view turned %.1f deg, camera %.2f deg off the aim; arm %.1f cm from its pivot at rest (set: %.1f cm)"),
+			Turned, Lag, FeelArmRest, FeelArmExpected);
+		const bool bOk = Turned >= 2.0f && Lag <= 1.0f && FMath::Abs(FeelArmRest - FeelArmExpected) <= 10.0f;
+		bFailNow = !bOk;
+		return bOk;
+	}, 4.0f, 0.3f);
+
 	Add(TEXT("setup"), TEXT("restore: walls gone, every unit can see again, player back at the start"), [this](FString& Out)
 	{
 		ClearBlockers();
@@ -916,6 +1153,98 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		Hero()->SetGodMode(true);
 		return PlaceHero(HeroStart, HeroStartYaw, Out);
 	}, nullptr);
+}
+
+// ---------------------------------------------------------------------------
+// Movement feel (T04)
+// ---------------------------------------------------------------------------
+
+void UNexusGameplayQASubsystem::ResetFeel()
+{
+	FeelDownAt = FeelUpAt = FeelFirstMoveAt = FeelReach90At = FeelStopAt = -1.0f;
+	FeelTopSpeed = FeelApex = FeelStartZ = FeelMinZ = FeelMaxZ = 0.0f;
+	FeelLandAt = FeelDashStartAt = FeelDashEndAt = FeelResumeSpeed = -1.0f;
+	FeelDashPeak = 0.0f;
+	bFeelLeftGround = false;
+	FeelDashFrom = FeelDashTo = FVector::ZeroVector;
+	FeelRecent.Reset();
+	FeelLookBefore = 1000.0f;   // not measured yet
+	FeelLookAt = -1.0f;
+	FeelArmRest = FeelArmExpected = 0.0f;
+}
+
+void UNexusGameplayQASubsystem::HoldKey(const FKey& Key, float From, float To)
+{
+	KeyQueue.Add({ Key, true, Clock + From });
+	KeyQueue.Add({ Key, false, Clock + To });
+	// The queue is sent front first: keep it in time order when two keys overlap (the dodge step)
+	KeyQueue.StableSort([](const FQueuedKey& A, const FQueuedKey& B) { return A.At < B.At; });
+}
+
+bool UNexusGameplayQASubsystem::FindRunway(float Length, FVector& OutSpot, float& OutYaw, FString& Out) const
+{
+	// Open, level ground for Length cm ahead: nothing at knee or chest height, and floor within 3 cm of the start
+	// height every 100 cm. Tried on a 500 cm grid out to 30 m from the hero's start, nearest first.
+	const ANexusCharacter* Player = Hero();
+	TArray<FVector> Origins;
+	for (float X = -3000.0f; X <= 3000.0f; X += 500.0f)
+	{
+		for (float Y = -3000.0f; Y <= 3000.0f; Y += 500.0f)
+		{
+			Origins.Add(HeroStart + FVector(X, Y, 0.0f));
+		}
+	}
+	Origins.Sort([this](const FVector& A, const FVector& B) { return FVector::DistSquared2D(A, HeroStart) < FVector::DistSquared2D(B, HeroStart); });
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(NexusQARunway), false, Player);
+	for (const FVector& Origin : Origins)
+	{
+		FVector Ground;
+		if (!NavPoint(Origin, Ground, 400.0f))
+		{
+			continue;
+		}
+		// The floor's real height under the start (the NavMesh point floats a few cm above it)
+		FHitResult StartFloor;
+		if (!GetWorld()->LineTraceSingleByChannel(StartFloor, Ground + FVector(0.0f, 0.0f, 80.0f), Ground - FVector(0.0f, 0.0f, 120.0f), ECC_Visibility, Params))
+		{
+			continue;
+		}
+		const float FloorZ = StartFloor.ImpactPoint.Z;
+		for (int32 Step = 0; Step < 12; ++Step)
+		{
+			const float Yaw = HeroStartYaw + 30.0f * Step;
+			const FVector Dir = FRotator(0.0f, Yaw, 0.0f).Vector();
+			bool bClear = true;
+			for (const float Height : { 40.0f, 120.0f })
+			{
+				const FVector A = Ground + FVector(0.0f, 0.0f, Height);
+				if (GetWorld()->LineTraceTestByChannel(A, A + Dir * (Length + 100.0f), ECC_Pawn, Params))
+				{
+					bClear = false;
+					break;
+				}
+			}
+			for (float Along = 100.0f; bClear && Along <= Length; Along += 100.0f)
+			{
+				const FVector P = Ground + Dir * Along;
+				FHitResult Floor;
+				if (!GetWorld()->LineTraceSingleByChannel(Floor, P + FVector(0.0f, 0.0f, 80.0f), P - FVector(0.0f, 0.0f, 120.0f), ECC_Visibility, Params)
+					|| FMath::Abs(Floor.ImpactPoint.Z - FloorZ) > 3.0f)
+				{
+					bClear = false;
+				}
+			}
+			if (bClear)
+			{
+				OutSpot = Ground;
+				OutYaw = Yaw;
+				Out = FString::Printf(TEXT("runway of %.0f m from %s heading %.0f deg"), Length / 100.0f, *Ground.ToCompactString(), FRotator::NormalizeAxis(Yaw));
+				return true;
+			}
+		}
+	}
+	Out = FString::Printf(TEXT("no open, level runway of %.0f m within 30 m of the start"), Length / 100.0f);
+	return false;
 }
 
 // ---------------------------------------------------------------------------
