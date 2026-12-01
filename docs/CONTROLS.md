@@ -22,3 +22,5 @@ These settings are in the Settings panel, are saved between sessions, and apply 
 - display mode (fullscreen / windowed)
 
 In menus, Escape or gamepad B goes back.
+
+On a gamepad, the controller rumbles when the hero is hit or defeated and when a gateway unlocks.

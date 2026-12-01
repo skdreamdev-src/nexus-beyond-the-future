@@ -28,7 +28,7 @@ Created for NEXUS by project scripts or code; owned by the project.
 | **Combat robot, Blender version (ADR-028):** `SKM_Nexus_Robot`: 127 rigid parts on `SK_Mannequin`, with no mannequin geometry | `Scripts/Blender/build_robot.py` | `Content/NEXUS/Characters/Enemies/` |
 | Baked character masks `T_Hero_Suit_M`, `T_Hero_Armor_M` and `T_Robot_M` (occlusion, edge, cavity) | Cycles bakes in `Scripts/Blender/nexus_export.py` | `SourceArt/Characters/` → `Content/NEXUS/Characters/Textures/` |
 | `M_Nexus_CharBaked` and the `MI_HeroB_*` and `MI_RobotB_*` instances | `build_content.py` (`build_blender_characters`) | `Content/NEXUS/Materials/` |
-| 22 sound effects, ambience and menu music, including the health pickup | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only) | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
+| 26 sound effects, ambiences and menu music, including the health pickup and, since 2026-12-01 (ADR-030), one ambience loop per later sector (`SW_Amb_Foundry_Loop`, `SW_Amb_Skybridge_Loop`, `SW_Amb_Cryo_Loop`, `SW_Amb_Core_Loop`) | `Scripts/Audio/generate_sfx.py` (procedural synthesis, standard library only); new sounds are imported by `Scripts/Editor/import_new_sounds.py` | `SourceArt/Audio/` → `Content/NEXUS/Audio/` |
 | `DA_NexusGame` (asset wiring, armor layouts) | `build_content.py` | `Content/NEXUS/Data/` |
 | `BP_NexusHero`, `BP_NexusCombatRobot` | Epic template Blueprints, renamed and re-parented to NEXUS C++ classes | `Content/NEXUS/Characters/` |
 | Maps `L_ResearchDistrict`, `L_MainMenu`, `L_Showcase` | `Scripts/Editor/build_levels.py` | `Content/NEXUS/Maps/` |

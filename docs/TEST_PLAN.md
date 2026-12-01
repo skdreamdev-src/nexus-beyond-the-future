@@ -113,6 +113,29 @@ The portfolio trailer recorded again from a new campaign playthrough, so that it
 | Cut | The morning's 21 beats re-timed from the game events they show (sector loads, the first drone alert, station activations, the ending sting): shifts of 0 to −9.2 s. In a side-by-side sheet, 20 beats showed the same moments as before. In this run the last Nexus Core robot never spotted the hero, so `core_robot` gave way to a Cryo Archive fight (`cryo_robot`). Cut: `Scripts/Video/trailer_cut_blender.json` |
 | Trailer | 101.8 s, 3,054 frames, 1920×1080, 30 fps, H.264 with stereo AAC, 67 MB; audio mean −16.1 dB, peak −0.3 dB (previous trailer −16.4 / −0.6 dB). Contact sheet checked beat by beat. The closing card now reads "scripted Blender and Geometry Script art" (was "procedural Geometry Script art") |
 
+### Completion pass build (2026-12-01, ADR-030)
+
+DPI-aware game with a 3D resolution rule for high-DPI displays, sector ambiences, the pause menu's sector line, the result screen's best time, suit-light, rotor and rumble feedback, the mouse-capture fix, and QA robustness. Other projects were building and rendering on this PC for much of the day: frame rates measured under that load are left out, and the comparable numbers below come from runs while the PC was quiet (CPU 9–19 %).
+
+| Suite | Result |
+|---|---|
+| Compile; tests | 0 errors, 0 warnings; **8/8**, including the new `Nexus.Settings.RenderScaleFollowsDPI` |
+| Headless autopilot (district) | **PASS**, mission 79.0 s, 0 new warnings |
+| Campaign, headless | **PASS 5/5**, 16/16 stations, 835.6 s; each sector loaded its ambience at its volume (district 0.55, foundry 0.55, skybridge 0.35, cryo 0.50, core 0.95) |
+| UI flow: menus (editor) | **67/67**; the pause screenshot shows "SECTOR 1 / 5 — RESEARCH DISTRICT" and the objective |
+| UI flow: replay (editor) | **24/24**: the second completion shows "Best time 01:23" under "Sector time 01:26", and that screen passes the layout audit. The first run failed at step 7 (REPLAY SECTOR clicked, nothing happened); see the mouse-capture finding below |
+| Gameplay QA (editor) | **31/31** |
+| Ambience loops | Measured, not listened to: A-weighted loudness, bands, seam and clipping for all five loops; foundry and core rebalanced after the first check (almost nothing above 400 Hz); no clipping |
+| Packaged build | Shipping, 774 packages, **0 errors, 0 warnings** |
+| Packaged UI flows, final build | gameplay **31/31** twice, replay **24/24** twice, menus **67/67** in a 1280×720 window and in fullscreen (1920×1080); no desktop input in any run; no click met a mouse captor |
+| Fullscreen layout audit | Found the pause menu's settings page overlapping the HUD banner once the sector lines were added (66/67, soft failure); fixed by showing the lines on the main pause page only |
+| Mouse-capture finding | A packaged gameplay run failed at its second step: NEW GAME clicked at the button's centre, no fade, no level opened. Fixed in the game (no capture at launch; menus release capture). Every run after the fix passed: 3 editor flows, 6 packaged flows and 2 packaged campaigns. A one-off failure cannot be proven gone by a dozen runs; the QA now names any mouse captor if it happens again |
+| Campaign, packaged Shipping (final build, quiet PC) | **PASS 5/5**, 16/16 stations, 909 s. FPS: District 22.62, Foundry Yards 27.24, Skybridge Transit 25.93, Cryo Archive 25.16, Nexus Core 26.58 (2026-11-29: 22.99 / 28.10 / 26.58 / 25.79 / 27.45) |
+| Frame rate A/B (quiet PC) | The 2026-11-29 player build and this build, district autopilot, interleaved: **22.02 / 22.07 FPS** against **22.00 / 22.09 FPS**. No change; the campaign's 2–3 % differences are run-to-run variation |
+| DPI rule | Only the 100 % path ran live: the dev PC's Remote Desktop session was at 96 DPI that day. The boot trace records "monitor DPI scale 1.00 … 3D wanted 0 % (engine default)" in a window and in fullscreen. The 125 % path is covered by the automation test, not by a run on a high-DPI display |
+| Player zip | `Packaged/NEXUS_Win64_Shipping_2026-12-01.zip` (not in git): 365.4 MiB, 31 files, CRC test OK, debug symbols left out, every extracted file identical to the package; sha256 6377139caeab1e5876357d26dc8ab0a1d6320456fa2c251f587236a9084c50da. From a fresh folder, campaign autopilot **PASS 5/5**, 16/16 stations, 833.7 s; FPS 22.33 / 27.20 / 25.75 / 24.98 / 26.32. The first launch from the new folder hit the menu warm-up's 30 s cap, as with earlier zips |
+| Not checked | The suit-light flicker, the rotor spin-down and the rumble were not seen or felt: they ran without errors in every run (the gameplay QA's laser hits trigger the flicker), but no capture was taken of them and no gamepad is connected |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |
