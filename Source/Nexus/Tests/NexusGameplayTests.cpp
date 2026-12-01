@@ -14,6 +14,7 @@
 #include "NexusHealthPickup.h"
 #include "NexusHubReactor.h"
 #include "NexusDeveloperSettings.h"
+#include "NexusGameInstance.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
@@ -384,6 +385,19 @@ bool FNexusAIStateLogicTest::RunTest(const FString& Parameters)
 		In.Current = ENexusAIState::Dead;
 		TestEqual(TEXT("Dead is terminal"), NexusDecideNextAIState(In, T), ENexusAIState::Dead);
 	}
+	return true;
+}
+
+// ADR-030: the 3D resolution on high-DPI displays keeps the pixel count of the DPI-unaware build in fullscreen
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusRenderScaleTest, "Nexus.Settings.RenderScaleFollowsDPI", NexusTest::Flags)
+bool FNexusRenderScaleTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("100 % display: no change"), UNexusGameInstance::ComputeRenderScale(true, 1.0f, 100.0f), 0.0f);
+	TestEqual(TEXT("125 %, fullscreen, Epic: 80 % (1536x864 of 1920x1080)"), UNexusGameInstance::ComputeRenderScale(true, 1.25f, 100.0f), 80.0f);
+	TestEqual(TEXT("125 %, window: the preset's 100 %"), UNexusGameInstance::ComputeRenderScale(false, 1.25f, 100.0f), 100.0f);
+	TestTrue(TEXT("150 %, fullscreen, Medium (71 %): 47.3 %"), FMath::IsNearlyEqual(UNexusGameInstance::ComputeRenderScale(true, 1.5f, 71.0f), 71.0f / 1.5f, 0.01f));
+	TestEqual(TEXT("A project-default preset (0) counts as 100 %"), UNexusGameInstance::ComputeRenderScale(true, 2.0f, 0.0f), 50.0f);
+	TestEqual(TEXT("Never below 25 %"), UNexusGameInstance::ComputeRenderScale(true, 3.0f, 50.0f), 25.0f);
 	return true;
 }
 

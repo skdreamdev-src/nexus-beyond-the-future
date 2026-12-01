@@ -106,6 +106,9 @@ public:
 
 	/** 3D resolution in percent for the current window (ADR-030): 100 / DPI scale in fullscreen, 100 in a window */
 	float GetWantedRenderScale(float* OutDPIScale = nullptr, int32 QualityLevel = -1) const;
+	/** The rule behind GetWantedRenderScale, testable without a window: 0 at DPI <= 1.01 (no change), the preset's
+	 *  percentage in a window, the preset's percentage / DPI scale in fullscreen (25-100) */
+	static float ComputeRenderScale(bool bFullscreen, float DPIScale, float PresetScale);
 	/** Applies GetWantedRenderScale when it changed (every viewport resize and map load) */
 	void ApplyRenderScale();
 
@@ -142,6 +145,8 @@ private:
 	/** The level's best time before the run that just ended (0 = none), for its result screen (ADR-030) */
 	float PreviousBestTime = 0.0f;
 	bool bLastRunNewBest = false;
+	/** The last render-scale decision written to the boot trace (ADR-030) */
+	FString LastRenderScaleDecision;
 	FString TracePath;
 
 	UPROPERTY()

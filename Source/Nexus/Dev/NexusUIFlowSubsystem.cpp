@@ -22,6 +22,7 @@
 #include "Components/CheckBox.h"
 #include "Components/Slider.h"
 #include "Components/TextBlock.h"
+#include "Framework/Application/SlateUser.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/PrimitiveComponent.h"
 #include "Containers/Ticker.h"
@@ -946,6 +947,16 @@ bool UNexusUIFlowSubsystem::ClickWidget(UWidget* Widget, const FVector2D& Uv, FS
 		return false;
 	}
 
+	// A widget holding the mouse capture receives the click instead of the button under the cursor: name it
+	FString CaptorNote;
+	if (const TSharedPtr<FSlateUser> User = App.GetCursorUser())
+	{
+		if (const TSharedPtr<SWidget> Captor = User->GetCursorCaptor())
+		{
+			CaptorNote = FString::Printf(TEXT("; the mouse was captured by %s"), *Captor->GetTypeAsString());
+		}
+	}
+
 	const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow();
 	const TSharedPtr<FGenericWindow> NativeWindow = Window.IsValid() ? Window->GetNativeWindow() : nullptr;
 	TGuardValue<bool> Synthetic(bSendingSynthetic, true);
@@ -953,7 +964,7 @@ bool UNexusUIFlowSubsystem::ClickWidget(UWidget* Widget, const FVector2D& Uv, FS
 		FVector2D(App.GetLastCursorPos()), TSet<FKey>(), EKeys::Invalid, 0.0f, FModifierKeysState()));
 	App.OnMouseDown(NativeWindow, EMouseButtons::Left, Position);
 	App.OnMouseUp(EMouseButtons::Left, Position);
-	Out = FString::Printf(TEXT("clicked at (%.0f, %.0f)"), Position.X, Position.Y);
+	Out = FString::Printf(TEXT("clicked at (%.0f, %.0f)%s"), Position.X, Position.Y, *CaptorNote);
 	return true;
 }
 

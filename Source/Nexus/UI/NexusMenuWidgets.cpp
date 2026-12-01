@@ -17,6 +17,7 @@
 #include "Input/Reply.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/SlateApplication.h"
 
 #define LOCTEXT_NAMESPACE "NexusMenus"
 
@@ -59,6 +60,14 @@ void UNexusMenuWidgetBase::EnterMenuInput()
 	Mode.SetWidgetToFocus(DefaultFocusWidget ? DefaultFocusWidget->TakeWidget() : TakeWidget());
 	PC->SetInputMode(Mode);
 	PC->SetShowMouseCursor(true);
+	// The UI-only mode releases the viewport's mouse capture through a reply Slate applies on the viewport's next input
+	// event, and with the capture still held that event can be the player's first click, which then reaches the
+	// viewport instead of the button under the cursor. Two one-off UI flow failures looked like this (ADR-030).
+	// Release the capture now.
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().ReleaseAllPointerCapture();
+	}
 	FocusDefault();
 }
 

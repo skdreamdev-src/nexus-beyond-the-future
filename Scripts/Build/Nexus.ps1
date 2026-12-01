@@ -241,8 +241,10 @@ switch ($Step) {
     exit $code
   }
   "package" {
+    # -WaitForUATMutex / -WaitMutex: other projects on this PC build with the same engine, and AutomationTool and
+    # UnrealBuildTool each run one instance at a time; without them the build failed at once (2026-12-01)
     $out = Join-Path $Project "Packaged"
-    & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output
+    & (Join-Path $Engine "Engine\Build\BatchFiles\RunUAT.bat") -WaitForUATMutex BuildCookRun "-project=$UProject" -noP4 -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -archive "-archivedirectory=$out" -prereqs -utf8output "-ubtargs=-WaitMutex"
     exit $LASTEXITCODE
   }
   "package-test" {

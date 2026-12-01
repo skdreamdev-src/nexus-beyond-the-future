@@ -401,19 +401,33 @@ void UNexusPauseMenuWidget::NativeConstruct()
 			}
 		}
 		SectorText->SetText(FText::FromString(Line));
-		SectorText->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 	if (ObjectiveText)
 	{
 		const UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this);
 		ObjectiveText->SetText(Objectives ? Objectives->GetObjectiveText() : FText::GetEmpty());
-		ObjectiveText->SetVisibility(Objectives ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	UpdateInfoLines();
+}
+
+void UNexusPauseMenuWidget::UpdateInfoLines()
+{
+	// Only on the main pause page: the settings and controls pages are taller, and with these lines the column reached
+	// up into the HUD's announcement banner (the fullscreen layout audit, ADR-030)
+	const bool bMainPage = !Switcher || Switcher->GetActiveWidgetIndex() == 0;
+	for (UTextBlock* Line : { SectorText.Get(), ObjectiveText.Get() })
+	{
+		if (Line)
+		{
+			Line->SetVisibility(bMainPage && !Line->GetText().IsEmpty() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		}
 	}
 }
 
 void UNexusPauseMenuWidget::ShowMain()
 {
 	Switcher->SetActiveWidgetIndex(0);
+	UpdateInfoLines();
 	FocusDefault();
 }
 
@@ -435,6 +449,7 @@ void UNexusPauseMenuWidget::HandleResume()
 	if (ANexusPlayerController* PC = Cast<ANexusPlayerController>(GetOwningPlayer()))
 	{
 		Switcher->SetActiveWidgetIndex(0);
+		UpdateInfoLines();
 		PC->ResumeGame();
 	}
 }
@@ -453,6 +468,7 @@ void UNexusPauseMenuWidget::HandleSettings()
 	PlayClickSound();
 	SettingsPanel->RefreshFromSettings();
 	Switcher->SetActiveWidget(SettingsPanel);
+	UpdateInfoLines();
 	SettingsPanel->FocusDefault();
 }
 
@@ -460,6 +476,7 @@ void UNexusPauseMenuWidget::HandleControls()
 {
 	PlayClickSound();
 	Switcher->SetActiveWidget(ControlsPanel);
+	UpdateInfoLines();
 	ControlsPanel->FocusDefault();
 }
 

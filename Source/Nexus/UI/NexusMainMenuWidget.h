@@ -115,6 +115,8 @@ protected:
 private:
 
 	void ShowMain();
+	/** The sector and objective lines show on the main pause page only */
+	void UpdateInfoLines();
 
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> Switcher;
 	UPROPERTY(Transient) TObjectPtr<UNexusSettingsPanel> SettingsPanel;

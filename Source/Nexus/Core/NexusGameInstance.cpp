@@ -14,6 +14,7 @@
 #include "AudioDevice.h"
 #include "Engine/Engine.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "HAL/FileManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -386,12 +387,16 @@ float UNexusGameInstance::GetWantedRenderScale(float* OutDPIScale, int32 Quality
 	// rendered (1536x864 at Epic on a 1920x1080 display at 125 %), so the frame rate stays where it was while text and UI
 	// are sharp. A window renders at the preset's percentage, as before. Returns 0 (leave the engine's choice alone)
 	// on a display at 100 %, where DPI awareness changes nothing.
+	// The monitor's effective DPI scale under the window's centre (GetDpiForMonitor): the factor between the physical
+	// pixels a DPI-aware game draws and the logical ones a DPI-unaware build drew. ApplyRenderScale's trace also
+	// records the game window's own SWindow factor.
 	float DPIScale = 1.0f;
 	if (GEngine && GEngine->GameViewport)
 	{
 		if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow())
 		{
-			DPIScale = FMath::Max(1.0f, Window->GetDPIScaleFactor());
+			const FVector2D Centre = Window->GetPositionInScreen() + Window->GetSizeInScreen() * 0.5f;
+			DPIScale = FMath::Max(1.0f, FPlatformApplicationMisc::GetDPIScaleFactorAtPoint(Centre.X, Centre.Y));
 		}
 	}
 	if (OutDPIScale)
@@ -404,8 +409,17 @@ float UNexusGameInstance::GetWantedRenderScale(float* OutDPIScale, int32 Quality
 	}
 	Scalability::FQualityLevels Preset;
 	Preset.SetFromSingleQualityLevel(QualityLevel >= 0 ? QualityLevel : GetGraphicsQuality());
-	const float Base = Preset.ResolutionQuality > 0.0f ? Preset.ResolutionQuality : 100.0f;
-	return IsFullscreen() ? FMath::Clamp(Base / DPIScale, 25.0f, 100.0f) : Base;
+	return ComputeRenderScale(IsFullscreen(), DPIScale, Preset.ResolutionQuality);
+}
+
+float UNexusGameInstance::ComputeRenderScale(bool bFullscreen, float DPIScale, float PresetScale)
+{
+	if (DPIScale <= 1.01f)
+	{
+		return 0.0f;   // a display at 100 %: DPI awareness changes nothing, leave the engine's choice alone
+	}
+	const float Base = PresetScale > 0.0f ? PresetScale : 100.0f;
+	return bFullscreen ? FMath::Clamp(Base / DPIScale, 25.0f, 100.0f) : Base;
 }
 
 void UNexusGameInstance::ApplyRenderScale()
@@ -419,6 +433,16 @@ void UNexusGameInstance::ApplyRenderScale()
 	const float Wanted = GetWantedRenderScale(&DPIScale);
 	float Normalized = 0.0f, Current = 0.0f, MinScale = 0.0f, MaxScale = 0.0f;
 	GUS->GetResolutionScaleInformationEx(Normalized, Current, MinScale, MaxScale);
+	// The packaged QA reads the decision from the boot trace (Shipping has no log): trace each new one
+	const FIntPoint ViewSize = GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+	const TSharedPtr<SWindow> GameWindow = GEngine->GameViewport->GetWindow();
+	const FString Decision = FString::Printf(TEXT("render scale: %dx%d %s, monitor DPI scale %.2f (game window's own factor %.2f), 3D wanted %.0f %% (0 = engine default), stored %.0f %%"),
+		ViewSize.X, ViewSize.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, GameWindow ? GameWindow->GetDPIScaleFactor() : -1.0f, Wanted, Current);
+	if (Decision != LastRenderScaleDecision)
+	{
+		LastRenderScaleDecision = Decision;
+		Trace(Decision);
+	}
 	if (Wanted <= 0.0f || FMath::IsNearlyEqual(Current, Wanted, 0.5f))
 	{
 		return;
@@ -426,11 +450,9 @@ void UNexusGameInstance::ApplyRenderScale()
 	GUS->SetResolutionScaleValueEx(Wanted);
 	GUS->ApplyNonResolutionSettings();
 	GUS->SaveSettings();
-	const FIntPoint Size = GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
 	UE_LOG(LogNexus, Log, TEXT("Render scale: %dx%d %s, DPI scale %.2f, 3D at %.0f %% (was %.0f %%)"),
-		Size.X, Size.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, Wanted, Current);
-	Trace(FString::Printf(TEXT("render scale: %dx%d %s, DPI scale %.2f, 3D at %.0f %%"),
-		Size.X, Size.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, Wanted));
+		ViewSize.X, ViewSize.Y, IsFullscreen() ? TEXT("fullscreen") : TEXT("window"), DPIScale, Wanted, Current);
+	Trace(FString::Printf(TEXT("render scale applied: 3D at %.0f %%"), Wanted));
 }
 
 void UNexusGameInstance::HandleViewportResized(FViewport* Viewport, uint32 /*Unused*/)
