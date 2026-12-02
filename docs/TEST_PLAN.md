@@ -154,6 +154,25 @@ The released build: the T04 movement checks, the dodge fix, and the final traile
 | Trailer cut | 21 beats re-timed by `retime_cut.py` (−1.8 to +3.0 s), all 21 matched side by side; 101.8 s, mean −16.8 dB, peak −1.0 dB; each beat's ambience checked against the logged loops ([capture notes](art/captures/2026-12-01_final_trailer/README.md)) |
 | Player zip v1.0 | `Packaged/NEXUS_Win64_Shipping_2026-12-01_v1.0.zip`: 365.4 MiB, 31 files, CRC test OK, every extracted file identical to the package, debug symbols left out; sha256 d74a2f14738b736fec3aa696707d0eaad477f71c36e9b5a1a1f880f79a533037. From a fresh folder: campaign **PASS 5/5**, 16/16 stations, 831.8 s (FPS under outside load 10.89 / 26.51 / 20.47 / 24.76 / 26.16) |
 
+### Difficulty levels and v1.1 build (2026-12-01, ADR-032)
+
+Easy, Medium and Hard. Medium is the tuning every earlier check used, and automated runs play it unless told otherwise. Three other projects were rendering on this PC's GPU for much of the time (up to about 95 % of it between them), so packaged frame rates are not comparable.
+
+| Suite | Result |
+|---|---|
+| Compile; tests | 0 errors, 0 warnings; **9/9**, including the new `Nexus.Settings.DifficultyTable` (ordering of the three levels, the fairness limits, parsing) |
+| Gameplay QA, editor | **38/38**, including the new live difficulty step: Easy integrity 16/16, drone sight 1,600, chase 387, alert 1.50 s; Medium 10/10, 2,000, 430, 1.00 s; Hard 6/6, 2,300, 430, 1.00 s; back to Medium afterwards |
+| UI flow: menus | **70/70** in the editor; in Shipping in a window and in fullscreen. The Difficulty button cycles MEDIUM → HARD → EASY → MEDIUM; each press changes the label, the saved setting and the applied integrity scale. Both settings pages pass the layout audit |
+| Fullscreen layout audit | Found the PAUSED title meeting the HUD banner once the Difficulty row made the pause menu's settings page taller (69/70, soft failure); fixed by showing PAUSED on the main pause page only, then **70/70** |
+| UI flow: replay | **24/24** in the editor and in Shipping |
+| Campaign on Hard, editor | **PASS 5/5**, 16/16 stations, 847.7 s; the log confirms "Difficulty for this run: HARD". The autopilot plays shielded, so this shows every sector can be completed on Hard (units fall to the weaker strikes); it says nothing about how hard Hard feels |
+| Campaign on Easy, editor | **PASS 5/5**, 16/16 stations, 817.2 s ("Difficulty for this run: EASY") |
+| A first try of the Hard run | `Nexus.ps1 autopilot campaign hard` ran the district alone on Medium: PowerShell had glued the two switches into one. Fixed in the script; the runs above are the corrected ones |
+| Packaged build v1.1 | Shipping, 774 packages, **0 errors, 0 warnings** |
+| Packaged gameplay QA (v1.1) | **38/38** (UI flow 7/7, no desktop input), including T04 and the difficulty step. Two earlier runs did not count: one at under 1 FPS while three other projects held the GPU (the outer step timed out at 494 frames in 601 s), one with 204 inputs from someone using the desktop during the run |
+| Campaign, packaged (v1.1) | **PASS 5/5**, 16/16 stations, 847.5 s, at about 5.5 FPS while three other projects held the GPU |
+| Player zip v1.1 | `Packaged/NEXUS_Win64_Shipping_2026-12-01_v1.1.zip`: 365.4 MiB, 31 files, CRC test OK, every extracted file identical to the package, debug symbols left out; sha256 2253f3f8b3f32bf4b609c623e3587e7aa4717bcc982fed06a902d43a72f4aeff. From a freshly extracted folder: campaign **PASS 5/5**, 16/16 stations, 831.5 s |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |
