@@ -122,6 +122,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UNexusSettingsPanel> SettingsPanel;
 	UPROPERTY(Transient) TObjectPtr<UNexusControlsPanel> ControlsPanel;
 	UPROPERTY(Transient) TObjectPtr<UWidget> ResumeButton;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> PausedTitle;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SectorText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> ObjectiveText;
 };

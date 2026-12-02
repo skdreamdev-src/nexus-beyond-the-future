@@ -347,7 +347,8 @@ void UNexusPauseMenuWidget::Build()
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	Place(Root, Column, FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
 
-	AddV(Column, Text(WidgetTree, LOCTEXT("Paused", "PAUSED"), 40, Color::Cyan, TEXT("Bold"), 400), FMargin(0, 0, 0, 10), HAlign_Center);
+	PausedTitle = Text(WidgetTree, LOCTEXT("Paused", "PAUSED"), 40, Color::Cyan, TEXT("Bold"), 400);
+	AddV(Column, PausedTitle, FMargin(0, 0, 0, 10), HAlign_Center);
 	// Where the player is and what to do next (filled in NativeConstruct, each time the menu opens)
 	SectorText = Text(WidgetTree, FText::GetEmpty(), 16, Color::Yellow, TEXT("Bold"), 200);
 	AddV(Column, SectorText, FMargin(0, 0, 0, 4), HAlign_Center);
@@ -413,9 +414,14 @@ void UNexusPauseMenuWidget::NativeConstruct()
 
 void UNexusPauseMenuWidget::UpdateInfoLines()
 {
-	// Only on the main pause page: the settings and controls pages are taller, and with these lines the column reached
-	// up into the HUD's announcement banner (the fullscreen layout audit, ADR-030)
+	// Only on the main pause page: the settings and controls pages are taller and carry their own titles, and with these
+	// lines the column reached up into the HUD's announcement banner (the fullscreen layout audit, ADR-030; again with
+	// the Difficulty row, ADR-032, so the PAUSED title goes too)
 	const bool bMainPage = !Switcher || Switcher->GetActiveWidgetIndex() == 0;
+	if (PausedTitle)
+	{
+		PausedTitle->SetVisibility(bMainPage ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 	for (UTextBlock* Line : { SectorText.Get(), ObjectiveText.Get() })
 	{
 		if (Line)

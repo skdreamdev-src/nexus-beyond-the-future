@@ -19,7 +19,7 @@ No level shortens the warnings before an attack (Easy lengthens them), so Hard i
 
 ## Download and play
 
-1. Download **`NEXUS_Win64_Shipping_2026-12-01_v1.0.zip`** (365 MiB) from the assets below.
+1. Download **`NEXUS_Win64_Shipping_2026-12-01_v1.1.zip`** (365 MiB) from the assets below.
 2. Unzip it anywhere and run **`NEXUS\Nexus.exe`**.
 
 - **Windows 10 or 11 (64-bit)** with a DirectX 12 graphics card. The game was tuned on an integrated Intel UHD 630: at 1280×720 and Epic quality it runs at about 22 FPS in the first sector and 25–27 FPS in the others. Lower the quality in Settings on similar hardware.
@@ -47,7 +47,8 @@ No level shortens the warnings before an attack (Easy lengthens them), so Hard i
 This exact build was checked automatically on the development PC before release:
 - the whole campaign played from the menu to the final screen by the project's autopilot (5/5 sectors, 16/16 stations), also from a freshly unzipped copy of this zip;
 - every menu button pressed by mouse, keyboard and gamepad, in a window and in fullscreen;
-- live gameplay checks of the interaction prompt, the security AI, and the movement, jump, dodge, collision and camera.
+- live gameplay checks of the interaction prompt, the security AI, the movement, jump, dodge, collision and camera, and the three difficulty levels;
+- the whole campaign also on Easy and on Hard, in the editor build.
 
 It has not been tested by players: how the controls and the difficulty feel is untested, no physical gamepad was connected (rumble is untested), and high-DPI displays were tested at 100 % scaling only.
 
@@ -55,4 +56,4 @@ It has not been tested by players: how the controls and the difficulty feel is u
 
 The UE5 mannequins and their animations, the combat template code and montages, a hit effect and a life-bar widget come from Epic Games' Unreal Engine 5.8 templates and are used under the Unreal Engine EULA; the build contains Unreal Engine binaries under the same licence. Everything else is original to the project: meshes, materials, levels, audio, UI and gameplay code. No marketplace or downloaded assets. The project was built with Claude Code, Anthropic's AI coding agent.
 
-SHA-256 of the zip: `d74a2f14738b736fec3aa696707d0eaad477f71c36e9b5a1a1f880f79a533037`
+SHA-256 of the zip: `2253f3f8b3f32bf4b609c623e3587e7aa4717bcc982fed06a902d43a72f4aeff`
