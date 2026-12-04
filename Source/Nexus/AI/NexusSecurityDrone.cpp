@@ -171,9 +171,12 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 	if (DeltaSeconds > KINDA_SMALL_NUMBER)
 	{
 		const FVector LocalAccel = (LocalVel - LastLocalVelocity) / DeltaSeconds;
-		const FRotator TargetTilt(FMath::Clamp(-LocalAccel.X / 40.0f, -16.0f, 16.0f), 0.0f,
-		                          FMath::Clamp(LocalAccel.Y / 40.0f, -12.0f, 12.0f));
-		RotorTilt = FMath::RInterpTo(RotorTilt, TargetTilt, DeltaSeconds, 5.0f);
+		const float AccelPerDegree = FMath::Max(RotorTiltAccelPerDegree, 1.0f);
+		const FRotator TargetTilt(FMath::Clamp(-LocalAccel.X / AccelPerDegree, -RotorTiltMaxPitch, RotorTiltMaxPitch), 0.0f,
+		                          FMath::Clamp(LocalAccel.Y / AccelPerDegree, -RotorTiltMaxRoll, RotorTiltMaxRoll));
+		RotorTilt = FMath::RInterpTo(RotorTilt, TargetTilt, DeltaSeconds, RotorTiltInterpSpeed);
+		PeakRotorPitch = FMath::Max(PeakRotorPitch, FMath::Abs(RotorTilt.Pitch));
+		PeakRotorRoll = FMath::Max(PeakRotorRoll, FMath::Abs(RotorTilt.Roll));
 	}
 	LastLocalVelocity = LocalVel;
 	const FQuat TiltQuat = RotorTilt.Quaternion();
@@ -324,6 +327,14 @@ void ANexusSecurityDrone::CancelAttack()
 		ChargeAudio = nullptr;
 	}
 	Super::CancelAttack();
+}
+
+void ANexusSecurityDrone::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A measured number for tuning the cosmetic rotor tilt (backlog: rotor tilt check)
+	UE_LOG(LogNexusAI, Log, TEXT("%s peak rotor tilt: %.1f deg pitch (max %.1f), %.1f deg roll (max %.1f)"),
+	       *GetName(), PeakRotorPitch, RotorTiltMaxPitch, PeakRotorRoll, RotorTiltMaxRoll);
+	Super::EndPlay(EndPlayReason);
 }
 
 void ANexusSecurityDrone::HandleDeath()

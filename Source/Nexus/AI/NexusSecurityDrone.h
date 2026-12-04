@@ -53,10 +53,26 @@ public:
 	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
 	float BobAmplitude = 12.0f;
 
+	/** Rotor tilt (cosmetic): acceleration in cm/s² that tilts the rotors by one degree; higher = subtler */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="1.0"))
+	float RotorTiltAccelPerDegree = 40.0f;
+
+	/** Largest rotor tilt forward/back (pitch) and sideways (roll), in degrees */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.0", ClampMax="45.0"))
+	float RotorTiltMaxPitch = 16.0f;
+
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.0", ClampMax="45.0"))
+	float RotorTiltMaxRoll = 12.0f;
+
+	/** How fast the rotors follow the acceleration tilt; higher = snappier, lower = smoother */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.1"))
+	float RotorTiltInterpSpeed = 5.0f;
+
 protected:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void ApplyStateColor(const FLinearColor& Color, float Intensity) override;
 
@@ -81,6 +97,9 @@ private:
 	float RotorSpinAngle = 0.0f;
 	FVector LastLocalVelocity = FVector::ZeroVector;
 	FRotator RotorTilt = FRotator::ZeroRotator;
+	// Largest tilt shown this play session (logged at EndPlay, to tune the factors above with a measured number)
+	float PeakRotorPitch = 0.0f;
+	float PeakRotorRoll = 0.0f;
 	// Death: the rotors spin down from their last speed (deg/s) instead of stopping at once
 	float LastRotorSpeed = 900.0f;
 	float RotorDeathSpeed = 0.0f;

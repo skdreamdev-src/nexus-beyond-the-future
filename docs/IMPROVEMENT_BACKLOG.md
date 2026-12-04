@@ -9,7 +9,8 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 ## Open (top first)
 
-- [ ] **Rotor tilt showcase check:** look at the new rotor tilt in a `showcase` run (or a short capture) and tune the 1° per 40 cm/s² factor and 5.0 interp speed if it reads too subtle or too twitchy.
+- [ ] **Rotor tilt showcase check:** look at the new rotor tilt in a `showcase` run (or a short capture) and tune the 1° per 40 cm/s² factor and 5.0 interp speed if it reads too subtle or too twitchy. The factors are now editor properties on the drone (Hover: `RotorTiltAccelPerDegree`, `RotorTiltMaxPitch/Roll`, `RotorTiltInterpSpeed`), and each drone logs its peak tilt at EndPlay. Measured in the 2026-12-03 autopilot: peaks of 11.6° and 10.1° pitch, 7.8° and 5.5° roll, so the 16°/12° limits are never reached. A short `record` clip of a drone setting off shows it best, because the static ShowcaseCam stills cannot show tilt.
+- [ ] **Body lean tunables:** expose the drone body's lean (1° per 30 cm/s, 14°/10° max, 4.0 interp) as editor properties in the same way, so you can tune lean and rotor tilt together.
 - [ ] **More story:** one extra data-log terminal per sector with a short log that links the sectors' stories.
 - [ ] **Steam vents:** a few venting pipes in the foundry yards (a translucent-free billboard puff or a simple Niagara-free mesh pulse).
 - [ ] **Small-prop cull distances:** a max draw distance on crates, benches, lamp posts and trims in the large sectors (measure FPS before and after).
@@ -19,6 +20,7 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 ## Done
 
+- [x] (2026-12-03) Rotor tilt tunables and measurement: the tilt factor, the limits and the interp speed are now editor properties (same defaults), and each drone logs its peak rotor tilt at EndPlay (`NexusSecurityDrone.cpp/.h`). The visual check stays open above.
 - [x] (2026-12-01, ADR-030) Pause screen sector line: the pause menu shows "SECTOR n / N — TITLE" and the current objective.
 - [x] (2026-12-01, ADR-030) Best time: the SECTOR SECURED screen shows the stored best time under this run's time when this run did not beat it.
 - [x] (2026-12-01, ADR-030) Suit lights instead of the visor flicker: the hero's energy slots (visor V and suit strips) stutter for 0.3 s when hit and fade out on death.
