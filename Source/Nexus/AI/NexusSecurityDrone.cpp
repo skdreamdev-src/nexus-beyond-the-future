@@ -158,10 +158,14 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 	BobPhase += DeltaSeconds * 2.2f;
 	const FVector Velocity = GetVelocity();
 	const FVector LocalVel = GetActorTransform().InverseTransformVectorNoScale(Velocity);
-	const float Pitch = FMath::Clamp(-LocalVel.X / 30.0f, -14.0f, 14.0f);
-	const float Roll = FMath::Clamp(LocalVel.Y / 30.0f, -10.0f, 10.0f);
+	const float SpeedPerDegree = FMath::Max(BodyLeanSpeedPerDegree, 1.0f);
+	const float Pitch = FMath::Clamp(-LocalVel.X / SpeedPerDegree, -BodyLeanMaxPitch, BodyLeanMaxPitch);
+	const float Roll = FMath::Clamp(LocalVel.Y / SpeedPerDegree, -BodyLeanMaxRoll, BodyLeanMaxRoll);
 	HoverRoot->SetRelativeLocation(FVector(0.0f, 0.0f, HoverHeight + FMath::Sin(BobPhase) * BobAmplitude));
-	HoverRoot->SetRelativeRotation(FMath::RInterpTo(HoverRoot->GetRelativeRotation(), FRotator(Pitch, 0.0f, Roll), DeltaSeconds, 4.0f));
+	const FRotator BodyLean = FMath::RInterpTo(HoverRoot->GetRelativeRotation(), FRotator(Pitch, 0.0f, Roll), DeltaSeconds, BodyLeanInterpSpeed);
+	HoverRoot->SetRelativeRotation(BodyLean);
+	PeakBodyPitch = FMath::Max(PeakBodyPitch, FMath::Abs(BodyLean.Pitch));
+	PeakBodyRoll = FMath::Max(PeakBodyRoll, FMath::Abs(BodyLean.Roll));
 
 	// Rotors spin about their own axis and tilt into acceleration (cosmetic, on top of the body lean):
 	// they swing forward when the drone sets off and back when it brakes, then settle level again.
@@ -334,6 +338,8 @@ void ANexusSecurityDrone::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	// A measured number for tuning the cosmetic rotor tilt (backlog: rotor tilt check)
 	UE_LOG(LogNexusAI, Log, TEXT("%s peak rotor tilt: %.1f deg pitch (max %.1f), %.1f deg roll (max %.1f)"),
 	       *GetName(), PeakRotorPitch, RotorTiltMaxPitch, PeakRotorRoll, RotorTiltMaxRoll);
+	UE_LOG(LogNexusAI, Log, TEXT("%s peak body lean: %.1f deg pitch (max %.1f), %.1f deg roll (max %.1f)"),
+	       *GetName(), PeakBodyPitch, BodyLeanMaxPitch, PeakBodyRoll, BodyLeanMaxRoll);
 	Super::EndPlay(EndPlayReason);
 }
 

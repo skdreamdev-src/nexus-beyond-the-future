@@ -53,6 +53,21 @@ public:
 	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
 	float BobAmplitude = 12.0f;
 
+	/** Body lean (cosmetic): speed in cm/s that leans the body by one degree into its movement; higher = subtler */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="1.0"))
+	float BodyLeanSpeedPerDegree = 30.0f;
+
+	/** Largest body lean forward/back (pitch) and sideways (roll), in degrees */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.0", ClampMax="45.0"))
+	float BodyLeanMaxPitch = 14.0f;
+
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.0", ClampMax="45.0"))
+	float BodyLeanMaxRoll = 10.0f;
+
+	/** How fast the body follows the lean; higher = snappier, lower = smoother */
+	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="0.1"))
+	float BodyLeanInterpSpeed = 4.0f;
+
 	/** Rotor tilt (cosmetic): acceleration in cm/s² that tilts the rotors by one degree; higher = subtler */
 	UPROPERTY(EditAnywhere, Category="Hover", meta=(ClampMin="1.0"))
 	float RotorTiltAccelPerDegree = 40.0f;
@@ -100,6 +115,8 @@ private:
 	// Largest tilt shown this play session (logged at EndPlay, to tune the factors above with a measured number)
 	float PeakRotorPitch = 0.0f;
 	float PeakRotorRoll = 0.0f;
+	float PeakBodyPitch = 0.0f;
+	float PeakBodyRoll = 0.0f;
 	// Death: the rotors spin down from their last speed (deg/s) instead of stopping at once
 	float LastRotorSpeed = 900.0f;
 	float RotorDeathSpeed = 0.0f;
