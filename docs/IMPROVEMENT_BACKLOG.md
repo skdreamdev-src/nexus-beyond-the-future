@@ -9,8 +9,8 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 ## Open (top first)
 
-- [ ] **Rotor tilt showcase check:** look at the new rotor tilt in a `showcase` run (or a short capture) and tune the 1° per 40 cm/s² factor and 5.0 interp speed if it reads too subtle or too twitchy. The factors are now editor properties on the drone (Hover: `RotorTiltAccelPerDegree`, `RotorTiltMaxPitch/Roll`, `RotorTiltInterpSpeed`), and each drone logs its peak tilt at EndPlay. Measured in the 2026-12-03 autopilot: peaks of 11.6° and 10.1° pitch, 7.8° and 5.5° roll, so the 16°/12° limits are never reached. A short `record` clip of a drone setting off shows it best, because the static ShowcaseCam stills cannot show tilt. The body lean is tunable the same way now (Hover: `BodyLean*`); its 2026-12-04 autopilot peaks were 8.7° pitch for both drones and 5.4°/2.6° roll (limits 14°/10°).
-- [ ] **Laser recoil:** the drone's body kicks back a few degrees and centimetres when it fires, then settles through the existing lean interp (cosmetic game feel; makes the shot read even when the beam is off screen).
+- [ ] **Rotor tilt showcase check:** look at the new rotor tilt in a `showcase` run (or a short capture) and tune the 1° per 40 cm/s² factor and 5.0 interp speed if it reads too subtle or too twitchy. The factors are now editor properties on the drone (Hover: `RotorTiltAccelPerDegree`, `RotorTiltMaxPitch/Roll`, `RotorTiltInterpSpeed`), and each drone logs its peak tilt at EndPlay. Measured in the 2026-12-03 autopilot: peaks of 11.6° and 10.1° pitch, 7.8° and 5.5° roll, so the 16°/12° limits are never reached. A short `record` clip of a drone setting off shows it best, because the static ShowcaseCam stills cannot show tilt. The body lean is tunable the same way now (Hover: `BodyLean*`); its 2026-12-04 autopilot peaks were 8.7° pitch for both drones and 5.4°/2.6° roll (limits 14°/10°). Since 2026-12-05 the body pitch peak includes the laser recoil kick (Laser: `RecoilPitch` 6°, `RecoilDistance` 10 cm, `RecoilRecoverSpeed` 6.0); check the recoil in the same clip.
+- [ ] **Laser muzzle flash:** a brief point-light pop (about 0.1 s, red-orange) at the drone's eye when it fires, so the shot lights the nearby floor and walls in the darker sectors.
 - [ ] **More story:** one extra data-log terminal per sector with a short log that links the sectors' stories.
 - [ ] **Steam vents:** a few venting pipes in the foundry yards (a translucent-free billboard puff or a simple Niagara-free mesh pulse).
 - [ ] **Small-prop cull distances:** a max draw distance on crates, benches, lamp posts and trims in the large sectors (measure FPS before and after).
@@ -20,6 +20,7 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 ## Done
 
+- [x] (2026-12-05) Laser recoil: the drone's body tips 6° nose-up and kicks back 10 cm when it fires, then settles through the body lean interp; the kick, distance and recovery speed are editor properties (Laser: `Recoil*`, `NexusSecurityDrone.cpp/.h`). Not visually checked yet (see the showcase check above).
 - [x] (2026-12-04) Body lean tunables: the drone body's lean factor (1° per 30 cm/s), limits (14°/10°) and interp speed (4.0) are now editor properties with the same defaults, and each drone logs its peak body lean at EndPlay next to the rotor tilt (`NexusSecurityDrone.cpp/.h`).
 - [x] (2026-12-03) Rotor tilt tunables and measurement: the tilt factor, the limits and the interp speed are now editor properties (same defaults), and each drone logs its peak rotor tilt at EndPlay (`NexusSecurityDrone.cpp/.h`). The visual check stays open above.
 - [x] (2026-12-01, ADR-030) Pause screen sector line: the pause menu shows "SECTOR n / N — TITLE" and the current objective.

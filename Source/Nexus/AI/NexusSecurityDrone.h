@@ -47,6 +47,18 @@ public:
 	UPROPERTY(EditAnywhere, Category="Laser")
 	float LaserDamage = 1.0f;
 
+	/** Recoil (cosmetic): the body tips nose-up by this many degrees when it fires, then settles through the body lean */
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(ClampMin="0.0", ClampMax="20.0"))
+	float RecoilPitch = 6.0f;
+
+	/** Recoil (cosmetic): the body kicks back by this distance when it fires */
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="cm", ClampMin="0.0", ClampMax="40.0"))
+	float RecoilDistance = 10.0f;
+
+	/** How fast the body returns from the recoil kick; higher = snappier */
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(ClampMin="0.1"))
+	float RecoilRecoverSpeed = 6.0f;
+
 	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
 	float HoverHeight = 75.0f;
 
@@ -126,6 +138,7 @@ private:
 	bool bCharging = false;
 	float ChargeElapsed = 0.0f;
 	float BeamFadeRemaining = 0.0f;
+	float RecoilOffset = 0.0f;  // cm behind the hover point, decays to 0 after each shot
 	FVector LockedAimPoint = FVector::ZeroVector;
 	int32 ShotsFired = 0;
 	bool bLastShotHitPlayer = false;

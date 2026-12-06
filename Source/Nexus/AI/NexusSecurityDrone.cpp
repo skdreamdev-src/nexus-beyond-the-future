@@ -161,7 +161,8 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 	const float SpeedPerDegree = FMath::Max(BodyLeanSpeedPerDegree, 1.0f);
 	const float Pitch = FMath::Clamp(-LocalVel.X / SpeedPerDegree, -BodyLeanMaxPitch, BodyLeanMaxPitch);
 	const float Roll = FMath::Clamp(LocalVel.Y / SpeedPerDegree, -BodyLeanMaxRoll, BodyLeanMaxRoll);
-	HoverRoot->SetRelativeLocation(FVector(0.0f, 0.0f, HoverHeight + FMath::Sin(BobPhase) * BobAmplitude));
+	RecoilOffset = FMath::FInterpTo(RecoilOffset, 0.0f, DeltaSeconds, RecoilRecoverSpeed);
+	HoverRoot->SetRelativeLocation(FVector(-RecoilOffset, 0.0f, HoverHeight + FMath::Sin(BobPhase) * BobAmplitude));
 	const FRotator BodyLean = FMath::RInterpTo(HoverRoot->GetRelativeRotation(), FRotator(Pitch, 0.0f, Roll), DeltaSeconds, BodyLeanInterpSpeed);
 	HoverRoot->SetRelativeRotation(BodyLean);
 	PeakBodyPitch = FMath::Max(PeakBodyPitch, FMath::Abs(BodyLean.Pitch));
@@ -298,6 +299,11 @@ void ANexusSecurityDrone::FireLaser()
 
 	UpdateBeam(Start, BeamEnd, 5.0f, 60.0f);
 	BeamFadeRemaining = 0.18f;
+
+	// Recoil (cosmetic, after the shot is traced): the body tips nose-up and kicks back, then Tick settles it
+	// through the body lean interp, so the shot reads even when the beam is off screen
+	HoverRoot->SetRelativeRotation(HoverRoot->GetRelativeRotation() + FRotator(RecoilPitch, 0.0f, 0.0f));
+	RecoilOffset = RecoilDistance;
 	bIsAttacking = false;
 	NextAttackTime = GetWorld()->GetTimeSeconds() + GetAttackCooldown();
 }
