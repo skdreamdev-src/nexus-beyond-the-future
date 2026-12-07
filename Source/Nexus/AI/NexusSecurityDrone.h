@@ -59,6 +59,17 @@ public:
 	UPROPERTY(EditAnywhere, Category="Laser", meta=(ClampMin="0.1"))
 	float RecoilRecoverSpeed = 6.0f;
 
+	/** Muzzle flash (cosmetic): a red-orange light pop at the lens when it fires, so the shot lights nearby floor and walls */
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="cd", ClampMin="0.0"))
+	float MuzzleFlashIntensity = 300.0f;
+
+	/** How long the muzzle flash takes to fade out */
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="s", ClampMin="0.02", ClampMax="0.5"))
+	float MuzzleFlashDuration = 0.1f;
+
+	UPROPERTY(EditAnywhere, Category="Laser", meta=(Units="cm", ClampMin="50.0"))
+	float MuzzleFlashRadius = 700.0f;
+
 	UPROPERTY(EditAnywhere, Category="Hover", meta=(Units="cm"))
 	float HoverHeight = 75.0f;
 
@@ -111,6 +122,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UStaticMeshComponent> BeamMesh;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UPointLightComponent> EyeLight;
 	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<USpotLightComponent> ScanLight;
+	UPROPERTY(VisibleAnywhere, Category="Components") TObjectPtr<UPointLightComponent> MuzzleLight;
 
 private:
 
@@ -139,6 +151,8 @@ private:
 	float ChargeElapsed = 0.0f;
 	float BeamFadeRemaining = 0.0f;
 	float RecoilOffset = 0.0f;  // cm behind the hover point, decays to 0 after each shot
+	float MuzzleFlashRemaining = 0.0f;  // s left of the muzzle flash fade
+	int32 MuzzleFlashes = 0;            // flashes shown this play session (logged at EndPlay)
 	FVector LockedAimPoint = FVector::ZeroVector;
 	int32 ShotsFired = 0;
 	bool bLastShotHitPlayer = false;

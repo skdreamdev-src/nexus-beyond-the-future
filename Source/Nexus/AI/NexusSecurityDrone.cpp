@@ -64,6 +64,16 @@ ANexusSecurityDrone::ANexusSecurityDrone()
 	ScanLight->SetOuterConeAngle(22.0f);
 	ScanLight->SetIntensityUnits(ELightUnits::Candelas);
 
+	// Muzzle flash: off until the laser fires, then a short red-orange pop that lights the surroundings
+	MuzzleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("MuzzleLight"));
+	MuzzleLight->SetupAttachment(EyeMesh);
+	MuzzleLight->SetRelativeLocation(FVector(30.0f, 0.0f, 0.0f));
+	MuzzleLight->SetCastShadows(false);
+	MuzzleLight->SetIntensityUnits(ELightUnits::Candelas);
+	MuzzleLight->SetIntensity(0.0f);
+	MuzzleLight->SetLightColor(FLinearColor(1.0f, 0.32f, 0.08f));
+	MuzzleLight->SetVisibility(false);
+
 	UnitName = TEXT("Security Drone");
 	MaxHP = 3.0f;
 	AttackRange = 1300.0f;
@@ -225,6 +235,18 @@ void ANexusSecurityDrone::Tick(float DeltaSeconds)
 			BeamMesh->SetHiddenInGame(true);
 		}
 	}
+
+	// Muzzle flash fade: a fast quadratic falloff, so it reads as a pop rather than a lamp switching off
+	if (MuzzleFlashRemaining > 0.0f)
+	{
+		MuzzleFlashRemaining = FMath::Max(MuzzleFlashRemaining - DeltaSeconds, 0.0f);
+		const float FlashAlpha = MuzzleFlashRemaining / FMath::Max(MuzzleFlashDuration, 0.02f);
+		MuzzleLight->SetIntensity(MuzzleFlashIntensity * FlashAlpha * FlashAlpha);
+		if (MuzzleFlashRemaining <= 0.0f)
+		{
+			MuzzleLight->SetVisibility(false);
+		}
+	}
 }
 
 void ANexusSecurityDrone::StartAttack(AActor* Target)
@@ -300,6 +322,16 @@ void ANexusSecurityDrone::FireLaser()
 	UpdateBeam(Start, BeamEnd, 5.0f, 60.0f);
 	BeamFadeRemaining = 0.18f;
 
+	// Muzzle flash (cosmetic): Tick fades it out over MuzzleFlashDuration
+	if (MuzzleFlashIntensity > 0.0f)
+	{
+		MuzzleLight->SetAttenuationRadius(MuzzleFlashRadius);
+		MuzzleLight->SetIntensity(MuzzleFlashIntensity);
+		MuzzleLight->SetVisibility(true);
+		MuzzleFlashRemaining = MuzzleFlashDuration;
+		++MuzzleFlashes;
+	}
+
 	// Recoil (cosmetic, after the shot is traced): the body tips nose-up and kicks back, then Tick settles it
 	// through the body lean interp, so the shot reads even when the beam is off screen
 	HoverRoot->SetRelativeRotation(HoverRoot->GetRelativeRotation() + FRotator(RecoilPitch, 0.0f, 0.0f));
@@ -346,6 +378,8 @@ void ANexusSecurityDrone::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	       *GetName(), PeakRotorPitch, RotorTiltMaxPitch, PeakRotorRoll, RotorTiltMaxRoll);
 	UE_LOG(LogNexusAI, Log, TEXT("%s peak body lean: %.1f deg pitch (max %.1f), %.1f deg roll (max %.1f)"),
 	       *GetName(), PeakBodyPitch, BodyLeanMaxPitch, PeakBodyRoll, BodyLeanMaxRoll);
+	UE_LOG(LogNexusAI, Log, TEXT("%s muzzle flashes: %d for %d shots (%.0f cd, %.2f s, %.0f cm)"),
+	       *GetName(), MuzzleFlashes, ShotsFired, MuzzleFlashIntensity, MuzzleFlashDuration, MuzzleFlashRadius);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -361,6 +395,8 @@ void ANexusSecurityDrone::HandleDeath()
 	}
 	ScanLight->SetVisibility(false);
 	EyeLight->SetVisibility(false);
+	MuzzleFlashRemaining = 0.0f;
+	MuzzleLight->SetVisibility(false);
 	if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->ImpactEffect)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Data->ImpactEffect, HoverRoot->GetComponentLocation());
