@@ -108,6 +108,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Enemies")
 	TObjectPtr<UNiagaraSystem> ImpactEffect;
 
+	/** Small flat mesh for laser shot scorch marks that fade over time (decal-free) */
+	UPROPERTY(EditAnywhere, Category="Enemies")
+	TObjectPtr<UStaticMesh> ScorchMesh;
+
 	// ---- World ------------------------------------------------------------
 
 	UPROPERTY(EditAnywhere, Category="World|Power Node")

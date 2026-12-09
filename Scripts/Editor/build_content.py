@@ -2242,6 +2242,10 @@ def build_gameplay_meshes(m):
     add(beam, part_cyl(50, 100, 8, 0, 0, BASE))
     mesh["beam"] = save_mesh(beam, dr + "SM_Laser_Beam", [m["energy_red"]], 0, "none")
 
+    scorch = dm()   # small dark scorch disc for missed laser shots (25 cm radius, decal-free mesh)
+    add(scorch, part_disc(25, 32, 0))
+    mesh["scorch"] = save_mesh(scorch, dr + "SM_Scorch_Mark", [m["graphite"]], 0, "none")
+
     # Armor unit shapes (100 cm unit bounds, centered)
     ar = ROOT + "/Characters/Armor/"
     plate = dm()
@@ -2614,6 +2618,7 @@ def build_data_asset(m, env, gp, sounds, att, backdrop=None):
     set_("drone_rotor_mesh", gp["drone_rotor"])
     set_("drone_eye_mesh", gp["drone_eye"])
     set_("beam_mesh", gp["beam"])
+    set_("scorch_mesh", gp["scorch"])
     set_("life_bar_widget_class", blueprint_class("/Game/Variant_Combat/UI/UI_LifeBar"))
     set_("impact_effect", unreal.load_asset("/Game/Variant_Combat/VFX/NS_Damage"))
     set_("node_base_mesh", gp["node_base"])

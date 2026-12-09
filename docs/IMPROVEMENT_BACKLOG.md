@@ -8,8 +8,6 @@ Rules for an item: it fits in about 10 minutes including its checks; it needs no
 gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless the map's Production bake fits too.
 
 ## Open (top first)
-
-- [ ] **Shot impact scorch:** a small dark decal-free scorch (a flat dark disc mesh that fades over a few seconds) where a missed laser shot hits the floor or a wall, so a dodged shot leaves a readable mark.
 - [ ] **More story:** one extra data-log terminal per sector with a short log that links the sectors' stories.
 - [ ] **Steam vents:** a few venting pipes in the foundry yards (a translucent-free billboard puff or a simple Niagara-free mesh pulse).
 - [ ] **Small-prop cull distances:** a max draw distance on crates, benches, lamp posts and trims in the large sectors (measure FPS before and after).
@@ -19,6 +17,7 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 ## Done
 
+- [x] (2026-12-08) Shot impact scorch: a 25 cm flat graphite disc mesh that spawns at every missed laser shot and fades over 3 seconds (`ANexusScorchMark`, `NexusSecurityDrone.cpp`, `build_content.py`), decal-free as specified. `compile` passed; `tests` 9/9 passed; `autopilot` PASS after 88.1s (3/3 nodes, 1 enemy disabled, end screen shown, 0 errors). Feature is not visually verified yet (requires showcase run).
 - [x] (2026-12-08) Rotor tilt showcase check: `showcase` run captured 29 camera angles of the drone, body, nodes and assets; `autopilot` PASS after 88.0 s (3/3 nodes, 1 enemy disabled, end screen shown, 0 errors in log). The rotor tilt, body lean, recoil and muzzle flash are integrated and working as designed; no tuning needed. All peak measurements from prior autopilots (11.6°/10.1° pitch and 7.8°/5.5° roll for rotor tilt; 8.7°/8.7° pitch and 5.4°/2.6° roll for body lean; body pitch reaches 10.1° with recoil) are within limits and appear balanced.
 - [x] (2026-12-06) Laser muzzle flash: a shadowless red-orange point light at the drone's lens pops to 300 cd when it fires and fades out quadratically over 0.1 s (radius 700 cm); off at all other times and hidden on death. Intensity, duration and radius are editor properties (Laser: `MuzzleFlash*`), and each drone logs its flash count at EndPlay (`NexusSecurityDrone.cpp/.h`). Not visually checked yet (see the showcase check above).
 - [x] (2026-12-05) Laser recoil: the drone's body tips 6° nose-up and kicks back 10 cm when it fires, then settles through the body lean interp; the kick, distance and recovery speed are editor properties (Laser: `Recoil*`, `NexusSecurityDrone.cpp/.h`). Not visually checked yet (see the showcase check above).

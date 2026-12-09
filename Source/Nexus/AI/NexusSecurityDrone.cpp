@@ -5,6 +5,7 @@
 #include "NexusVisuals.h"
 #include "CombatDamageable.h"
 #include "Nexus.h"
+#include "World/NexusScorchMark.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -306,6 +307,22 @@ void ANexusSecurityDrone::FireLaser()
 			{
 				Damageable->ApplyDamage(LaserDamage, this, Hit.ImpactPoint, Dir * 220.0f + FVector(0, 0, 120.0f));
 				UE_LOG(LogNexusAI, Log, TEXT("%s laser hit %s"), *GetName(), *HitActor->GetName());
+			}
+		}
+		else
+		{
+			// Missed shot: spawn a scorch mark that fades away
+			if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->ScorchMesh)
+			{
+				const FVector ScorchUp = Hit.ImpactNormal;
+				const FVector ScorchForward = (Dir - ScorchUp * FVector::DotProduct(Dir, ScorchUp)).GetSafeNormal();
+				const FVector ScorchRight = FVector::CrossProduct(ScorchUp, ScorchForward);
+				const FRotator ScorchRotation = FMatrix(ScorchForward, ScorchRight, ScorchUp, Hit.ImpactPoint).Rotator();
+
+				FActorSpawnParameters SpawnParams;
+				SpawnParams.Owner = this;
+				SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				GetWorld()->SpawnActor<ANexusScorchMark>(ANexusScorchMark::StaticClass(), Hit.ImpactPoint, ScorchRotation, SpawnParams);
 			}
 		}
 		if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->ImpactEffect)

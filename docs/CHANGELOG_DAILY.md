@@ -5,6 +5,7 @@ were skipped or could not verify their change are noted too.
 
 | Date | Step | Verified by |
 |---|---|---|
+| 2026-12-09 | Shot impact scorch: decal-free graphite disc mesh spawned at missed laser impacts, fading over 3 s | `compile` passed; `tests` 9/9 passed; `autopilot` PASS after 88.1 s (3/3 nodes, 1 enemy disabled, end screen shown, 0 errors). Not visually checked yet (no `showcase` run). |
 | 2026-12-08 | Rotor tilt showcase check: visually verified rotor tilt, body lean, laser recoil and muzzle flash through showcase and gameplay | `showcase` captured 29 camera angles; `autopilot` PASS after 88.0 s (3/3 nodes, 1 enemy disabled, end screen shown, 0 errors in log). All drone animation peaks are within design limits and properly balanced. |
 | 2026-11-29 | Set up the daily improvement session and this log | (setup) |
 | 2026-11-29 | Drone rotor tilt: rotors tilt into acceleration on top of the body lean (cosmetic, `NexusSecurityDrone.cpp/.h`) | `compile` succeeded; `tests` 7/7 passed; `autopilot` PASS (3/3 nodes, drone engaged, end screen shown, 0 errors in log). Not visually checked (no `showcase` run). |
