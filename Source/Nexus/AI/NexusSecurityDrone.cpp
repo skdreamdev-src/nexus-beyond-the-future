@@ -311,18 +311,18 @@ void ANexusSecurityDrone::FireLaser()
 		}
 		else
 		{
-			// Missed shot: spawn a scorch mark that fades away
-			if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->ScorchMesh)
+			// Missed shot: a scorch mark that fades away, on static level geometry only (a mark on a moving unit or a
+			// physics prop would hang in the air once it moved). Half a centimetre off the surface, so the flat disc does
+			// not flicker against it; MakeFromZX also copes with a shot straight into the surface (review, ADR-033)
+			const UPrimitiveComponent* HitComponent = Hit.GetComponent();
+			const UNexusGameData* Data = UNexusGameData::Get();
+			if (Data && Data->ScorchMesh && HitComponent && HitComponent->Mobility == EComponentMobility::Static)
 			{
-				const FVector ScorchUp = Hit.ImpactNormal;
-				const FVector ScorchForward = (Dir - ScorchUp * FVector::DotProduct(Dir, ScorchUp)).GetSafeNormal();
-				const FVector ScorchRight = FVector::CrossProduct(ScorchUp, ScorchForward);
-				const FRotator ScorchRotation = FMatrix(ScorchForward, ScorchRight, ScorchUp, Hit.ImpactPoint).Rotator();
-
+				const FRotator ScorchRotation = FRotationMatrix::MakeFromZX(Hit.ImpactNormal, Dir).Rotator();
 				FActorSpawnParameters SpawnParams;
 				SpawnParams.Owner = this;
 				SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-				GetWorld()->SpawnActor<ANexusScorchMark>(ANexusScorchMark::StaticClass(), Hit.ImpactPoint, ScorchRotation, SpawnParams);
+				GetWorld()->SpawnActor<ANexusScorchMark>(ANexusScorchMark::StaticClass(), Hit.ImpactPoint + Hit.ImpactNormal * 0.5f, ScorchRotation, SpawnParams);
 			}
 		}
 		if (const UNexusGameData* Data = UNexusGameData::Get(); Data && Data->ImpactEffect)

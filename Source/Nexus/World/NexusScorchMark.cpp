@@ -4,7 +4,6 @@
 #include "NexusGameData.h"
 #include "NexusVisuals.h"
 #include "Components/StaticMeshComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 ANexusScorchMark::ANexusScorchMark()
 {
@@ -12,7 +11,6 @@ ANexusScorchMark::ANexusScorchMark()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-
 	ScorchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ScorchMesh"));
 	ScorchMesh->SetupAttachment(RootComponent);
 	ScorchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -24,30 +22,25 @@ ANexusScorchMark::ANexusScorchMark()
 void ANexusScorchMark::BeginPlay()
 {
 	Super::BeginPlay();
-
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
 		NexusVisuals::ApplyMesh(ScorchMesh, Data->ScorchMesh);
-		if (ScorchMesh->GetMaterial(0))
-		{
-			ScorchMaterial = ScorchMesh->CreateDynamicMaterialInstance(0);
-		}
 	}
 }
 
 void ANexusScorchMark::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-
 	ElapsedTime += DeltaSeconds;
-	const float Alpha = FMath::Clamp(1.0f - ElapsedTime / FMath::Max(FadeDuration, 0.1f), 0.0f, 1.0f);
 
-	if (ScorchMaterial)
-	{
-		ScorchMaterial->SetScalarParameterValue(TEXT("Opacity"), Alpha);
-	}
-
-	if (Alpha <= 0.0f)
+	// The mark's material is opaque (no translucency on this GPU budget), so it fades by shrinking: full size for the first
+	// half of FadeDuration, then down to nothing. (The first version set an "Opacity" parameter the material does not
+	// have, so the mark stayed full size and vanished at once; review, ADR-033.)
+	const float Duration = FMath::Max(FadeDuration, 0.1f);
+	const float Shrink = FMath::Clamp((ElapsedTime - 0.5f * Duration) / (0.5f * Duration), 0.0f, 1.0f);
+	const float Scale = 1.0f - Shrink * Shrink;
+	ScorchMesh->SetRelativeScale3D(FVector(Scale, Scale, 1.0f));
+	if (ElapsedTime >= Duration)
 	{
 		Destroy();
 	}

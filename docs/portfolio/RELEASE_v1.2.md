@@ -1,10 +1,10 @@
-# NEXUS: Beyond the Future — v1.1
+# NEXUS: Beyond the Future — v1.2
 
 **A game by Sude Karatas.** A third-person sci-fi action game made in Unreal Engine 5.8.
 
 The power network of a futuristic city has failed, and its security AI still guards it. Across five sectors you restore the power stations, deal with security drones and combat robots, and open each sector's gateway: Research District, Foundry Yards, Skybridge Transit, Cryo Archive and Nexus Core.
 
-**New in v1.1: difficulty levels.** Choose Easy, Medium or Hard in Settings (also from the pause menu; it applies at once):
+**Difficulty levels:** choose Easy, Medium or Hard in Settings (also from the pause menu; it applies at once):
 
 | | Easy | Medium | Hard |
 |---|---|---|---|
@@ -19,7 +19,7 @@ No level shortens the warnings before an attack (Easy lengthens them), so Hard i
 
 ## Download and play
 
-1. Download **`NEXUS_Win64_Shipping_2026-12-01_v1.1.zip`** (365 MiB) from the assets below.
+1. Download **`NEXUS_Win64_Shipping_2026-12-09_v1.2.zip`** (365 MiB) from the assets below.
 2. Unzip it anywhere and run **`NEXUS\Nexus.exe`**.
 
 - **Windows 10 or 11 (64-bit)** with a DirectX 12 graphics card. The game was tuned on an integrated Intel UHD 630: at 1280×720 and Epic quality it runs at about 22 FPS in the first sector and 25–27 FPS in the others. Lower the quality in Settings on similar hardware.

@@ -297,6 +297,14 @@ switch ($Step) {
       $path = Join-Path $saved "Autopilot\$f"
       if (Test-Path $path) { Write-Host "--- $f"; Get-Content $path | ForEach-Object { Write-Host $_ } }
     }
+    # The exit code alone is not the verdict: a game window closed on the desktop also exits with 0. On 2026-12-09 a
+    # packaged campaign stopped in sector 4 with exit 0 and no result (ADR-033). A pass needs the autopilot's own PASS.
+    $result = Join-Path $saved "Autopilot\AutopilotResult.txt"
+    $final = if (Test-Path $result) { (Select-String -Path $result -Pattern "^result=(.*)$" | Select-Object -First 1).Matches.Groups[1].Value } else { "" }
+    if ($p.ExitCode -eq 0 -and $final -ne "PASS") {
+      Write-Host "[package-test] the game exited with 0 but the autopilot result is '$final', not PASS: the run did not finish (was the window closed?)"
+      exit 6
+    }
     exit $p.ExitCode
   }
   default { Write-Error "Unknown step '$Step'"; exit 2 }

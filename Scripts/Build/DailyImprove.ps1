@@ -58,7 +58,7 @@ if (-not $DryRun) {
 
 $head = Invoke-Git @("rev-parse", "HEAD")
 $prompt = if ($DryRun) { "Reply with the single word READY and nothing else. Do not use any tools." }
-          else { Get-Content (Join-Path $PSScriptRoot "DailyImprove_prompt.md") -Raw }
+          else { (Get-Content (Join-Path $PSScriptRoot "DailyImprove_prompt.md") -Raw) + "`n`nToday's local date: " + (Get-Date -Format "yyyy-MM-dd") + "`n" }
 $allowed = "Read Edit Write Glob Grep Bash PowerShell TodoWrite"
 $denied = @("Bash(git push --force*)", "Bash(git push -f*)", "Bash(git reset --hard*)", "Bash(git rebase*)", "Bash(git commit --amend*)",
             "Bash(gh *)", "Bash(rm -rf*)", "PowerShell(Remove-Item*-Recurse*)", "WebFetch", "WebSearch")

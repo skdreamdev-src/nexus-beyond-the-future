@@ -7,7 +7,6 @@
 #include "NexusScorchMark.generated.h"
 
 class UStaticMeshComponent;
-class UMaterialInstanceDynamic;
 
 UCLASS()
 class ANexusScorchMark : public AActor
@@ -27,5 +26,4 @@ public:
 
 private:
 	float ElapsedTime = 0.0f;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ScorchMaterial;
 };
