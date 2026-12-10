@@ -10,6 +10,8 @@
 #include "Components/SphereComponent.h"
 #include "Components/AudioComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 
 #define LOCTEXT_NAMESPACE "NexusPowerNode"
 
@@ -225,6 +227,17 @@ void ANexusPowerNode::FinishActivation()
 	}
 
 	UE_LOG(LogNexus, Log, TEXT("Power node %s: ACTIVE"), *GetName());
+
+	// A short, crisp tick on the small motors when the node comes online, for the player who activated it
+	// (gamepad only; softer and shorter than the damage rumble, distinct from the gateway's long large-motor rumble)
+	if (const APawn* Pawn = Cast<APawn>(ActivatingInstigator.Get()))
+	{
+		if (APlayerController* PC = Cast<APlayerController>(Pawn->GetController()))
+		{
+			PC->PlayDynamicForceFeedback(0.4f, 0.25f, false, true, false, true);
+			UE_LOG(LogNexus, Log, TEXT("Power node %s: online rumble sent to %s"), *GetName(), *PC->GetName());
+		}
+	}
 
 	if (UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this))
 	{
