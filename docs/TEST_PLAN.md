@@ -173,6 +173,21 @@ Easy, Medium and Hard. Medium is the tuning every earlier check used, and automa
 | Campaign, packaged (v1.1) | **PASS 5/5**, 16/16 stations, 847.5 s, at about 5.5 FPS while three other projects held the GPU |
 | Player zip v1.1 | `Packaged/NEXUS_Win64_Shipping_2026-12-01_v1.1.zip`: 365.4 MiB, 31 files, CRC test OK, every extracted file identical to the package, debug symbols left out; sha256 2253f3f8b3f32bf4b609c623e3587e7aa4717bcc982fed06a902d43a72f4aeff. From a freshly extracted folder: campaign **PASS 5/5**, 16/16 stations, 831.5 s |
 
+### Review of the daily sessions and v1.2 build (2026-12-09, ADR-033)
+
+The six daily drone steps of 2026-12-03 to 2026-12-08 together, with the review's fixes, on top of v1.1.
+
+| Suite | Result |
+|---|---|
+| Content rebuild check | The 12-08 session's full `content` build re-saved about 190 assets with unchanged sizes. The 29 showcase cameras re-captured and compared with the 12-07 captures: brightness within 1 % on every angle; the changed pixels (up to 8.7 %) are the animated drone, terminal screen and hero. Lighting intact, no re-bake needed |
+| Compile; tests | 0 errors, 0 warnings; **9/9** |
+| Gameplay QA | **38/38** in the editor and in Shipping (its laser-miss step spawns the fixed scorch marks) |
+| UI flows | menus **70/70** in the editor and in Shipping (window and fullscreen), replay **24/24** in the editor and in Shipping; no desktop input |
+| Campaign | **PASS 5/5**, 16/16 stations, in the editor (839.3 s) and in Shipping (835.1 s) |
+| A run that did not finish | The first Shipping campaign stopped 4 minutes into sector 4 with exit code 0 and no result (no crash report or application error; most likely the window was closed). `package-test` had taken exit 0 as a pass; it now needs the autopilot's PASS. The run above is the re-run |
+| Packaged build | Shipping, **0 errors, 0 warnings** |
+| Player zip v1.2 | `Packaged/NEXUS_Win64_Shipping_2026-12-09_v1.2.zip`: 365.4 MiB, 31 files, CRC test OK, every extracted file identical to the package, debug symbols left out; sha256 eb8c30b09c01bc3f589932f981cc909237dd47a9f40d3f0a6c9582cf47c520b7. From a freshly extracted folder: campaign **PASS 5/5**, 16/16 stations, 832.9 s |
+
 ## Acceptance tests (from the package)
 
 | ID | Test | Expected | Status | Evidence |

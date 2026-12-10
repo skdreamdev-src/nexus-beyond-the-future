@@ -56,4 +56,4 @@ It has not been tested by players: how the controls and the difficulty feel is u
 
 The UE5 mannequins and their animations, the combat template code and montages, a hit effect and a life-bar widget come from Epic Games' Unreal Engine 5.8 templates and are used under the Unreal Engine EULA; the build contains Unreal Engine binaries under the same licence. Everything else is original to the project: meshes, materials, levels, audio, UI and gameplay code. No marketplace or downloaded assets. The project was built with Claude Code, Anthropic's AI coding agent.
 
-SHA-256 of the zip: `2253f3f8b3f32bf4b609c623e3587e7aa4717bcc982fed06a902d43a72f4aeff`
+SHA-256 of the zip: `eb8c30b09c01bc3f589932f981cc909237dd47a9f40d3f0a6c9582cf47c520b7`
