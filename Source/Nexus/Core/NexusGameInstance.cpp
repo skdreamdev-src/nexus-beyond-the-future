@@ -22,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "Misc/PackageName.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 const FString UNexusGameInstance::SettingsSlot = TEXT("NexusSettings");
 
@@ -554,6 +555,21 @@ void UNexusGameInstance::ApplyAudioSettings() const
 	}
 }
 
+bool UNexusGameInstance::PlayRumble(APlayerController* PC, float Intensity, float Duration, bool bLeftLarge, bool bLeftSmall, bool bRightLarge, bool bRightSmall)
+{
+	if (!PC)
+	{
+		return false;
+	}
+	const UNexusGameInstance* GI = Get(PC);
+	if (GI && !GI->GetPlayerSettings().bVibration)
+	{
+		return false;
+	}
+	PC->PlayDynamicForceFeedback(Intensity, Duration, bLeftLarge, bLeftSmall, bRightLarge, bRightSmall);
+	return true;
+}
+
 void UNexusGameInstance::LoadPlayerSettings()
 {
 	if (UGameplayStatics::DoesSaveGameExist(SettingsSlot, 0))
@@ -561,8 +577,8 @@ void UNexusGameInstance::LoadPlayerSettings()
 		if (const UNexusSaveGame* Save = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(SettingsSlot, 0)))
 		{
 			PlayerSettings = Save->Settings;
-			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d"),
-				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0);
+			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d, vibration %d"),
+				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0, PlayerSettings.bVibration ? 1 : 0);
 			return;
 		}
 	}

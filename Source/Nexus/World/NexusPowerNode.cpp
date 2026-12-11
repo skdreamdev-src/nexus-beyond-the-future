@@ -4,6 +4,7 @@
 #include "NexusObjectiveSubsystem.h"
 #include "NexusGameData.h"
 #include "NexusVisuals.h"
+#include "NexusGameInstance.h"
 #include "Nexus.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -234,8 +235,8 @@ void ANexusPowerNode::FinishActivation()
 	{
 		if (APlayerController* PC = Cast<APlayerController>(Pawn->GetController()))
 		{
-			PC->PlayDynamicForceFeedback(0.4f, 0.25f, false, true, false, true);
-			UE_LOG(LogNexus, Log, TEXT("Power node %s: online rumble sent to %s"), *GetName(), *PC->GetName());
+			const bool bSent = UNexusGameInstance::PlayRumble(PC, 0.4f, 0.25f, false, true, false, true);
+			UE_LOG(LogNexus, Log, TEXT("Power node %s: online rumble %s %s"), *GetName(), bSent ? TEXT("sent to") : TEXT("not sent (Vibration off) to"), *PC->GetName());
 		}
 	}
 

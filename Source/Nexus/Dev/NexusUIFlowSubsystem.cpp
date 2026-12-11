@@ -519,16 +519,32 @@ void UNexusUIFlowSubsystem::BuildMenusFlow()
 			return bValue == bExpected && bBox == bExpected;
 		});
 	};
-	auto ClickCheckbox = [this]()
+	// Boxes in panel order: 0 = Invert look Y, 1 = Vibration
+	auto ClickCheckbox = [this](int32 Index)
 	{
-		return FProbe([this](FString& Out)
+		return FProbe([this, Index](FString& Out)
 		{
 			const TArray<UCheckBox*> Boxes = ShownWidgets<UCheckBox>();
-			return ClickWidget(Boxes.Num() > 0 ? Boxes[0] : nullptr, FVector2D(0.5f, 0.5f), Out);
+			return ClickWidget(Boxes.IsValidIndex(Index) ? Boxes[Index] : nullptr, FVector2D(0.5f, 0.5f), Out);
 		});
 	};
-	Add(TEXT("settings: click Invert look Y"), ClickCheckbox(), [this, InvertIs](FString& Out) { return InvertIs(!Snap.Player.bInvertLookY)(Out); });
-	Add(TEXT("settings: click Invert look Y again"), ClickCheckbox(), [this, InvertIs](FString& Out) { return InvertIs(Snap.Player.bInvertLookY)(Out); });
+	Add(TEXT("settings: click Invert look Y"), ClickCheckbox(0), [this, InvertIs](FString& Out) { return InvertIs(!Snap.Player.bInvertLookY)(Out); });
+	Add(TEXT("settings: click Invert look Y again"), ClickCheckbox(0), [this, InvertIs](FString& Out) { return InvertIs(Snap.Player.bInvertLookY)(Out); });
+	// Vibration: the setting, its checkbox and the saved slot all agree after each click
+	auto VibrationIs = [this](bool bExpected)
+	{
+		return FProbe([this, bExpected](FString& Out)
+		{
+			const bool bValue = GI()->GetPlayerSettings().bVibration;
+			const TArray<UCheckBox*> Boxes = ShownWidgets<UCheckBox>();
+			const bool bBox = Boxes.Num() > 1 && Boxes[1]->IsChecked();
+			const UNexusSaveGame* Saved = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(UNexusGameInstance::GetSettingsSlot(), 0));
+			Out = FString::Printf(TEXT("vibration %d, checkbox %d, saved %d"), bValue ? 1 : 0, bBox ? 1 : 0, Saved ? (Saved->Settings.bVibration ? 1 : 0) : -1);
+			return bValue == bExpected && bBox == bExpected && Saved && Saved->Settings.bVibration == bExpected;
+		});
+	};
+	Add(TEXT("settings: click Vibration"), ClickCheckbox(1), [this, VibrationIs](FString& Out) { return VibrationIs(!Snap.Player.bVibration)(Out); });
+	Add(TEXT("settings: click Vibration again"), ClickCheckbox(1), [this, VibrationIs](FString& Out) { return VibrationIs(Snap.Player.bVibration)(Out); });
 
 	// Through the settings panel: a label alone is ambiguous since "MEDIUM" is also a difficulty (ADR-032)
 	auto SettingsPanel = [this]() -> UNexusSettingsPanel*

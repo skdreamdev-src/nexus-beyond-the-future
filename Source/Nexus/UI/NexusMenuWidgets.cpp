@@ -237,6 +237,12 @@ void UNexusSettingsPanel::Build()
 	RegisterFocusable(InvertCheck);
 	AddRow(LOCTEXT("Invert", "Invert look Y"), InvertCheck, nullptr);
 
+	// Second checkbox: the UI flow QA finds the boxes in this order (0 = invert, 1 = vibration)
+	VibrationCheck = WidgetTree->ConstructWidget<UCheckBox>();
+	VibrationCheck->OnCheckStateChanged.AddDynamic(this, &UNexusSettingsPanel::HandleVibrationChanged);
+	RegisterFocusable(VibrationCheck);
+	AddRow(LOCTEXT("Vibration", "Vibration"), VibrationCheck, nullptr);
+
 	// Difficulty first among the buttons: it changes the game, the two below change the picture (ADR-032)
 	UTextBlock* DifficultyText = nullptr;
 	DifficultyButton = MakeMenuButton(FText::GetEmpty(), &DifficultyText);
@@ -278,6 +284,7 @@ void UNexusSettingsPanel::RefreshFromSettings()
 	VolumeSlider->SetValue(GI->GetPlayerSettings().MasterVolume);
 	SensitivitySlider->SetValue(GI->GetPlayerSettings().LookSensitivity);
 	InvertCheck->SetIsChecked(GI->GetPlayerSettings().bInvertLookY);
+	VibrationCheck->SetIsChecked(GI->GetPlayerSettings().bVibration);
 	bRefreshing = false;
 	UpdateLabels();
 }
@@ -330,6 +337,23 @@ void UNexusSettingsPanel::HandleInvertChanged(bool bChecked)
 		S.bInvertLookY = bChecked;
 		GI->SetPlayerSettings(S);
 		PlayClickSound();
+	}
+}
+
+void UNexusSettingsPanel::HandleVibrationChanged(bool bChecked)
+{
+	if (bRefreshing) { return; }
+	if (UNexusGameInstance* GI = UNexusGameInstance::Get(this))
+	{
+		FNexusPlayerSettings S = GI->GetPlayerSettings();
+		S.bVibration = bChecked;
+		GI->SetPlayerSettings(S);
+		PlayClickSound();
+		// A short tick as feedback when it is turned on (gamepad only)
+		if (bChecked)
+		{
+			UNexusGameInstance::PlayRumble(GetOwningPlayer(), 0.3f, 0.15f, false, true, false, true);
+		}
 	}
 }
 

@@ -124,6 +124,10 @@ public:
 	/** Applies volume to the active audio device (called on Init and on every map load) */
 	void ApplyAudioSettings() const;
 
+	/** Every gamepad rumble in the game goes through here: plays it on PC unless Vibration is off in Settings.
+	 *  Returns whether it was sent (false for a null PC too) */
+	static bool PlayRumble(APlayerController* PC, float Intensity, float Duration, bool bLeftLarge, bool bLeftSmall, bool bRightLarge, bool bRightSmall);
+
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }
 

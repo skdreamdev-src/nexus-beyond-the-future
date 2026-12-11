@@ -90,6 +90,7 @@ protected:
 	UFUNCTION() void HandleVolumeChanged(float Value);
 	UFUNCTION() void HandleSensitivityChanged(float Value);
 	UFUNCTION() void HandleInvertChanged(bool bChecked);
+	UFUNCTION() void HandleVibrationChanged(bool bChecked);
 	UFUNCTION() void HandleQualityClicked();
 	UFUNCTION() void HandleDifficultyClicked();
 	UFUNCTION() void HandleWindowClicked();
@@ -104,6 +105,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USlider> SensitivitySlider;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> SensitivityValue;
 	UPROPERTY(Transient) TObjectPtr<UCheckBox> InvertCheck;
+	UPROPERTY(Transient) TObjectPtr<UCheckBox> VibrationCheck;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> QualityLabel;
 	UPROPERTY(Transient) TObjectPtr<UButton> QualityButton;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> DifficultyLabel;

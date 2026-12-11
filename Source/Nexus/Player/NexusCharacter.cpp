@@ -792,8 +792,5 @@ void ANexusCharacter::UpdateSuitLights(float DeltaSeconds)
 
 void ANexusCharacter::Rumble(float Intensity, float Duration) const
 {
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		PC->PlayDynamicForceFeedback(Intensity, Duration, true, true, true, true);
-	}
+	UNexusGameInstance::PlayRumble(Cast<APlayerController>(GetController()), Intensity, Duration, true, true, true, true);
 }

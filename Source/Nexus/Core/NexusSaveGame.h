@@ -24,6 +24,11 @@ struct FNexusPlayerSettings
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category="Settings")
 	bool bInvertLookY = false;
 
+	/** Gamepad rumble (damage, death, node online, gateway unlock), all sent through UNexusGameInstance::PlayRumble.
+	 *  Saves from before it load as on, the game as it was */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category="Settings")
+	bool bVibration = true;
+
 	/** ADR-032. Saves from before it load as Medium, the game as it was tuned */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category="Settings")
 	ENexusDifficulty Difficulty = ENexusDifficulty::Medium;
