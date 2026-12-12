@@ -15,10 +15,11 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Gameplay QA in sectors:** make the gameplay QA's expected counts come from the level, and run its prompt and patrol checks in one new sector.
 - [ ] **Photo stills per sector:** a photo-mode run in each sector for the portfolio (hero framed with the planet and the gateway).
 - [ ] **Node online surge:** the node's core light spikes briefly when it comes online, then settles to its active level (visual: needs a `showcase` look).
-- [ ] **Vibration in the controls list:** mention in the CONTROLS page's gamepad column that rumble can be turned off in Settings.
-- [ ] **Vibration automation test:** a `Nexus.Settings` test that `PlayRumble` returns false with Vibration off and true with it on (needs a test world with a player controller).
+- [ ] **Vibration automation test:** a `Nexus.Settings` test that `PlayRumble` returns false with Vibration off and true with it on (needs a test world with a player controller and a game instance). Note (2026-12-11): `SetPlayerSettings` saves to the owner's real settings slot, so the test needs a setter that does not save (or a `ShouldRumble(settings)` rule it can call directly); a header change in Core, so allow for a longer compile.
 
 ## Done
+
+- [x] (2026-12-11) Vibration in the controls list: `docs/CONTROLS.md` now has a gamepad row saying rumble is on by default and turned off with "Vibration" in Settings, lists vibration among the saved settings, and names all four rumbles (hit, defeat, node online, gateway unlock) and their one gate. Doc only: checked against the Settings panel code (label, order, the tick when turned on, default on).
 
 - [x] (2026-12-10) Vibration option: a "Vibration" checkbox in Settings (main and pause menus), saved in the settings slot with the others (`FNexusPlayerSettings::bVibration`, saves from before it load as on). All four rumbles (damage, death, node online, gateway unlock) now go through one gate, `UNexusGameInstance::PlayRumble`, which skips the rumble when it is off; turning it on plays a short tick. The UI flow QA clicks it off and on and checks the setting, the checkbox and the saved slot. `compile` passed; `tests` 9/9 passed; `autopilot` PASS after 88.0 s (3/3 nodes, 1 enemy disabled, end screen shown, 0 errors in log; old save loaded as "vibration 1"; online rumble sent for all three nodes); `uitest menus` PASS 72/72 (both Vibration clicks passed; settings layout clean in the main and pause menus). Not felt: no gamepad on the dev PC.
 
