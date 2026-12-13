@@ -65,6 +65,14 @@ public:
 	UPROPERTY(EditAnywhere, Category="Power Node")
 	FLinearColor ActiveColor = FLinearColor(0.06f, 0.30f, 0.95f);
 
+	/** How far the core light and core glow spike above their active level the moment the node comes online (1 = no surge) */
+	UPROPERTY(EditAnywhere, Category="Power Node|Online Surge", meta=(ClampMin=1, UIMax=4))
+	float OnlineSurgeScale = 2.0f;
+
+	/** How long the online surge takes to settle back to the active level (eases out) */
+	UPROPERTY(EditAnywhere, Category="Power Node|Online Surge", meta=(Units="s", ClampMin=0))
+	float OnlineSurgeDuration = 0.5f;
+
 protected:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -109,6 +117,9 @@ private:
 
 	ENexusPowerNodeState State = ENexusPowerNodeState::Inactive;
 	float ActivationElapsed = 0.0f;
+	float ActiveElapsed = 0.0f;
+	float SurgePeakIntensity = 0.0f;
+	bool bSurgeLogged = false;
 	bool bHighlighted = false;
 
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CoreMaterial;

@@ -14,10 +14,12 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Skyline LODs:** a simplified LOD for the skyline towers (Geometry Script), measured with the perf probe.
 - [ ] **Gameplay QA in sectors:** make the gameplay QA's expected counts come from the level, and run its prompt and patrol checks in one new sector.
 - [ ] **Photo stills per sector:** a photo-mode run in each sector for the portfolio (hero framed with the planet and the gateway).
-- [ ] **Node online surge:** the node's core light spikes briefly when it comes online, then settles to its active level (visual: needs a `showcase` look).
+- [ ] **Node online surge look:** see the online surge on screen (the `showcase` never activates a node, so it cannot catch the 0.5 s spike): a windowed autopilot or photo-mode capture at a node's activation, then tune `OnlineSurgeScale`/`OnlineSurgeDuration` if it blooms too much.
 - [ ] **Vibration automation test:** a `Nexus.Settings` test that `PlayRumble` returns false with Vibration off and true with it on (needs a test world with a player controller and a game instance). Note (2026-12-11): `SetPlayerSettings` saves to the owner's real settings slot, so the test needs a setter that does not save (or a `ShouldRumble(settings)` rule it can call directly); a header change in Core, so allow for a longer compile.
 
 ## Done
+
+- [x] (2026-12-12) Node online surge: when a power node comes online its core light jumps to twice its active level (120 cd) and its core glow doubles, then both ease out (quadratic) back to the active level (60 cd) over 0.5 s; `OnlineSurgeScale` and `OnlineSurgeDuration` are editor properties (Power Node|Online Surge), and each node logs its measured surge (`NexusPowerNode.cpp/.h`). `compile` passed; `tests` 9/9 passed; `autopilot` PASS after 92.1 s (3/3 nodes, 2 enemies disabled, end screen shown, 0 errors in log); the log shows "online surge peaked at 120 cd, settled to 60 cd after 0.52 s" for all three nodes. Not visually checked (the `showcase` does not activate nodes; see "Node online surge look" above).
 
 - [x] (2026-12-11) Vibration in the controls list: `docs/CONTROLS.md` now has a gamepad row saying rumble is on by default and turned off with "Vibration" in Settings, lists vibration among the saved settings, and names all four rumbles (hit, defeat, node online, gateway unlock) and their one gate. Doc only: checked against the Settings panel code (label, order, the tick when turned on, default on).
 

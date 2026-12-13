@@ -16,6 +16,13 @@
 
 #define LOCTEXT_NAMESPACE "NexusPowerNode"
 
+namespace
+{
+	// Core light and core glow at full power (the active level the online surge settles to)
+	constexpr float ActiveLightIntensity = 60.0f;
+	constexpr float ActiveCoreGlow = 14.0f;
+}
+
 ANexusPowerNode::ANexusPowerNode()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -209,9 +216,24 @@ void ANexusPowerNode::Tick(float DeltaSeconds)
 	{
 		RingLower->AddLocalRotation(FRotator(0, 45.0f * DeltaSeconds, 0));
 		RingUpper->AddLocalRotation(FRotator(0, -30.0f * DeltaSeconds, 0));
+		// Online surge: the core spikes when the node comes online and eases back to its active level
+		const bool bWasSurging = ActiveElapsed < OnlineSurgeDuration;
+		ActiveElapsed += DeltaSeconds;
+		const float SurgeLeft = OnlineSurgeDuration > 0.0f ? FMath::Clamp(1.0f - ActiveElapsed / OnlineSurgeDuration, 0.0f, 1.0f) : 0.0f;
+		const float Surge = 1.0f + (FMath::Max(OnlineSurgeScale, 1.0f) - 1.0f) * FMath::Square(SurgeLeft);
+		if (bWasSurging && CoreLight)
+		{
+			CoreLight->SetIntensity(ActiveLightIntensity * Surge); // the last surging frame lands exactly on the active level
+		}
+		if (!bWasSurging && !bSurgeLogged)
+		{
+			bSurgeLogged = true;
+			UE_LOG(LogNexus, Log, TEXT("Power node %s: online surge peaked at %.0f cd, settled to %.0f cd after %.2f s"),
+				*GetName(), SurgePeakIntensity, CoreLight ? CoreLight->Intensity : 0.0f, ActiveElapsed);
+		}
 		// gentle pulse
 		const float Pulse = 0.9f + 0.1f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.0f);
-		NexusVisuals::SetEnergy(CoreMaterial, ActiveColor, 14.0f * Pulse);
+		NexusVisuals::SetEnergy(CoreMaterial, ActiveColor, ActiveCoreGlow * Pulse * Surge);
 	}
 }
 
@@ -219,7 +241,15 @@ void ANexusPowerNode::FinishActivation()
 {
 	State = ENexusPowerNodeState::Active;
 	ApplyVisuals(1.0f);
-	SetActorTickEnabled(true); // keeps rings spinning
+	SetActorTickEnabled(true); // keeps rings spinning and plays the online surge
+
+	ActiveElapsed = 0.0f;
+	bSurgeLogged = false;
+	SurgePeakIntensity = ActiveLightIntensity * (OnlineSurgeDuration > 0.0f ? FMath::Max(OnlineSurgeScale, 1.0f) : 1.0f);
+	if (CoreLight)
+	{
+		CoreLight->SetIntensity(SurgePeakIntensity); // the surge starts at its peak on the frame the node comes online
+	}
 
 	if (HumAudio)
 	{
@@ -258,7 +288,7 @@ void ANexusPowerNode::ApplyVisuals(float PowerAlpha)
 	if (CoreLight)
 	{
 		CoreLight->SetLightColor(Color);
-		CoreLight->SetIntensity(FMath::Lerp(1.5f, 60.0f, PowerAlpha) * (HighlightBoost > 1.0f ? 1.5f : 1.0f));
+		CoreLight->SetIntensity(FMath::Lerp(1.5f, ActiveLightIntensity, PowerAlpha) * (HighlightBoost > 1.0f ? 1.5f : 1.0f));
 	}
 }
 
