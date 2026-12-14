@@ -427,4 +427,21 @@ bool FNexusDifficultyTableTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Daily 2026-12-13: Vibration off in Settings stops every rumble (all four go through PlayRumble's ShouldRumble gate).
+// Uses a local settings struct, so the owner's saved settings slot is never touched
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusVibrationGateTest, "Nexus.Settings.VibrationGatesRumble", NexusTest::Flags)
+bool FNexusVibrationGateTest::RunTest(const FString& Parameters)
+{
+	FNexusPlayerSettings Settings;
+	TestTrue(TEXT("Vibration is on by default"), Settings.bVibration);
+	TestTrue(TEXT("default settings: rumble plays"), UNexusGameInstance::ShouldRumble(&Settings));
+	Settings.bVibration = false;
+	TestFalse(TEXT("Vibration off: no rumble"), UNexusGameInstance::ShouldRumble(&Settings));
+	Settings.bVibration = true;
+	TestTrue(TEXT("Vibration on again: rumble plays"), UNexusGameInstance::ShouldRumble(&Settings));
+	TestTrue(TEXT("no game instance (bare world): rumble plays"), UNexusGameInstance::ShouldRumble(nullptr));
+	TestFalse(TEXT("no controller: nothing sent"), UNexusGameInstance::PlayRumble(nullptr, 0.4f, 0.25f, false, true, false, true));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -562,12 +562,17 @@ bool UNexusGameInstance::PlayRumble(APlayerController* PC, float Intensity, floa
 		return false;
 	}
 	const UNexusGameInstance* GI = Get(PC);
-	if (GI && !GI->GetPlayerSettings().bVibration)
+	if (!ShouldRumble(GI ? &GI->GetPlayerSettings() : nullptr))
 	{
 		return false;
 	}
 	PC->PlayDynamicForceFeedback(Intensity, Duration, bLeftLarge, bLeftSmall, bRightLarge, bRightSmall);
 	return true;
+}
+
+bool UNexusGameInstance::ShouldRumble(const FNexusPlayerSettings* Settings)
+{
+	return !Settings || Settings->bVibration;
 }
 
 void UNexusGameInstance::LoadPlayerSettings()

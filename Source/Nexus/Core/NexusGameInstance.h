@@ -127,6 +127,9 @@ public:
 	/** Every gamepad rumble in the game goes through here: plays it on PC unless Vibration is off in Settings.
 	 *  Returns whether it was sent (false for a null PC too) */
 	static bool PlayRumble(APlayerController* PC, float Intensity, float Duration, bool bLeftLarge, bool bLeftSmall, bool bRightLarge, bool bRightSmall);
+	/** The Settings gate behind PlayRumble, testable without a controller or a save: true unless Vibration is off.
+	 *  Null settings (no game instance, as in a bare test world) count as on */
+	static bool ShouldRumble(const FNexusPlayerSettings* Settings);
 
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }
