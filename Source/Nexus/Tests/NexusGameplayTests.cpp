@@ -444,4 +444,29 @@ bool FNexusVibrationGateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Daily 2026-12-14: Look sensitivity scales both axes and Invert look Y flips only the pitch (the character's DoLook
+// calls ComputeLookInput). Uses a local settings struct, so the owner's saved settings slot is never touched
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusLookInputTest, "Nexus.Settings.LookSensitivityAndInvert", NexusTest::Flags)
+bool FNexusLookInputTest::RunTest(const FString& Parameters)
+{
+	const FVector2D Raw(2.0f, -0.5f);
+	auto LookIs = [this, &Raw](const TCHAR* What, const FNexusPlayerSettings* S, const FVector2D& Expected)
+	{
+		const FVector2D Got = UNexusGameInstance::ComputeLookInput(S, Raw);
+		TestTrue(FString::Printf(TEXT("%s (got %s, expected %s)"), What, *Got.ToString(), *Expected.ToString()), Got.Equals(Expected, 1e-4f));
+	};
+	FNexusPlayerSettings Settings;
+	TestTrue(TEXT("sensitivity is 1x by default"), FMath::IsNearlyEqual(Settings.LookSensitivity, 1.0f));
+	TestFalse(TEXT("Invert look Y is off by default"), Settings.bInvertLookY);
+	LookIs(TEXT("default settings: look input unchanged"), &Settings, Raw);
+	Settings.LookSensitivity = 2.5f;
+	LookIs(TEXT("2.5x: both axes scaled"), &Settings, FVector2D(5.0f, -1.25f));
+	Settings.bInvertLookY = true;
+	LookIs(TEXT("2.5x inverted: pitch flipped, yaw kept"), &Settings, FVector2D(5.0f, 1.25f));
+	Settings.LookSensitivity = 1.0f;
+	LookIs(TEXT("1x inverted: only the pitch sign changes"), &Settings, FVector2D(2.0f, 0.5f));
+	LookIs(TEXT("no game instance (bare world): look input unchanged"), nullptr, Raw);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

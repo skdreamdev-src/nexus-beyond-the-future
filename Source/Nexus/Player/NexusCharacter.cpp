@@ -262,15 +262,10 @@ void ANexusCharacter::DoLook(float Yaw, float Pitch)
 	{
 		return;
 	}
-	float Sensitivity = 1.0f;
-	bool bInvert = false;
-	if (const UNexusGameInstance* GI = UNexusGameInstance::Get(this))
-	{
-		Sensitivity = GI->GetPlayerSettings().LookSensitivity;
-		bInvert = GI->GetPlayerSettings().bInvertLookY;
-	}
-	AddControllerYawInput(Yaw * Sensitivity);
-	AddControllerPitchInput(Pitch * Sensitivity * (bInvert ? -1.0f : 1.0f));
+	const UNexusGameInstance* GI = UNexusGameInstance::Get(this);
+	const FVector2D Look = UNexusGameInstance::ComputeLookInput(GI ? &GI->GetPlayerSettings() : nullptr, FVector2D(Yaw, Pitch));
+	AddControllerYawInput(Look.X);
+	AddControllerPitchInput(Look.Y);
 }
 
 void ANexusCharacter::DoInteract()

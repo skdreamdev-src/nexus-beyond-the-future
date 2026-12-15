@@ -575,6 +575,16 @@ bool UNexusGameInstance::ShouldRumble(const FNexusPlayerSettings* Settings)
 	return !Settings || Settings->bVibration;
 }
 
+FVector2D UNexusGameInstance::ComputeLookInput(const FNexusPlayerSettings* Settings, const FVector2D& Raw)
+{
+	if (!Settings)
+	{
+		return Raw;
+	}
+	const float Sensitivity = Settings->LookSensitivity;
+	return FVector2D(Raw.X * Sensitivity, Raw.Y * Sensitivity * (Settings->bInvertLookY ? -1.0f : 1.0f));
+}
+
 void UNexusGameInstance::LoadPlayerSettings()
 {
 	if (UGameplayStatics::DoesSaveGameExist(SettingsSlot, 0))

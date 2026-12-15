@@ -130,6 +130,9 @@ public:
 	/** The Settings gate behind PlayRumble, testable without a controller or a save: true unless Vibration is off.
 	 *  Null settings (no game instance, as in a bare test world) count as on */
 	static bool ShouldRumble(const FNexusPlayerSettings* Settings);
+	/** The Settings rule behind the character's look input, testable without a save: Raw (X yaw, Y pitch) scaled by
+	 *  Look sensitivity, pitch flipped when Invert look Y is on. Null settings (no game instance) leave Raw unchanged */
+	static FVector2D ComputeLookInput(const FNexusPlayerSettings* Settings, const FVector2D& Raw);
 
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }
