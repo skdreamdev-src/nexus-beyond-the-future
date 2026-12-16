@@ -131,8 +131,12 @@ public:
 	 *  Null settings (no game instance, as in a bare test world) count as on */
 	static bool ShouldRumble(const FNexusPlayerSettings* Settings);
 	/** The Settings rule behind the character's look input, testable without a save: Raw (X yaw, Y pitch) scaled by
-	 *  Look sensitivity, pitch flipped when Invert look Y is on. Null settings (no game instance) leave Raw unchanged */
+	 *  Look sensitivity (through ClampLookSensitivity), pitch flipped when Invert look Y is on. Null settings (no game
+	 *  instance) leave Raw unchanged */
 	static FVector2D ComputeLookInput(const FNexusPlayerSettings* Settings, const FVector2D& Raw);
+	/** The one Look sensitivity range (0.1-4.0x), used when settings are set, loaded and applied, so a value from an
+	 *  edited or old save cannot freeze or spin the camera. A non-finite value falls back to the 1x default */
+	static float ClampLookSensitivity(float Value);
 
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }

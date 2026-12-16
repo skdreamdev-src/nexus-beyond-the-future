@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
+#include <limits>
 
 namespace NexusTest
 {
@@ -466,6 +467,18 @@ bool FNexusLookInputTest::RunTest(const FString& Parameters)
 	Settings.LookSensitivity = 1.0f;
 	LookIs(TEXT("1x inverted: only the pitch sign changes"), &Settings, FVector2D(2.0f, 0.5f));
 	LookIs(TEXT("no game instance (bare world): look input unchanged"), nullptr, Raw);
+	// Daily 2026-12-15: a value from an edited or old save is clamped where it is applied (0.1-4.0x, non-finite -> 1x)
+	Settings.bInvertLookY = false;
+	Settings.LookSensitivity = 0.0f;
+	LookIs(TEXT("0x from a save: clamped to 0.1x, the camera still turns"), &Settings, FVector2D(0.2f, -0.05f));
+	Settings.LookSensitivity = -3.0f;
+	LookIs(TEXT("negative from a save: clamped to 0.1x, never reversed"), &Settings, FVector2D(0.2f, -0.05f));
+	Settings.LookSensitivity = 50.0f;
+	LookIs(TEXT("50x from a save: clamped to 4x"), &Settings, FVector2D(8.0f, -2.0f));
+	Settings.LookSensitivity = std::numeric_limits<float>::quiet_NaN();
+	LookIs(TEXT("NaN from a save: falls back to 1x"), &Settings, Raw);
+	TestTrue(TEXT("ClampLookSensitivity keeps an in-range value"), FMath::IsNearlyEqual(UNexusGameInstance::ClampLookSensitivity(2.5f), 2.5f));
+	TestTrue(TEXT("ClampLookSensitivity: infinity falls back to 1x"), FMath::IsNearlyEqual(UNexusGameInstance::ClampLookSensitivity(std::numeric_limits<float>::infinity()), 1.0f));
 	return true;
 }
 

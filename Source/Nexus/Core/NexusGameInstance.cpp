@@ -394,7 +394,7 @@ void UNexusGameInstance::SetPlayerSettings(const FNexusPlayerSettings& NewSettin
 	}
 	PlayerSettings = NewSettings;
 	PlayerSettings.MasterVolume = FMath::Clamp(PlayerSettings.MasterVolume, 0.0f, 1.0f);
-	PlayerSettings.LookSensitivity = FMath::Clamp(PlayerSettings.LookSensitivity, 0.1f, 4.0f);
+	PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
 	ApplyAudioSettings();
 	SavePlayerSettings();
 	if (GetDifficulty() != Before)
@@ -581,8 +581,13 @@ FVector2D UNexusGameInstance::ComputeLookInput(const FNexusPlayerSettings* Setti
 	{
 		return Raw;
 	}
-	const float Sensitivity = Settings->LookSensitivity;
+	const float Sensitivity = ClampLookSensitivity(Settings->LookSensitivity);
 	return FVector2D(Raw.X * Sensitivity, Raw.Y * Sensitivity * (Settings->bInvertLookY ? -1.0f : 1.0f));
+}
+
+float UNexusGameInstance::ClampLookSensitivity(float Value)
+{
+	return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.1f, 4.0f) : 1.0f;
 }
 
 void UNexusGameInstance::LoadPlayerSettings()
@@ -592,6 +597,8 @@ void UNexusGameInstance::LoadPlayerSettings()
 		if (const UNexusSaveGame* Save = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(SettingsSlot, 0)))
 		{
 			PlayerSettings = Save->Settings;
+			// An edited or old save may hold any value: keep the menu slider and the camera in range from the start
+			PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
 			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d, vibration %d"),
 				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0, PlayerSettings.bVibration ? 1 : 0);
 			return;
