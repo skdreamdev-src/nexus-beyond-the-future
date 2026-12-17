@@ -137,6 +137,9 @@ public:
 	/** The one Look sensitivity range (0.1-4.0x), used when settings are set, loaded and applied, so a value from an
 	 *  edited or old save cannot freeze or spin the camera. A non-finite value falls back to the 1x default */
 	static float ClampLookSensitivity(float Value);
+	/** The one Master volume range (0-1), used when settings are set, loaded and applied, so a value from an edited or
+	 *  old save cannot over-drive or break the mix. A non-finite value falls back to the default (0.8) */
+	static float ClampMasterVolume(float Value);
 
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }

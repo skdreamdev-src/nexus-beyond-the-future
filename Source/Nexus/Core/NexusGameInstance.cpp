@@ -393,7 +393,7 @@ void UNexusGameInstance::SetPlayerSettings(const FNexusPlayerSettings& NewSettin
 		PinnedDifficulty = NewSettings.Difficulty;   // a choice made in the menus of an automated run applies to that run
 	}
 	PlayerSettings = NewSettings;
-	PlayerSettings.MasterVolume = FMath::Clamp(PlayerSettings.MasterVolume, 0.0f, 1.0f);
+	PlayerSettings.MasterVolume = ClampMasterVolume(PlayerSettings.MasterVolume);
 	PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
 	ApplyAudioSettings();
 	SavePlayerSettings();
@@ -550,7 +550,7 @@ void UNexusGameInstance::ApplyAudioSettings() const
 		FAudioDeviceHandle Device = GEngine->GetMainAudioDevice();
 		if (Device.IsValid())
 		{
-			Device->SetTransientPrimaryVolume(PlayerSettings.MasterVolume);
+			Device->SetTransientPrimaryVolume(ClampMasterVolume(PlayerSettings.MasterVolume));
 		}
 	}
 }
@@ -590,6 +590,11 @@ float UNexusGameInstance::ClampLookSensitivity(float Value)
 	return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.1f, 4.0f) : 1.0f;
 }
 
+float UNexusGameInstance::ClampMasterVolume(float Value)
+{
+	return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.0f, 1.0f) : FNexusPlayerSettings().MasterVolume;
+}
+
 void UNexusGameInstance::LoadPlayerSettings()
 {
 	if (UGameplayStatics::DoesSaveGameExist(SettingsSlot, 0))
@@ -597,7 +602,8 @@ void UNexusGameInstance::LoadPlayerSettings()
 		if (const UNexusSaveGame* Save = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(SettingsSlot, 0)))
 		{
 			PlayerSettings = Save->Settings;
-			// An edited or old save may hold any value: keep the menu slider and the camera in range from the start
+			// An edited or old save may hold any value: keep the menu sliders, the camera and the mix in range from the start
+			PlayerSettings.MasterVolume = ClampMasterVolume(PlayerSettings.MasterVolume);
 			PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
 			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d, vibration %d"),
 				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0, PlayerSettings.bVibration ? 1 : 0);

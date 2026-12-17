@@ -482,4 +482,28 @@ bool FNexusLookInputTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Daily 2026-12-16: Master volume from an edited or old save is kept in 0-1 where it is set, loaded and applied
+// (ClampMasterVolume); a non-finite value falls back to the default. Pure rule: the settings slot is never touched
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusMasterVolumeClampTest, "Nexus.Settings.MasterVolumeClamp", NexusTest::Flags)
+bool FNexusMasterVolumeClampTest::RunTest(const FString& Parameters)
+{
+	auto VolumeIs = [this](const TCHAR* What, float In, float Expected)
+	{
+		const float Got = UNexusGameInstance::ClampMasterVolume(In);
+		TestTrue(FString::Printf(TEXT("%s (got %.3f, expected %.3f)"), What, Got, Expected), FMath::IsNearlyEqual(Got, Expected));
+	};
+	const float Default = FNexusPlayerSettings().MasterVolume;
+	TestTrue(TEXT("Master volume is 0.8 by default"), FMath::IsNearlyEqual(Default, 0.8f));
+	VolumeIs(TEXT("the default is kept"), Default, Default);
+	VolumeIs(TEXT("0 (muted) is kept"), 0.0f, 0.0f);
+	VolumeIs(TEXT("1 (full) is kept"), 1.0f, 1.0f);
+	VolumeIs(TEXT("0.35 is kept"), 0.35f, 0.35f);
+	VolumeIs(TEXT("negative from a save: muted, never inverted"), -0.5f, 0.0f);
+	VolumeIs(TEXT("7 from a save: full, never over-driven"), 7.0f, 1.0f);
+	VolumeIs(TEXT("NaN from a save: the default"), std::numeric_limits<float>::quiet_NaN(), Default);
+	VolumeIs(TEXT("infinity from a save: the default"), std::numeric_limits<float>::infinity(), Default);
+	VolumeIs(TEXT("minus infinity from a save: the default"), -std::numeric_limits<float>::infinity(), Default);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
