@@ -134,8 +134,12 @@ public:
 	 *  Look sensitivity (through ClampLookSensitivity), pitch flipped when Invert look Y is on. Null settings (no game
 	 *  instance) leave Raw unchanged */
 	static FVector2D ComputeLookInput(const FNexusPlayerSettings* Settings, const FVector2D& Raw);
-	/** The one Look sensitivity range (0.1-4.0x), used when settings are set, loaded and applied, so a value from an
-	 *  edited or old save cannot freeze or spin the camera. A non-finite value falls back to the 1x default */
+	/** The one Look sensitivity range, shared by the Settings slider and ClampLookSensitivity */
+	static constexpr float MinLookSensitivity = 0.2f;
+	static constexpr float MaxLookSensitivity = 3.0f;
+	/** The one Look sensitivity range (Min/MaxLookSensitivity, 0.2-3.0x, the Settings slider's range), used when
+	 *  settings are set, loaded and applied, so a value from an edited or old save cannot freeze or spin the camera or
+	 *  sit outside the slider. A non-finite value falls back to the 1x default */
 	static float ClampLookSensitivity(float Value);
 	/** The one Master volume range (0-1), used when settings are set, loaded and applied, so a value from an edited or
 	 *  old save cannot over-drive or break the mix. A non-finite value falls back to the default (0.8) */

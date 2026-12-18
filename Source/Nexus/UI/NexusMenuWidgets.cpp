@@ -222,8 +222,9 @@ void UNexusSettingsPanel::Build()
 	AddRow(LOCTEXT("Volume", "Master volume"), VolumeSlider, VolumeValue);
 
 	SensitivitySlider = WidgetTree->ConstructWidget<USlider>();
-	SensitivitySlider->SetMinValue(0.2f);
-	SensitivitySlider->SetMaxValue(3.0f);
+	// The clamp's range, so any saved value sits on the slider where its label says
+	SensitivitySlider->SetMinValue(UNexusGameInstance::MinLookSensitivity);
+	SensitivitySlider->SetMaxValue(UNexusGameInstance::MaxLookSensitivity);
 	SensitivitySlider->SetStepSize(0.05f);
 	SensitivitySlider->SetSliderBarColor(Color::CyanDim);
 	SensitivitySlider->SetSliderHandleColor(Color::Cyan);

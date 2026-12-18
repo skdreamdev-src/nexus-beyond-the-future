@@ -587,7 +587,7 @@ FVector2D UNexusGameInstance::ComputeLookInput(const FNexusPlayerSettings* Setti
 
 float UNexusGameInstance::ClampLookSensitivity(float Value)
 {
-	return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.1f, 4.0f) : 1.0f;
+	return FMath::IsFinite(Value) ? FMath::Clamp(Value, MinLookSensitivity, MaxLookSensitivity) : 1.0f;
 }
 
 float UNexusGameInstance::ClampMasterVolume(float Value)

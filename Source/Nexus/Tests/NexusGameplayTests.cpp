@@ -467,14 +467,19 @@ bool FNexusLookInputTest::RunTest(const FString& Parameters)
 	Settings.LookSensitivity = 1.0f;
 	LookIs(TEXT("1x inverted: only the pitch sign changes"), &Settings, FVector2D(2.0f, 0.5f));
 	LookIs(TEXT("no game instance (bare world): look input unchanged"), nullptr, Raw);
-	// Daily 2026-12-15: a value from an edited or old save is clamped where it is applied (0.1-4.0x, non-finite -> 1x)
+	// Daily 2026-12-15: a value from an edited or old save is clamped where it is applied (non-finite -> 1x)
+	// Daily 2026-12-17: the range is the Settings slider's, 0.2-3.0x (Min/MaxLookSensitivity)
+	TestTrue(TEXT("the sensitivity range is 0.2-3.0x"), FMath::IsNearlyEqual(UNexusGameInstance::MinLookSensitivity, 0.2f) && FMath::IsNearlyEqual(UNexusGameInstance::MaxLookSensitivity, 3.0f));
 	Settings.bInvertLookY = false;
 	Settings.LookSensitivity = 0.0f;
-	LookIs(TEXT("0x from a save: clamped to 0.1x, the camera still turns"), &Settings, FVector2D(0.2f, -0.05f));
+	LookIs(TEXT("0x from a save: clamped to 0.2x, the camera still turns"), &Settings, FVector2D(0.4f, -0.1f));
 	Settings.LookSensitivity = -3.0f;
-	LookIs(TEXT("negative from a save: clamped to 0.1x, never reversed"), &Settings, FVector2D(0.2f, -0.05f));
+	LookIs(TEXT("negative from a save: clamped to 0.2x, never reversed"), &Settings, FVector2D(0.4f, -0.1f));
 	Settings.LookSensitivity = 50.0f;
-	LookIs(TEXT("50x from a save: clamped to 4x"), &Settings, FVector2D(8.0f, -2.0f));
+	LookIs(TEXT("50x from a save: clamped to 3x"), &Settings, FVector2D(6.0f, -1.5f));
+	Settings.LookSensitivity = 4.0f;
+	LookIs(TEXT("4x (the old upper clamp) from a save: clamped to 3x, the slider's end"), &Settings, FVector2D(6.0f, -1.5f));
+	TestTrue(TEXT("ClampLookSensitivity keeps the slider's ends"), FMath::IsNearlyEqual(UNexusGameInstance::ClampLookSensitivity(0.2f), 0.2f) && FMath::IsNearlyEqual(UNexusGameInstance::ClampLookSensitivity(3.0f), 3.0f));
 	Settings.LookSensitivity = std::numeric_limits<float>::quiet_NaN();
 	LookIs(TEXT("NaN from a save: falls back to 1x"), &Settings, Raw);
 	TestTrue(TEXT("ClampLookSensitivity keeps an in-range value"), FMath::IsNearlyEqual(UNexusGameInstance::ClampLookSensitivity(2.5f), 2.5f));
