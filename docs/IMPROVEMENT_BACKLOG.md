@@ -8,6 +8,7 @@ Rules for an item: it fits in about 10 minutes including its checks; it needs no
 gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless the map's Production bake fits too.
 
 ## Open (top first)
+- [ ] **Power wave:** when a station comes online, the powered lights near it flicker on first and the rest follow outwards (distance / 40 m/s, at most 2 s) instead of all at once. Written on 2026-12-18 but never compiled (see "Tried and set aside"): apply `Saved/DailyImprove/2026-12-18_power_wave.patch` (dev PC only, `Saved/` is not in Git) with `git apply`, then `compile`, `tests` (13 expected with its new test) and `autopilot` (each light logs its distance and delay).
 - [ ] **More story:** one extra data-log terminal per sector with a short log that links the sectors' stories.
 - [ ] **Steam vents:** a few venting pipes in the foundry yards (a translucent-free billboard puff or a simple Niagara-free mesh pulse).
 - [ ] **Small-prop cull distances:** a max draw distance on crates, benches, lamp posts and trims in the large sectors (measure FPS before and after).
@@ -59,6 +60,7 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 (The daily session lists here what it could not finish and verify within its time box, and why.)
 
+- (2026-12-18) **Power wave:** not a design problem, the build was too slow. `compile` was still running after 7 minutes (one compiler process took over 5 of them), so it was stopped and the code reverted: nothing was compiled or tested. The build log showed 106.9 of 108.0 GB of memory committed on the PC when it started, the likely cause (not confirmed). The idea stays open at the top of the list, with a patch.
 - (2026-12-01) **Drone lens iris:** the lens is 14 cm across, a few pixels at play distance, and the charge is already telegraphed by the aim line and the brightening lens.
 - (2026-12-01) **Sector signs:** the intro banner and the loading card already name each sector; a sign placed at run time needs placement checks in five maps to avoid clipping, better done in a level-art pass.
 - (2026-12-01) **Robot head v3, gauntlets v3, armour normal branch:** superseded by the Blender characters (ADR-028). The robot's head and the hero's forearm guards are part of the skinned meshes, and `M_Nexus_ArmorPBR` is used only by the fallback armour.
