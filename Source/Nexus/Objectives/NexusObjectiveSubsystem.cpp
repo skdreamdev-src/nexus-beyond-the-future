@@ -49,6 +49,7 @@ bool UNexusObjectiveSubsystem::ReportNodeActivated(AActor* Node)
 	}
 
 	ActivatedNodes.Add(Node);
+	LastActivatedNode = Node;
 	UE_LOG(LogNexus, Log, TEXT("Objective: power node %s activated (%d/%d)"), *Node->GetName(), GetActivatedCount(), GetTotalCount());
 
 	if (Stage == ENexusObjectiveStage::FindTerminal)

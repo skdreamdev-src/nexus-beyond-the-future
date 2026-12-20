@@ -13,6 +13,8 @@
 #include "NexusCharacter.h"
 #include "NexusHealthPickup.h"
 #include "NexusHubReactor.h"
+#include "NexusPoweredLight.h"
+#include "Components/PointLightComponent.h"
 #include "NexusDeveloperSettings.h"
 #include "NexusGameInstance.h"
 #include "Engine/World.h"
@@ -182,6 +184,57 @@ bool FNexusPowerNodeActivationSkippedNodeOrderTest::RunTest(const FString& Param
 	TestEqual(TEXT("Activating a node skips the terminal stage"), Objectives->GetStage(), ENexusObjectiveStage::RestorePower);
 	B->ActivateImmediately(nullptr);
 	TestTrue(TEXT("Complete in any order"), Objectives->AreAllNodesActive());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Powered lights
+// ---------------------------------------------------------------------------
+
+// Daily 2026-12-18: the power spreads out from the restored station, so near lights come on before far ones
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusPowerWaveTest, "Nexus.World.PowerWaveReachesNearLightsFirst", NexusTest::Flags)
+bool FNexusPowerWaveTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("at the station: no delay"), ANexusPoweredLight::ComputeWaveDelay(0.0f, 4000.0f, 2.0f), 0.0f);
+	TestEqual(TEXT("20 m at 40 m/s"), ANexusPoweredLight::ComputeWaveDelay(2000.0f, 4000.0f, 2.0f), 0.5f);
+	TestEqual(TEXT("far lights are capped"), ANexusPoweredLight::ComputeWaveDelay(50000.0f, 4000.0f, 2.0f), 2.0f);
+	TestEqual(TEXT("speed 0: no wave"), ANexusPoweredLight::ComputeWaveDelay(2000.0f, 0.0f, 2.0f), 0.0f);
+
+	NexusTest::FScopedGameWorld W;
+	ANexusPowerNode* Node = W.Spawn<ANexusPowerNode>(FVector::ZeroVector);
+	ANexusPowerNode* Second = W.Spawn<ANexusPowerNode>(FVector(0, 9000, 0));
+	ANexusPoweredLight* Near = W.Spawn<ANexusPoweredLight>(FVector(1000, 0, 0));   // 0.25 s
+	ANexusPoweredLight* Far = W.Spawn<ANexusPoweredLight>(FVector(7200, 0, 0));    // 1.8 s
+	if (!TestNotNull(TEXT("Nodes spawned"), Node) || !Second || !TestNotNull(TEXT("Lights spawned"), Near) || !Far)
+	{
+		return false;
+	}
+	const UPointLightComponent* NearLight = Near->FindComponentByClass<UPointLightComponent>();
+	const UPointLightComponent* FarLight = Far->FindComponentByClass<UPointLightComponent>();
+	auto Advance = [Near, Far](float Seconds)
+	{
+		for (AActor* Light : { static_cast<AActor*>(Near), static_cast<AActor*>(Far) })
+		{
+			if (Light->IsActorTickEnabled())
+			{
+				Light->Tick(Seconds);
+			}
+		}
+	};
+
+	TestFalse(TEXT("dark before any station is restored"), NearLight->IsVisible() || FarLight->IsVisible());
+	Node->ActivateImmediately(nullptr);
+	Advance(0.2f);
+	TestFalse(TEXT("0.2 s: the wave has reached neither light"), NearLight->IsVisible() || FarLight->IsVisible());
+	Advance(1.3f);
+	TestEqual(TEXT("1.5 s: the near light is at full power"), NearLight->Intensity, Near->PoweredIntensity);
+	TestFalse(TEXT("1.5 s: the far light is still dark"), FarLight->IsVisible());
+	Advance(1.6f);
+	TestEqual(TEXT("3.1 s: the far light is at full power"), FarLight->Intensity, Far->PoweredIntensity);
+	TestTrue(TEXT("both lights are on"), NearLight->IsVisible() && FarLight->IsVisible());
+
+	Second->ActivateImmediately(nullptr);
+	TestFalse(TEXT("the next station does not restart lights that are on"), Near->IsActorTickEnabled() || Far->IsActorTickEnabled());
 	return true;
 }
 

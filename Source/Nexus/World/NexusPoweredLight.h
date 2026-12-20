@@ -13,6 +13,7 @@ class UMaterialInstanceDynamic;
 /**
  *  A district light wired to the power network: dark (or amber emergency) until enough nodes are
  *  active, then flickers on. Makes restoring each station visibly change the world.
+ *  The power travels: lights near the restored station come on first and the rest follow outwards.
  *  Movable, shadowless point light: cheap on the target integrated GPU.
  */
 UCLASS()
@@ -44,6 +45,17 @@ public:
 	UPROPERTY(EditAnywhere, Category="Power")
 	bool bShowFixture = true;
 
+	/** How fast the power spreads out from the restored station. 0 = every light starts at once */
+	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, Units="cm/s"))
+	float PowerWaveSpeed = 4000.0f;
+
+	/** Lights further away than the wave gets in this time start together at this time */
+	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, Units="s"))
+	float MaxPowerWaveDelay = 2.0f;
+
+	/** Seconds the wave needs for Distance, 0 to MaxDelay (a speed of 0 or less means no wave) */
+	static float ComputeWaveDelay(float Distance, float Speed, float MaxDelay);
+
 protected:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -62,6 +74,7 @@ private:
 	void ApplyLevel(float Level, bool bEmergency);
 
 	bool bPowered = false;
+	/** Seconds since the power arrived; negative while the wave is still on its way */
 	float PowerUpElapsed = -1.0f;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FixtureMaterial;
 };

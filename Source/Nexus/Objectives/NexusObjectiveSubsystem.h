@@ -53,6 +53,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Objectives")
 	bool IsNodeActivated(const AActor* Node) const;
 
+	/** The node that came online last (null before the first one). Already set when OnNodeProgress fires for it */
+	AActor* GetLastActivatedNode() const { return LastActivatedNode.Get(); }
+
 	/** Human-readable objective line for the HUD */
 	FText GetObjectiveText() const;
 
@@ -71,6 +74,7 @@ private:
 
 	TSet<TWeakObjectPtr<AActor>> RegisteredNodes;
 	TSet<TWeakObjectPtr<AActor>> ActivatedNodes;
+	TWeakObjectPtr<AActor> LastActivatedNode;
 	ENexusObjectiveStage Stage = ENexusObjectiveStage::FindTerminal;
 	bool bAllNodesBroadcast = false;
 };

@@ -8,7 +8,7 @@ Rules for an item: it fits in about 10 minutes including its checks; it needs no
 gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless the map's Production bake fits too.
 
 ## Open (top first)
-- [ ] **Power wave:** when a station comes online, the powered lights near it flicker on first and the rest follow outwards (distance / 40 m/s, at most 2 s) instead of all at once. Written on 2026-12-18 but never compiled (see "Tried and set aside"): apply `Saved/DailyImprove/2026-12-18_power_wave.patch` (dev PC only, `Saved/` is not in Git) with `git apply`, then `compile`, `tests` (13 expected with its new test) and `autopilot` (each light logs its distance and delay).
+- [ ] **Power wave reach:** the third station's 8 lights are 79-109 m from it, so 7 of them hit the 2 s cap and start together (no visible ripple there). Raise `PowerWaveSpeed` to about 60 m/s (109 m is then 1.8 s) and update the timings in `Nexus.World.PowerWaveReachesNearLightsFirst`; `compile`, `tests`, `autopilot` (each light logs its delay), then look at a wave on screen once.
 - [ ] **More story:** one extra data-log terminal per sector with a short log that links the sectors' stories.
 - [ ] **Steam vents:** a few venting pipes in the foundry yards (a translucent-free billboard puff or a simple Niagara-free mesh pulse).
 - [ ] **Small-prop cull distances:** a max draw distance on crates, benches, lamp posts and trims in the large sectors (measure FPS before and after).
@@ -21,6 +21,8 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Volume slider from the clamp's range:** the Master volume slider still sets its own 0-1 while `ClampMasterVolume` has its own; share constants as the sensitivity slider now does (`MinLookSensitivity`/`MaxLookSensitivity`).
 
 ## Done
+
+- [x] (2026-12-19) Power wave: when a station comes online, the powered lights near it flicker on first and the rest follow outwards (distance / 40 m/s, at most 2 s) instead of all at once; `PowerWaveSpeed` and `MaxPowerWaveDelay` are editor properties (Power|Wave), and each light logs its distance and delay (`NexusPoweredLight.cpp/.h`, `NexusObjectiveSubsystem.cpp/.h`). New test `Nexus.World.PowerWaveReachesNearLightsFirst`. This is the 2026-12-18 patch, unchanged. `compile` passed; `tests` 13/13 passed; `autopilot` PASS after 94.4 s (3/3 nodes, 2 enemies disabled, end screen shown, 0 errors in log); logged delays 0.28-0.49 s for the first station's 4 lights, 0.12-2.00 s for the second's 16 and 1.98-2.00 s for the third's 8 (see "Power wave reach" above). Not visually checked.
 
 - [x] (2026-12-17) Sensitivity slider matches the clamp: `UNexusGameInstance::MinLookSensitivity`/`MaxLookSensitivity` (0.2-3.0x, the slider's range) are now the one Look sensitivity range, used by the Settings slider and by `ClampLookSensitivity` (which allowed 0.1-4.0x), so a saved value can no longer sit beyond the slider's ends. `Nexus.Settings.LookSensitivityAndInvert` now expects 0x and -3x to give 0.2x and 50x and 4x to give 3x, and checks that the ends 0.2x and 3x are kept. `compile` passed; `tests` 12/12 passed; `autopilot` PASS after 94.3 s (3/3 nodes, 2 enemies disabled, end screen shown, 0 errors in log; "Loaded settings: ... sensitivity 1.00").
 
@@ -60,7 +62,7 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 
 (The daily session lists here what it could not finish and verify within its time box, and why.)
 
-- (2026-12-18) **Power wave:** not a design problem, the build was too slow. `compile` was still running after 7 minutes (one compiler process took over 5 of them), so it was stopped and the code reverted: nothing was compiled or tested. The build log showed 106.9 of 108.0 GB of memory committed on the PC when it started, the likely cause (not confirmed). The idea stays open at the top of the list, with a patch.
+- (2026-12-18) **Power wave:** not a design problem, the build was too slow. `compile` was still running after 7 minutes (one compiler process took over 5 of them), so it was stopped and the code reverted: nothing was compiled or tested. The build log showed 106.9 of 108.0 GB of memory committed on the PC when it started, the likely cause (not confirmed). Completed from the saved patch on 2026-12-19 (see Done).
 - (2026-12-01) **Drone lens iris:** the lens is 14 cm across, a few pixels at play distance, and the charge is already telegraphed by the aim line and the brightening lens.
 - (2026-12-01) **Sector signs:** the intro banner and the loading card already name each sector; a sign placed at run time needs placement checks in five maps to avoid clipping, better done in a level-art pass.
 - (2026-12-01) **Robot head v3, gauntlets v3, armour normal branch:** superseded by the Blender characters (ADR-028). The robot's head and the hero's forearm guards are part of the skinned meshes, and `M_Nexus_ArmorPBR` is used only by the fallback armour.
