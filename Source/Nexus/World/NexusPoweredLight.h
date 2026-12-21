@@ -47,7 +47,7 @@ public:
 
 	/** How fast the power spreads out from the restored station. 0 = every light starts at once */
 	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, Units="cm/s"))
-	float PowerWaveSpeed = 4000.0f;
+	float PowerWaveSpeed = 6000.0f;
 
 	/** Lights further away than the wave gets in this time start together at this time */
 	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, Units="s"))

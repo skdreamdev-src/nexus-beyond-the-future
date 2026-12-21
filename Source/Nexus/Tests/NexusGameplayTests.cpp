@@ -200,11 +200,18 @@ bool FNexusPowerWaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("far lights are capped"), ANexusPoweredLight::ComputeWaveDelay(50000.0f, 4000.0f, 2.0f), 2.0f);
 	TestEqual(TEXT("speed 0: no wave"), ANexusPoweredLight::ComputeWaveDelay(2000.0f, 0.0f, 2.0f), 0.0f);
 
+	// The district's third station lights lamps 79-109 m away: with the defaults they must still ripple, not hit the cap together
+	const ANexusPoweredLight* Defaults = GetDefault<ANexusPoweredLight>();
+	const float Nearest = ANexusPoweredLight::ComputeWaveDelay(7900.0f, Defaults->PowerWaveSpeed, Defaults->MaxPowerWaveDelay);
+	const float Furthest = ANexusPoweredLight::ComputeWaveDelay(10900.0f, Defaults->PowerWaveSpeed, Defaults->MaxPowerWaveDelay);
+	TestTrue(TEXT("defaults: 109 m is within the wave's reach"), Furthest < Defaults->MaxPowerWaveDelay);
+	TestTrue(TEXT("defaults: 79 m and 109 m start visibly apart"), Furthest - Nearest > 0.4f);
+
 	NexusTest::FScopedGameWorld W;
 	ANexusPowerNode* Node = W.Spawn<ANexusPowerNode>(FVector::ZeroVector);
 	ANexusPowerNode* Second = W.Spawn<ANexusPowerNode>(FVector(0, 9000, 0));
-	ANexusPoweredLight* Near = W.Spawn<ANexusPoweredLight>(FVector(1000, 0, 0));   // 0.25 s
-	ANexusPoweredLight* Far = W.Spawn<ANexusPoweredLight>(FVector(7200, 0, 0));    // 1.8 s
+	ANexusPoweredLight* Near = W.Spawn<ANexusPoweredLight>(FVector(1500, 0, 0));    // 0.25 s
+	ANexusPoweredLight* Far = W.Spawn<ANexusPoweredLight>(FVector(10900, 0, 0));    // 1.82 s
 	if (!TestNotNull(TEXT("Nodes spawned"), Node) || !Second || !TestNotNull(TEXT("Lights spawned"), Near) || !Far)
 	{
 		return false;
