@@ -8,6 +8,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 
 ANexusPoweredLight::ANexusPoweredLight()
 {
@@ -86,6 +88,11 @@ void ANexusPoweredLight::Tick(float DeltaSeconds)
 	{
 		return;   // the wave is still on its way: stay dark (or amber)
 	}
+	if (!bCaught)
+	{
+		bCaught = true;
+		PlayRelayClunk();
+	}
 	// Short fluorescent-style flicker, then steady
 	const float Duration = 1.2f;
 	if (PowerUpElapsed < Duration)
@@ -98,6 +105,29 @@ void ANexusPoweredLight::Tick(float DeltaSeconds)
 		ApplyLevel(1.0f, false);
 		SetActorTickEnabled(false);
 	}
+}
+
+void ANexusPoweredLight::PlayRelayClunk()
+{
+	const float HearingRange = 3600.0f;   // SA_World is silent beyond this (4 m radius + 32 m falloff)
+	const float MinGap = 0.08f;           // the clunk lasts 0.15 s, so at most two overlap
+	const float ClunkPitch = 0.4f;        // the short UI click, slowed down into a low knock
+
+	const UNexusGameData* Data = UNexusGameData::Get();
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	UNexusObjectiveSubsystem* Objectives = UNexusObjectiveSubsystem::Get(this);
+	if (!Data || !Data->UIClick || !Player || !Objectives || RelayClunkVolume <= 0.0f)
+	{
+		return;
+	}
+	// Out of earshot lights must not use up the gap of one the player can hear
+	const float Distance = FVector::Dist(Player->GetActorLocation(), GetActorLocation());
+	if (Distance > HearingRange || !Objectives->TryClaimRelayClunk(GetWorld()->GetTimeSeconds(), MinGap))
+	{
+		return;
+	}
+	NexusVisuals::PlayAt(this, Data->UIClick, GetActorLocation(), RelayClunkVolume, ClunkPitch);
+	UE_LOG(LogNexus, Log, TEXT("Powered light %s: relay clunk, %.0f m from the player"), *GetName(), Distance / 100.0f);
 }
 
 void ANexusPoweredLight::ApplyLevel(float Level, bool bEmergency)

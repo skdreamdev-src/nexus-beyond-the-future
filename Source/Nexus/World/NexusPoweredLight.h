@@ -53,6 +53,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, Units="s"))
 	float MaxPowerWaveDelay = 2.0f;
 
+	/** Loudness of the relay clunk as this light catches. 0 = silent */
+	UPROPERTY(EditAnywhere, Category="Power|Wave", meta=(ClampMin=0, ClampMax=1))
+	float RelayClunkVolume = 0.5f;
+
 	/** Seconds the wave needs for Distance, 0 to MaxDelay (a speed of 0 or less means no wave) */
 	static float ComputeWaveDelay(float Distance, float Speed, float MaxDelay);
 
@@ -73,7 +77,12 @@ private:
 
 	void ApplyLevel(float Level, bool bEmergency);
 
+	/** The relay clunk, if the player is near enough to hear it and no other light has just made one */
+	void PlayRelayClunk();
+
 	bool bPowered = false;
+	/** The wave has arrived and the light has started to flicker on */
+	bool bCaught = false;
 	/** Seconds since the power arrived; negative while the wave is still on its way */
 	float PowerUpElapsed = -1.0f;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FixtureMaterial;

@@ -245,6 +245,23 @@ bool FNexusPowerWaveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusRelayClunkTest, "Nexus.World.RelayClunksAreSpacedOut", NexusTest::Flags)
+bool FNexusRelayClunkTest::RunTest(const FString& Parameters)
+{
+	NexusTest::FScopedGameWorld W;
+	UNexusObjectiveSubsystem* Objectives = W.World->GetSubsystem<UNexusObjectiveSubsystem>();
+	if (!TestNotNull(TEXT("Objective subsystem"), Objectives))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first clunk plays, even at time 0"), Objectives->TryClaimRelayClunk(0.0, 0.08));
+	TestFalse(TEXT("a second light in the same frame stays silent"), Objectives->TryClaimRelayClunk(0.0, 0.08));
+	TestFalse(TEXT("0.05 s later: still too soon"), Objectives->TryClaimRelayClunk(0.05, 0.08));
+	TestTrue(TEXT("0.1 s later: plays (a refused light does not extend the gap)"), Objectives->TryClaimRelayClunk(0.1, 0.08));
+	TestFalse(TEXT("the gap restarts from the last clunk"), Objectives->TryClaimRelayClunk(0.15, 0.08));
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Hub reactor
 // ---------------------------------------------------------------------------

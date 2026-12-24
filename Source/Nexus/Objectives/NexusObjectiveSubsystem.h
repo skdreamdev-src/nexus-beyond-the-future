@@ -56,6 +56,9 @@ public:
 	/** The node that came online last (null before the first one). Already set when OnNodeProgress fires for it */
 	AActor* GetLastActivatedNode() const { return LastActivatedNode.Get(); }
 
+	/** One powered light at a time may sound its relay: true, and Now is remembered, if the last claim was MinGap ago or more */
+	bool TryClaimRelayClunk(double Now, double MinGap);
+
 	/** Human-readable objective line for the HUD */
 	FText GetObjectiveText() const;
 
@@ -77,4 +80,5 @@ private:
 	TWeakObjectPtr<AActor> LastActivatedNode;
 	ENexusObjectiveStage Stage = ENexusObjectiveStage::FindTerminal;
 	bool bAllNodesBroadcast = false;
+	double LastRelayClunkTime = -1.0;   // world time; negative = none yet
 };

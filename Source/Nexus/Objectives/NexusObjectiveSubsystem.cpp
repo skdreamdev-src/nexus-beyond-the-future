@@ -69,6 +69,16 @@ bool UNexusObjectiveSubsystem::ReportNodeActivated(AActor* Node)
 	return true;
 }
 
+bool UNexusObjectiveSubsystem::TryClaimRelayClunk(double Now, double MinGap)
+{
+	if (LastRelayClunkTime >= 0.0 && Now - LastRelayClunkTime < MinGap)
+	{
+		return false;
+	}
+	LastRelayClunkTime = Now;
+	return true;
+}
+
 void UNexusObjectiveSubsystem::NotifyBriefingRead()
 {
 	if (Stage == ENexusObjectiveStage::FindTerminal)
