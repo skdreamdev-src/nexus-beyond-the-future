@@ -49,6 +49,8 @@ namespace NexusDifficulty
 	inline const FNexusDifficultyTuning& CurrentTuning(const UObject* WorldContext) { return Tuning(Current(WorldContext)); }
 	/** Parses "Easy" / "Medium" / "Hard" (any case); false if it is none of them */
 	bool Parse(const FString& Text, ENexusDifficulty& Out);
+	/** Level itself if it is Easy, Medium or Hard; Medium for any other value (an edited or damaged save) */
+	ENexusDifficulty Sanitize(ENexusDifficulty Level);
 }
 
 UENUM(BlueprintType)

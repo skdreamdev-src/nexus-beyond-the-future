@@ -388,11 +388,13 @@ void UNexusGameInstance::SetDifficulty(ENexusDifficulty Level)
 void UNexusGameInstance::SetPlayerSettings(const FNexusPlayerSettings& NewSettings)
 {
 	const ENexusDifficulty Before = GetDifficulty();
-	if (bDifficultyPinned && NewSettings.Difficulty != PlayerSettings.Difficulty)
+	const ENexusDifficulty NewDifficulty = NexusDifficulty::Sanitize(NewSettings.Difficulty);
+	if (bDifficultyPinned && NewDifficulty != PlayerSettings.Difficulty)
 	{
-		PinnedDifficulty = NewSettings.Difficulty;   // a choice made in the menus of an automated run applies to that run
+		PinnedDifficulty = NewDifficulty;   // a choice made in the menus of an automated run applies to that run
 	}
 	PlayerSettings = NewSettings;
+	PlayerSettings.Difficulty = NewDifficulty;
 	PlayerSettings.MasterVolume = ClampMasterVolume(PlayerSettings.MasterVolume);
 	PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
 	ApplyAudioSettings();
@@ -602,11 +604,13 @@ void UNexusGameInstance::LoadPlayerSettings()
 		if (const UNexusSaveGame* Save = Cast<UNexusSaveGame>(UGameplayStatics::LoadGameFromSlot(SettingsSlot, 0)))
 		{
 			PlayerSettings = Save->Settings;
-			// An edited or old save may hold any value: keep the menu sliders, the camera and the mix in range from the start
+			// An edited or old save may hold any value: keep the menu, the camera, the mix and the difficulty in range from the start
 			PlayerSettings.MasterVolume = ClampMasterVolume(PlayerSettings.MasterVolume);
 			PlayerSettings.LookSensitivity = ClampLookSensitivity(PlayerSettings.LookSensitivity);
-			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d, vibration %d"),
-				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0, PlayerSettings.bVibration ? 1 : 0);
+			PlayerSettings.Difficulty = NexusDifficulty::Sanitize(PlayerSettings.Difficulty);
+			UE_LOG(LogNexus, Log, TEXT("Loaded settings: volume %.2f, sensitivity %.2f, invertY %d, vibration %d, difficulty %s"),
+				PlayerSettings.MasterVolume, PlayerSettings.LookSensitivity, PlayerSettings.bInvertLookY ? 1 : 0, PlayerSettings.bVibration ? 1 : 0,
+				*NexusDifficulty::Name(PlayerSettings.Difficulty).ToString());
 			return;
 		}
 	}
@@ -709,5 +713,18 @@ namespace NexusDifficulty
 		if (Text.Equals(TEXT("Medium"), ESearchCase::IgnoreCase) || Text.Equals(TEXT("Normal"), ESearchCase::IgnoreCase)) { Out = ENexusDifficulty::Medium; return true; }
 		if (Text.Equals(TEXT("Hard"), ESearchCase::IgnoreCase)) { Out = ENexusDifficulty::Hard; return true; }
 		return false;
+	}
+
+	ENexusDifficulty Sanitize(ENexusDifficulty Level)
+	{
+		switch (Level)
+		{
+		case ENexusDifficulty::Easy:
+		case ENexusDifficulty::Medium:
+		case ENexusDifficulty::Hard:
+			return Level;
+		default:
+			return ENexusDifficulty::Medium;
+		}
 	}
 }

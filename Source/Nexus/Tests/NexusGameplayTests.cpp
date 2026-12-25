@@ -588,4 +588,29 @@ bool FNexusMasterVolumeClampTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Daily 2026-12-24: a Difficulty byte that is no level (edited or damaged save) becomes Medium when settings are loaded or
+// set. The table and the labels already treated it as Medium, but the Settings button counted on from the raw byte, so
+// its first press could seem to do nothing (3 shows MEDIUM, and one press on is Medium again)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusDifficultySanitizeTest, "Nexus.Settings.DifficultySanitize", NexusTest::Flags)
+bool FNexusDifficultySanitizeTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Medium is the default"), FNexusPlayerSettings().Difficulty == ENexusDifficulty::Medium);
+	for (int32 Byte = 0; Byte <= 255; ++Byte)
+	{
+		const ENexusDifficulty Raw = static_cast<ENexusDifficulty>(Byte);
+		const ENexusDifficulty Expected = Byte <= 2 ? Raw : ENexusDifficulty::Medium;
+		const ENexusDifficulty Got = NexusDifficulty::Sanitize(Raw);
+		if (Got != Expected)
+		{
+			AddError(FString::Printf(TEXT("byte %d gave %d, expected %d"), Byte, static_cast<int32>(Got), static_cast<int32>(Expected)));
+		}
+		// The rule must agree with what the table and the label already show for the raw byte
+		if (&NexusDifficulty::Tuning(Raw) != &NexusDifficulty::Tuning(Got) || !NexusDifficulty::Name(Raw).EqualTo(NexusDifficulty::Name(Got)))
+		{
+			AddError(FString::Printf(TEXT("byte %d: the tuning or the name differs from the sanitized level's"), Byte));
+		}
+	}
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
