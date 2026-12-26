@@ -613,4 +613,45 @@ bool FNexusDifficultySanitizeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Daily 2026-12-25: progress from an edited or damaged save is repaired on load (SanitizeProgress). The level indices were
+// already clamped where they are read, but a NaN best time could never be beaten or replaced. Uses a transient save
+// object: the progress slot is never touched
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusProgressSanitizeTest, "Nexus.Settings.ProgressSanitize", NexusTest::Flags)
+bool FNexusProgressSanitizeTest::RunTest(const FString& Parameters)
+{
+	UNexusProgressSave* Save = NewObject<UNexusProgressSave>();
+	TestEqual(TEXT("a new save needs no repair"), UNexusGameInstance::SanitizeProgress(*Save), 0);
+
+	Save->HighestUnlocked = 3;
+	Save->ContinueLevel = 2;
+	Save->BestTimes = { 88.5f, 0.0f, 120.0f };
+	Save->bCampaignComplete = true;
+	TestEqual(TEXT("a normal save needs no repair"), UNexusGameInstance::SanitizeProgress(*Save), 0);
+	TestTrue(TEXT("a normal save is unchanged"), Save->HighestUnlocked == 3 && Save->ContinueLevel == 2 && Save->bCampaignComplete
+		&& Save->BestTimes == TArray<float>({ 88.5f, 0.0f, 120.0f }));
+
+	Save->ContinueLevel = 9;
+	TestEqual(TEXT("CONTINUE past the highest unlocked level: one repair"), UNexusGameInstance::SanitizeProgress(*Save), 1);
+	TestEqual(TEXT("CONTINUE stops at the highest unlocked level"), Save->ContinueLevel, 3);
+
+	Save->HighestUnlocked = 99;
+	TestEqual(TEXT("an index above the campaign's length is left to the getters"), UNexusGameInstance::SanitizeProgress(*Save), 0);
+	TestEqual(TEXT("and is kept"), Save->HighestUnlocked, 99);
+
+	Save->HighestUnlocked = -4;
+	Save->ContinueLevel = -1;
+	const float NaN = std::numeric_limits<float>::quiet_NaN();
+	const float Inf = std::numeric_limits<float>::infinity();
+	Save->BestTimesEasy = { NaN, 70.0f };
+	Save->BestTimes = { 88.5f, -5.0f };
+	Save->BestTimesHard = { Inf, -Inf, 95.0f };
+	TestEqual(TEXT("two indices and four times repaired"), UNexusGameInstance::SanitizeProgress(*Save), 6);
+	TestTrue(TEXT("negative indices become 0"), Save->HighestUnlocked == 0 && Save->ContinueLevel == 0);
+	TestTrue(TEXT("Easy: NaN becomes never completed, the good time is kept"), Save->BestTimesEasy == TArray<float>({ 0.0f, 70.0f }));
+	TestTrue(TEXT("Medium: a negative time becomes never completed"), Save->BestTimes == TArray<float>({ 88.5f, 0.0f }));
+	TestTrue(TEXT("Hard: infinities become never completed"), Save->BestTimesHard == TArray<float>({ 0.0f, 0.0f, 95.0f }));
+	TestEqual(TEXT("a repaired save needs no second repair"), UNexusGameInstance::SanitizeProgress(*Save), 0);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -144,6 +144,11 @@ public:
 	/** The one Master volume range (0-1), used when settings are set, loaded and applied, so a value from an edited or
 	 *  old save cannot over-drive or break the mix. A non-finite value falls back to the default (0.8) */
 	static float ClampMasterVolume(float Value);
+	/** Repairs progress from an edited or damaged save, used on load: no negative level index, CONTINUE never past the
+	 *  highest unlocked level, and a best time that is negative or not finite becomes 0 (never completed), because no run
+	 *  can beat a NaN. An index above the campaign's length is kept (the getters clamp it), so a build with fewer levels
+	 *  never erases progress. Returns how many values it changed */
+	static int32 SanitizeProgress(UNexusProgressSave& Save);
 
 	/** Save slot that holds FNexusPlayerSettings (read back by the UI flow QA to confirm a change was saved) */
 	static const FString& GetSettingsSlot() { return SettingsSlot; }

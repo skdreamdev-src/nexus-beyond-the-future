@@ -349,6 +349,10 @@ void UNexusGameInstance::LoadProgress()
 	{
 		Progress = Cast<UNexusProgressSave>(UGameplayStatics::CreateSaveGameObject(UNexusProgressSave::StaticClass()));
 	}
+	if (const int32 Repaired = Progress ? SanitizeProgress(*Progress) : 0; Repaired > 0)
+	{
+		UE_LOG(LogNexus, Warning, TEXT("Progress (%s): %d out-of-range values repaired"), *ProgressSlot, Repaired);
+	}
 	UE_LOG(LogNexus, Log, TEXT("Progress (%s): highest unlocked %d, continue %d, campaign complete %d"), *ProgressSlot,
 		Progress ? Progress->HighestUnlocked : 0, Progress ? Progress->ContinueLevel : 0, Progress && Progress->bCampaignComplete ? 1 : 0);
 }
@@ -595,6 +599,35 @@ float UNexusGameInstance::ClampLookSensitivity(float Value)
 float UNexusGameInstance::ClampMasterVolume(float Value)
 {
 	return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.0f, 1.0f) : FNexusPlayerSettings().MasterVolume;
+}
+
+int32 UNexusGameInstance::SanitizeProgress(UNexusProgressSave& Save)
+{
+	int32 Repaired = 0;
+	auto Repair = [&Repaired](auto& Value, auto Wanted)
+	{
+		Value = Wanted;
+		++Repaired;
+	};
+	if (Save.HighestUnlocked < 0)
+	{
+		Repair(Save.HighestUnlocked, 0);
+	}
+	if (Save.ContinueLevel < 0 || Save.ContinueLevel > Save.HighestUnlocked)
+	{
+		Repair(Save.ContinueLevel, FMath::Clamp(Save.ContinueLevel, 0, Save.HighestUnlocked));
+	}
+	for (TArray<float>* Times : { &Save.BestTimesEasy, &Save.BestTimes, &Save.BestTimesHard })
+	{
+		for (float& Time : *Times)
+		{
+			if (!FMath::IsFinite(Time) || Time < 0.0f)
+			{
+				Repair(Time, 0.0f);
+			}
+		}
+	}
+	return Repaired;
 }
 
 void UNexusGameInstance::LoadPlayerSettings()
