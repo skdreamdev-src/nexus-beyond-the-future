@@ -89,6 +89,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Input") virtual void DoChargedAttackStart();
 	UFUNCTION(BlueprintCallable, Category="Input") virtual void DoChargedAttackEnd();
 	UFUNCTION(BlueprintCallable, Category="Input") void DoDodge();
+	UFUNCTION(BlueprintCallable, Category="Input") void JumpPressed();
+	UFUNCTION(BlueprintCallable, Category="Input") void JumpReleased();
 	UFUNCTION(BlueprintCallable, Category="Input") void DoInteract();
 	UFUNCTION(BlueprintCallable, Category="Input") void SetSprinting(bool bSprint);
 
@@ -108,6 +110,12 @@ public:
 
 	virtual float TakeDamage(float Damage, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 	virtual void Landed(const FHitResult& Hit) override;
+	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode = 0) override;
+	/** Ledge grace: a first jump is still allowed just after walking off an edge */
+	virtual bool CanJumpWhileFalling() const override;
+
+	/** True if Now is no more than Window seconds after EventTime (a window of 0 or less is never open) */
+	static bool IsWithinJumpWindow(double Now, double EventTime, float Window);
 
 	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	FORCEINLINE UCameraComponent* GetFollowCamera() const { return FollowCamera; }
@@ -167,6 +175,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Movement", meta=(Units="cm/s"))
 	float SprintSpeed = 680.0f;
+
+	/** Jump still works this long after walking off an edge. 0 = off */
+	UPROPERTY(EditAnywhere, Category="Movement|Jump", meta=(ClampMin=0, ClampMax=0.5, Units="s"))
+	float LedgeJumpGrace = 0.12f;
+
+	/** A jump pressed this long before landing happens on landing. 0 = off */
+	UPROPERTY(EditAnywhere, Category="Movement|Jump", meta=(ClampMin=0, ClampMax=0.5, Units="s"))
+	float JumpBufferTime = 0.12f;
 
 	UPROPERTY(EditAnywhere, Category="Dodge", meta=(Units="cm/s"))
 	float DodgeSpeed = 1250.0f;
@@ -241,8 +257,6 @@ private:
 
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
-	void JumpPressed();
-	void JumpReleased();
 	void SprintPressed();
 	void SprintReleased();
 
@@ -269,6 +283,12 @@ private:
 	bool bInputLocked = false;
 	bool bWantsSprint = false;
 	float LastDodgeTime = -100.0f;
+	/** When the hero last walked off an edge (not a jump, launch or dodge) */
+	double WalkedOffEdgeAt = -100.0;
+	/** When jump was last pressed in the air, too late for the ledge grace */
+	double JumpBufferedAt = -100.0;
+	/** A buffered jump starts on the next movement update: letting go of the key must not cancel it */
+	bool bLandingJumpQueued = false;
 	float LastDamageTime = -100.0f;
 	float GauntletGlow = 0.0f;
 

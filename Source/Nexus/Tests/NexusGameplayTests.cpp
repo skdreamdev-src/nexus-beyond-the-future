@@ -15,6 +15,10 @@
 #include "NexusHubReactor.h"
 #include "NexusPoweredLight.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "NexusDeveloperSettings.h"
 #include "NexusGameInstance.h"
 #include "Engine/World.h"
@@ -651,6 +655,84 @@ bool FNexusProgressSanitizeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Medium: a negative time becomes never completed"), Save->BestTimes == TArray<float>({ 88.5f, 0.0f }));
 	TestTrue(TEXT("Hard: infinities become never completed"), Save->BestTimesHard == TArray<float>({ 0.0f, 0.0f, 95.0f }));
 	TestEqual(TEXT("a repaired save needs no second repair"), UNexusGameInstance::SanitizeProgress(*Save), 0);
+	return true;
+}
+
+// Daily 2026-12-26: forgiving jumps. The hero really walks off a platform and lands in a ticking world: a jump just after
+// the edge still works, one well after it does not, and one just before landing happens on landing
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusForgivingJumpTest, "Nexus.Player.ForgivingJump", NexusTest::Flags)
+bool FNexusForgivingJumpTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("inside the window"), ANexusCharacter::IsWithinJumpWindow(10.1, 10.0, 0.12f));
+	TestFalse(TEXT("after the window"), ANexusCharacter::IsWithinJumpWindow(10.2, 10.0, 0.12f));
+	TestFalse(TEXT("a window of 0 is off"), ANexusCharacter::IsWithinJumpWindow(10.0, 10.0, 0.0f));
+
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UClass* HeroClass = GetDefault<UNexusDeveloperSettings>()->HeroClass.LoadSynchronous();   // the C++ class is abstract
+	if (!TestNotNull(TEXT("engine cube"), Cube) || !TestNotNull(TEXT("hero class"), HeroClass))
+	{
+		return false;
+	}
+	NexusTest::FScopedGameWorld Scope;
+	auto AddBox = [&](const FVector& Location, const FVector& Scale)
+	{
+		AStaticMeshActor* Box = Scope.Spawn<AStaticMeshActor>(Location);
+		Box->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Box->GetStaticMeshComponent()->SetStaticMesh(Cube);
+		Box->SetActorScale3D(Scale);
+	};
+	AddBox(FVector(0, 0, -50), FVector(40, 40, 1));    // floor, top at 0
+	AddBox(FVector(0, 0, 150), FVector(4, 4, 3));      // platform, top at 300, edge at X 200
+
+	const float Step = 1.0f / 60.0f;
+	// Walks a fresh hero off the platform; presses jump PressDelay s after the edge, or (if negative) once the feet are
+	// PressHeight above the floor, and lets go one frame later. Returns whether the hero then rose
+	auto Run = [&](float PressDelay, float PressHeight, const TCHAR* Name)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ANexusCharacter* Hero = Scope.World->SpawnActor<ANexusCharacter>(HeroClass, FTransform(FVector(120, 0, 393)), Params);
+		if (!TestNotNull(TEXT("hero spawned"), Hero))
+		{
+			return false;
+		}
+		UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
+		Move->bRunPhysicsWithNoController = true;
+		Move->SetMovementMode(MOVE_Falling);   // without a controller the movement mode is never set
+		bool bWalked = false, bLeft = false, bPressed = false, bReleased = false, bRose = false;
+		float SinceEdge = 0.0f;
+		for (int32 Frame = 0; Frame < 240; ++Frame)
+		{
+			if (!bLeft)
+			{
+				Hero->AddMovementInput(FVector::ForwardVector, 1.0f, true);
+			}
+			if (bPressed && !bReleased)
+			{
+				Hero->JumpReleased();
+				bReleased = true;
+			}
+			const float Feet = Hero->GetActorLocation().Z - 90.0f;
+			if (bLeft && !bPressed && (PressDelay >= 0.0f ? SinceEdge >= PressDelay : Feet <= PressHeight))
+			{
+				Hero->JumpPressed();
+				bPressed = true;
+			}
+			Scope.World->Tick(LEVELTICK_All, Step);
+			++GFrameCounter;
+			bWalked |= Move->IsMovingOnGround();
+			if (bLeft) { SinceEdge += Step; }
+			bLeft |= bWalked && Move->IsFalling();
+			bRose |= bPressed && Move->Velocity.Z > 300.0;
+		}
+		TestTrue(FString::Printf(TEXT("%s: walked off the edge and pressed jump"), Name), bLeft && bPressed);
+		TestTrue(FString::Printf(TEXT("%s: ended on the floor"), Name), Move->IsMovingOnGround() && Hero->GetActorLocation().Z < 100.0);
+		Hero->Destroy();
+		return bRose;
+	};
+	TestTrue(TEXT("0.05 s after the edge: jumps"), Run(0.05f, 0.0f, TEXT("ledge grace")));
+	TestFalse(TEXT("0.25 s after the edge: no jump"), Run(0.25f, 0.0f, TEXT("too late")));
+	TestTrue(TEXT("40 cm above the floor: jumps on landing"), Run(-1.0f, 40.0f, TEXT("landing buffer")));
 	return true;
 }
 

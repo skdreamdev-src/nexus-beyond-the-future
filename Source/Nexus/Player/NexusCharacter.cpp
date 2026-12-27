@@ -216,15 +216,67 @@ void ANexusCharacter::Look(const FInputActionValue& Value)
 
 void ANexusCharacter::JumpPressed()
 {
-	if (!bInputLocked && !bIsDead)
+	bLandingJumpQueued = false;
+	if (bInputLocked || bIsDead)
 	{
-		Jump();
+		return;
 	}
+	if (GetCharacterMovement()->IsFalling() && !CanJumpWhileFalling())
+	{
+		JumpBufferedAt = GetWorld()->GetTimeSeconds();   // too early: OnMovementModeChanged jumps if the hero lands in time
+		return;
+	}
+	Jump();
 }
 
 void ANexusCharacter::JumpReleased()
 {
+	if (bLandingJumpQueued)
+	{
+		bLandingJumpQueued = false;
+		return;
+	}
 	StopJumping();
+}
+
+bool ANexusCharacter::IsWithinJumpWindow(double Now, double EventTime, float Window)
+{
+	return Window > 0.0f && Now >= EventTime && Now - EventTime <= Window;
+}
+
+bool ANexusCharacter::CanJumpWhileFalling() const
+{
+	return JumpCurrentCount == 0 && GetWorld() && IsWithinJumpWindow(GetWorld()->GetTimeSeconds(), WalkedOffEdgeAt, LedgeJumpGrace);
+}
+
+void ANexusCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
+{
+	Super::OnMovementModeChanged(PrevMovementMode, PreviousCustomMode);   // resets the jump state on landing
+
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	const UWorld* World = GetWorld();
+	if (!Move || !World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const bool bWasOnGround = PrevMovementMode == MOVE_Walking || PrevMovementMode == MOVE_NavWalking;
+	if (bWasOnGround && Move->IsFalling())
+	{
+		// Jumps and knockbacks leave the ground upwards, a dodge launches level: none of them earns the grace
+		const bool bWalkedOff = Move->Velocity.Z <= 1.0 && !IsWithinJumpWindow(Now, LastDodgeTime, DodgeInvulnerabilityTime);
+		WalkedOffEdgeAt = bWalkedOff ? Now : -100.0;
+	}
+	else if (PrevMovementMode == MOVE_Falling && Move->IsMovingOnGround())
+	{
+		const bool bBuffered = IsWithinJumpWindow(Now, JumpBufferedAt, JumpBufferTime);
+		JumpBufferedAt = -100.0;
+		if (bBuffered && !bInputLocked && !bIsDead)
+		{
+			bLandingJumpQueued = true;
+			Jump();
+		}
+	}
 }
 
 void ANexusCharacter::SprintPressed() { SetSprinting(true); }

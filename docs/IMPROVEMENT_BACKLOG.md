@@ -19,8 +19,11 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Separate gamepad look sensitivity:** a second slider for the right stick (mouse and stick speeds rarely suit the same multiplier), saved like the others and covered by the same pure rule and test.
 - [ ] **Volume slider from the clamp's range:** the Master volume slider still sets its own 0-1 while `ClampMasterVolume` has its own; share constants as the sensitivity slider now does (`MinLookSensitivity`/`MaxLookSensitivity`).
 - [ ] **Progress load check in a run:** the repair on load (2026-12-25) is tested as a rule only, because automated runs start from a fresh QA slot and skip `LoadProgress`. Add a QA step that writes a damaged save to the QA slot, loads it and checks the sector select's best times (never the player's slot).
+- [ ] **Forgiving jump follow-up:** run `gameplaytest` (its jump step was not run after the 2026-12-26 change), add test cases for a dodge or knockback off an edge (no ledge grace), and tune `LedgeJumpGrace`/`JumpBufferTime` by feel.
 
 ## Done
+
+- [x] (2026-12-26) Forgiving jumps: a 0.12 s ledge grace and a 0.12 s landing buffer (`LedgeJumpGrace`, `JumpBufferTime`, Movement|Jump). New test `Nexus.Player.ForgivingJump`. `compile` passed; `tests` 17/17 passed; `autopilot` PASS after 94.4 s (it never jumps). Not played by hand (see "Forgiving jump follow-up" above).
 
 - [x] (2026-12-25) Progress from an edited save: a static `UNexusGameInstance::SanitizeProgress` repairs the progress save on load. The real defect was a NaN best time: no run could beat or replace it, so that sector could never record a best time again; a best time that is negative or not finite now counts as never completed. Negative level indices become 0 and CONTINUE never points past the highest unlocked sector (the getters already clamped both when read). An index above the campaign's length is kept, so a build with fewer levels erases no progress. Repairs are logged as a warning. New test `Nexus.Settings.ProgressSanitize`. `compile` passed; `tests` 16/16 passed; `autopilot` PASS after 94.3 s (3/3 nodes, 2 enemies disabled, end screen shown). The load itself was not exercised in a run (see "Progress load check in a run" above).
 
