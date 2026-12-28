@@ -19,9 +19,12 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Separate gamepad look sensitivity:** a second slider for the right stick (mouse and stick speeds rarely suit the same multiplier), saved like the others and covered by the same pure rule and test.
 - [ ] **Volume slider from the clamp's range:** the Master volume slider still sets its own 0-1 while `ClampMasterVolume` has its own; share constants as the sensitivity slider now does (`MinLookSensitivity`/`MaxLookSensitivity`).
 - [ ] **Progress load check in a run:** the repair on load (2026-12-25) is tested as a rule only, because automated runs start from a fresh QA slot and skip `LoadProgress`. Add a QA step that writes a damaged save to the QA slot, loads it and checks the sector select's best times (never the player's slot).
-- [ ] **Forgiving jump follow-up:** run `gameplaytest` (its jump step was not run after the 2026-12-26 change), add test cases for a dodge or knockback off an edge (no ledge grace), and tune `LedgeJumpGrace`/`JumpBufferTime` by feel.
+- [ ] **Forgiving jump by feel (needs a player):** jump off ledges by hand and tune `LedgeJumpGrace`/`JumpBufferTime` (0.12 s each); the rules themselves are tested.
+- [ ] **Jump off a ledge in the live QA:** `gameplaytest` jumps on level ground only; add a step that runs off a real district ledge and presses Space just after the edge.
 
 ## Done
+
+- [x] (2026-12-27) Forgiving jump follow-up: `Nexus.Player.ForgivingJump` now also takes the hero off the edge by dodge and by knockback and checks that neither earns the ledge grace; a control run with the dodge rule switched off does jump, so the case really tests the rule. Tests only, no game code changed. `compile` passed; `tests` 17/17 passed; `autopilot` PASS after 88.0 s; `gameplaytest` PASS 38/38 (jump apex 196 cm, landed after 1.29 s). Not played by hand.
 
 - [x] (2026-12-26) Forgiving jumps: a 0.12 s ledge grace and a 0.12 s landing buffer (`LedgeJumpGrace`, `JumpBufferTime`, Movement|Jump). New test `Nexus.Player.ForgivingJump`. `compile` passed; `tests` 17/17 passed; `autopilot` PASS after 94.4 s (it never jumps). Not played by hand (see "Forgiving jump follow-up" above).
 

@@ -686,8 +686,10 @@ bool FNexusForgivingJumpTest::RunTest(const FString& Parameters)
 
 	const float Step = 1.0f / 60.0f;
 	// Walks a fresh hero off the platform; presses jump PressDelay s after the edge, or (if negative) once the feet are
-	// PressHeight above the floor, and lets go one frame later. Returns whether the hero then rose
-	auto Run = [&](float PressDelay, float PressHeight, const TCHAR* Name)
+	// PressHeight above the floor, and lets go one frame later. Returns whether the hero then rose.
+	// By dodge or knockback he leaves the platform from just before the edge instead of walking off it
+	enum class EExit { Walk, Dodge, DodgeWithoutRule, Knockback };
+	auto Run = [&](float PressDelay, float PressHeight, const TCHAR* Name, EExit Exit = EExit::Walk)
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -699,13 +701,36 @@ bool FNexusForgivingJumpTest::RunTest(const FString& Parameters)
 		UCharacterMovementComponent* Move = Hero->GetCharacterMovement();
 		Move->bRunPhysicsWithNoController = true;
 		Move->SetMovementMode(MOVE_Falling);   // without a controller the movement mode is never set
-		bool bWalked = false, bLeft = false, bPressed = false, bReleased = false, bRose = false;
+		if (Exit == EExit::DodgeWithoutRule)
+		{
+			// The no-grace rule looks back over the dodge's invulnerability time: 0 switches the rule off
+			const FFloatProperty* Window = FindFProperty<FFloatProperty>(HeroClass, TEXT("DodgeInvulnerabilityTime"));
+			if (!TestNotNull(TEXT("DodgeInvulnerabilityTime property"), Window))
+			{
+				Hero->Destroy();
+				return false;
+			}
+			Window->SetPropertyValue_InContainer(Hero, 0.0f);
+		}
+		bool bWalked = false, bLeft = false, bPressed = false, bReleased = false, bRose = false, bPushed = false;
 		float SinceEdge = 0.0f;
 		for (int32 Frame = 0; Frame < 240; ++Frame)
 		{
 			if (!bLeft)
 			{
 				Hero->AddMovementInput(FVector::ForwardVector, 1.0f, true);
+			}
+			if (Exit != EExit::Walk && !bPushed && Move->IsMovingOnGround() && Hero->GetActorLocation().X >= 160.0)
+			{
+				bPushed = true;
+				if (Exit == EExit::Knockback)
+				{
+					Hero->LaunchCharacter(FVector(900, 0, 250), true, true);   // slower upwards than the 300 cm/s of bRose
+				}
+				else
+				{
+					Hero->DoDodge();
+				}
 			}
 			if (bPressed && !bReleased)
 			{
@@ -722,10 +747,11 @@ bool FNexusForgivingJumpTest::RunTest(const FString& Parameters)
 			++GFrameCounter;
 			bWalked |= Move->IsMovingOnGround();
 			if (bLeft) { SinceEdge += Step; }
-			bLeft |= bWalked && Move->IsFalling();
+			// A dodge or knockback is in the air while still over the platform: that is not off the edge yet
+			bLeft |= bWalked && Move->IsFalling() && (Exit == EExit::Walk || (bPushed && Hero->GetActorLocation().X > 200.0));
 			bRose |= bPressed && Move->Velocity.Z > 300.0;
 		}
-		TestTrue(FString::Printf(TEXT("%s: walked off the edge and pressed jump"), Name), bLeft && bPressed);
+		TestTrue(FString::Printf(TEXT("%s: left the edge as planned and pressed jump"), Name), bLeft && bPressed && bPushed == (Exit != EExit::Walk));
 		TestTrue(FString::Printf(TEXT("%s: ended on the floor"), Name), Move->IsMovingOnGround() && Hero->GetActorLocation().Z < 100.0);
 		Hero->Destroy();
 		return bRose;
@@ -733,6 +759,10 @@ bool FNexusForgivingJumpTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("0.05 s after the edge: jumps"), Run(0.05f, 0.0f, TEXT("ledge grace")));
 	TestFalse(TEXT("0.25 s after the edge: no jump"), Run(0.25f, 0.0f, TEXT("too late")));
 	TestTrue(TEXT("40 cm above the floor: jumps on landing"), Run(-1.0f, 40.0f, TEXT("landing buffer")));
+	// Daily 2026-12-27: only walking off earns the grace. The control run shows that the dodge rule is what stops the jump
+	TestFalse(TEXT("0.03 s after a dodge off the edge: no jump"), Run(0.03f, 0.0f, TEXT("dodge"), EExit::Dodge));
+	TestTrue(TEXT("the same dodge with the rule off: jumps"), Run(0.03f, 0.0f, TEXT("dodge without the rule"), EExit::DodgeWithoutRule));
+	TestFalse(TEXT("0.03 s after a knockback off the edge: no jump"), Run(0.03f, 0.0f, TEXT("knockback"), EExit::Knockback));
 	return true;
 }
 
