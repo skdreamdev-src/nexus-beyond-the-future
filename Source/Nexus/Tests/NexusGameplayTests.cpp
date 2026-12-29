@@ -113,6 +113,53 @@ bool FNexusHealthPackTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A health pack's glow beats when the hero is badly hurt, stronger the lower the health, and rests otherwise
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusHealthPackBeaconTest, "Nexus.Pickups.HealthPackCallsWhenHurt", NexusTest::Flags)
+bool FNexusHealthPackBeaconTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Full health: no call"), ANexusHealthPickup::ComputeBeaconUrgency(1.0f, 0.5f), 0.0f);
+	TestEqual(TEXT("Just above the threshold: no call"), ANexusHealthPickup::ComputeBeaconUrgency(0.51f, 0.5f), 0.0f);
+	TestEqual(TEXT("At the threshold: a quarter"), ANexusHealthPickup::ComputeBeaconUrgency(0.5f, 0.5f), 0.25f);
+	TestTrue(TEXT("Lower health calls louder"), ANexusHealthPickup::ComputeBeaconUrgency(0.1f, 0.5f) > ANexusHealthPickup::ComputeBeaconUrgency(0.4f, 0.5f));
+	TestEqual(TEXT("Dead: no call"), ANexusHealthPickup::ComputeBeaconUrgency(0.0f, 0.5f), 0.0f);
+	TestEqual(TEXT("Threshold 0 switches it off"), ANexusHealthPickup::ComputeBeaconUrgency(0.1f, 0.0f), 0.0f);
+
+	NexusTest::FScopedGameWorld W;
+	ANexusHealthPickup* Pack = W.Spawn<ANexusHealthPickup>();
+	UPointLightComponent* Glow = Pack ? Pack->FindComponentByClass<UPointLightComponent>() : nullptr;
+	if (!TestNotNull(TEXT("Pack has a glow"), Glow))
+	{
+		return false;
+	}
+	const float Resting = Glow->Intensity;
+	const auto Run = [Pack, Glow](float HealthFraction, float Seconds, float& OutMin, float& OutMax)
+	{
+		OutMin = TNumericLimits<float>::Max();
+		OutMax = 0.0f;
+		for (float T = 0.0f; T < Seconds; T += 0.02f)
+		{
+			Pack->UpdateBeacon(HealthFraction, 0.02f);
+			OutMin = FMath::Min(OutMin, Glow->Intensity);
+			OutMax = FMath::Max(OutMax, Glow->Intensity);
+		}
+	};
+	float Min = 0.0f, Max = 0.0f;
+	Run(1.0f, 2.0f, Min, Max);
+	TestEqual(TEXT("Full health: glow rests"), Max, Resting);
+
+	Run(0.4f, 4.0f, Min, Max);
+	const float HurtPeak = Max;
+	TestTrue(TEXT("Hurt: glow beats above resting"), HurtPeak > Resting * 1.3f);
+	Run(0.1f, 4.0f, Min, Max);
+	TestTrue(TEXT("Nearly dead: glow beats brighter"), Max > HurtPeak * 1.2f);
+	TestTrue(TEXT("Never brighter than the peak scale"), Max <= Resting * Pack->BeaconPeakScale + 0.01f);
+	TestTrue(TEXT("Never dimmer than resting"), Min >= Resting - 0.01f);
+
+	Run(1.0f, 4.0f, Min, Max);
+	TestEqual(TEXT("Healed: glow settles back to resting"), Glow->Intensity, Resting);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Objectives
 // ---------------------------------------------------------------------------

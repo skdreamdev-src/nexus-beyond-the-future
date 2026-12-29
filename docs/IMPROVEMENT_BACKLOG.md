@@ -21,8 +21,11 @@ gate (CLAUDE.md); it follows the style guide; it does not rebuild a map unless t
 - [ ] **Progress load check in a run:** the repair on load (2026-12-25) is tested as a rule only, because automated runs start from a fresh QA slot and skip `LoadProgress`. Add a QA step that writes a damaged save to the QA slot, loads it and checks the sector select's best times (never the player's slot).
 - [ ] **Forgiving jump by feel (needs a player):** jump off ledges by hand and tune `LedgeJumpGrace`/`JumpBufferTime` (0.12 s each); the rules themselves are tested.
 - [ ] **Jump off a ledge in the live QA:** `gameplaytest` jumps on level ground only; add a step that runs off a real district ledge and presses Space just after the edge.
+- [ ] **Health pack beacon look:** see the beat on screen (hurt the hero to 40% and to 10% next to a pack; neither `showcase` nor the headless runs do this) and tune `BeaconPeakScale` (4) and `BeaconBeatsPerSecond` (1.1). A gameplay QA step could do it and check that the pack's log line gives a peak above 6 cd.
 
 ## Done
+
+- [x] (2026-12-28) Health packs call when you are hurt: at half integrity or less, every unused pack's glow beats slowly (1.1 beats per second) from its resting 6 cd, stronger the lower the integrity (up to 4x near zero), and settles again when the hero is healed or dead. `BeaconHealthFraction`, `BeaconPeakScale` and `BeaconBeatsPerSecond` are editor properties (Pickup|Beacon); the pickup log line gives the peak glow (`NexusHealthPickup.cpp/.h`). New test `Nexus.Pickups.HealthPackCallsWhenHurt`. `compile` passed; `tests` 18/18 passed (the new one included); `autopilot` PASS after 94.6 s (3/3 nodes, 2 enemies disabled, end screen shown); `gameplaytest` PASS 38/38. No live run used a pack while badly hurt, and it is not visually checked (see "Health pack beacon look" above).
 
 - [x] (2026-12-27) Forgiving jump follow-up: `Nexus.Player.ForgivingJump` now also takes the hero off the edge by dodge and by knockback and checks that neither earns the ledge grace; a control run with the dodge rule switched off does jump, so the case really tests the rule. Tests only, no game code changed. `compile` passed; `tests` 17/17 passed; `autopilot` PASS after 88.0 s; `gameplaytest` PASS 38/38 (jump apex 196 cm, landed after 1.29 s). Not played by hand.
 

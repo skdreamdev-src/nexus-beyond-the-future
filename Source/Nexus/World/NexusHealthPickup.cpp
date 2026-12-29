@@ -9,12 +9,14 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace
 {
 	constexpr float CaseHeight = 40.0f;   // case pivot height above the floor
 	constexpr float BobAmplitude = 6.0f;
 	constexpr float SpinDegPerSec = 70.0f;
+	constexpr float BeaconEaseSpeed = 3.0f;
 }
 
 ANexusHealthPickup::ANexusHealthPickup()
@@ -73,6 +75,8 @@ void ANexusHealthPickup::BeginPlay()
 {
 	Super::BeginPlay();
 	Phase = FMath::FRandRange(0.0f, 2.0f * PI);
+	RestingGlow = Glow->Intensity;
+	BeaconPeak = RestingGlow;
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &ANexusHealthPickup::HandleOverlap);
 }
 
@@ -82,6 +86,42 @@ void ANexusHealthPickup::Tick(float DeltaSeconds)
 	Phase += DeltaSeconds * 2.2f;
 	CaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, CaseHeight + BobAmplitude * FMath::Sin(Phase)));
 	CaseMesh->AddLocalRotation(FRotator(0.0f, SpinDegPerSec * DeltaSeconds, 0.0f));
+
+	const ANexusCharacter* Hero = Cast<ANexusCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	UpdateBeacon(Hero && Hero->GetMaxHP() > 0.0f ? Hero->GetCurrentHP() / Hero->GetMaxHP() : 1.0f, DeltaSeconds);
+}
+
+float ANexusHealthPickup::ComputeBeaconUrgency(float HealthFraction, float Threshold)
+{
+	if (HealthFraction <= 0.0f || Threshold <= 0.0f || HealthFraction > Threshold)
+	{
+		return 0.0f;
+	}
+	// Starts at a quarter, so the first beat is already noticeable
+	return FMath::Lerp(1.0f, 0.25f, HealthFraction / Threshold);
+}
+
+void ANexusHealthPickup::UpdateBeacon(float HealthFraction, float DeltaSeconds)
+{
+	const float Target = ComputeBeaconUrgency(HealthFraction, BeaconHealthFraction);
+	if (Target <= 0.0f && BeaconUrgency <= 0.0f)
+	{
+		return; // resting: leave the light alone
+	}
+	if (BeaconUrgency <= 0.0f)
+	{
+		BeaconPhase = 0.0f; // the first beat rises from the resting glow
+	}
+	BeaconUrgency = FMath::FInterpTo(BeaconUrgency, Target, DeltaSeconds, BeaconEaseSpeed);
+	if (Target <= 0.0f && BeaconUrgency < 0.01f)
+	{
+		BeaconUrgency = 0.0f;
+	}
+	BeaconPhase = FMath::Frac(BeaconPhase + DeltaSeconds * BeaconBeatsPerSecond);
+	const float Beat = 0.5f - 0.5f * FMath::Cos(BeaconPhase * 2.0f * PI);
+	const float Intensity = RestingGlow * (1.0f + (BeaconPeakScale - 1.0f) * BeaconUrgency * Beat);
+	Glow->SetIntensity(Intensity);
+	BeaconPeak = FMath::Max(BeaconPeak, Intensity);
 }
 
 void ANexusHealthPickup::HandleOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -129,7 +169,7 @@ bool ANexusHealthPickup::TryConsume(ANexusCharacter* Character)
 	}
 	bConsumed = true;
 	Character->ApplyHealing(HealAmount, this);
-	UE_LOG(LogNexus, Log, TEXT("HealthPickup %s: healed %.0f (HP now %.0f / %.0f)"), *GetName(), HealAmount, Character->GetCurrentHP(), Character->GetMaxHP());
+	UE_LOG(LogNexus, Log, TEXT("HealthPickup %s: healed %.0f (HP now %.0f / %.0f); glow peaked at %.1f cd, resting %.1f cd"), *GetName(), HealAmount, Character->GetCurrentHP(), Character->GetMaxHP(), BeaconPeak, RestingGlow);
 
 	if (const UNexusGameData* Data = UNexusGameData::Get())
 	{
