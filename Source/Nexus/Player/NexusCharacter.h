@@ -117,6 +117,12 @@ public:
 	/** True if Now is no more than Window seconds after EventTime (a window of 0 or less is never open) */
 	static bool IsWithinJumpWindow(double Now, double EventTime, float Window);
 
+	/** Suit light brightness (1 = normal) with Remaining seconds of a heal surge left: PeakScale at the start, eased back to 1 */
+	static float ComputeSuitSurge(float Remaining, float Duration, float PeakScale);
+	/** Brightness the suit lights were last set to (1 = normal) */
+	float GetSuitLightScale() const { return SuitLightScale; }
+	int32 GetNumSuitLights() const { return SuitLights.Num(); }
+
 	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	FORCEINLINE UCameraComponent* GetFollowCamera() const { return FollowCamera; }
 
@@ -197,6 +203,16 @@ protected:
 	 *  dash peaks near DodgeSpeed: about 4.4 m (ADR-031, measured by the gameplay QA's T04 steps) */
 	UPROPERTY(EditAnywhere, Category="Dodge", meta=(ClampMin="0.1", ClampMax="1.0"))
 	float DodgeRootMotionScale = 0.5f;
+
+	// ---- Suit lights (cosmetic) -----------------------------------------------------
+
+	/** Suit light brightness when a heal lands, as a multiple of normal. 1 = off */
+	UPROPERTY(EditAnywhere, Category="Suit Lights", meta=(ClampMin=1, ClampMax=4))
+	float HealSurgeScale = 1.8f;
+
+	/** Time the heal surge takes to ease back to normal */
+	UPROPERTY(EditAnywhere, Category="Suit Lights", meta=(ClampMin=0, ClampMax=3, Units="s"))
+	float HealSurgeDuration = 0.7f;
 
 	// ---- Melee (template values) ---------------------------------------------------------
 
@@ -302,7 +318,7 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> ArmorPieces;
 
 	// Suit lights (cosmetic): the hero mesh's energy slots (visor V and suit strips) flicker for a moment when the hero is
-	// hit and fade out on death. A respawn spawns a fresh character, so nothing needs restoring.
+	// hit, surge when a heal lands and fade out on death. A respawn spawns a fresh character, so nothing needs restoring.
 	void FindSuitLights();
 	void SetSuitLights(float Scale);
 	void UpdateSuitLights(float DeltaSeconds);
@@ -313,6 +329,8 @@ private:
 	float SuitFlickerRemaining = 0.0f;
 	float SuitFlickerClock = 0.0f;
 	float SuitDeathFade = 1.0f;
+	float SuitSurgeRemaining = 0.0f;
+	float SuitLightScale = 1.0f;
 
 	/** Gamepad rumble on the owning player's controller (no effect without a force-feedback device) */
 	void Rumble(float Intensity, float Duration) const;

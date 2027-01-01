@@ -160,6 +160,67 @@ bool FNexusHealthPackBeaconTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The hero's suit lights surge when a health pack heals, ease back to normal, and a new hit takes over from the surge
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNexusSuitHealSurgeTest, "Nexus.Player.SuitSurgesWhenHealed", NexusTest::Flags)
+bool FNexusSuitHealSurgeTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("Starts at the peak"), ANexusCharacter::ComputeSuitSurge(0.7f, 0.7f, 1.8f), 1.8f);
+	TestEqual(TEXT("Half way: a quarter of the surge is left"), ANexusCharacter::ComputeSuitSurge(0.35f, 0.7f, 1.8f), 1.2f);
+	TestEqual(TEXT("Over: normal"), ANexusCharacter::ComputeSuitSurge(0.0f, 0.7f, 1.8f), 1.0f);
+	TestEqual(TEXT("Duration 0 switches it off"), ANexusCharacter::ComputeSuitSurge(0.5f, 0.0f, 1.8f), 1.0f);
+
+	NexusTest::FScopedGameWorld W;
+	UClass* HeroClass = GetDefault<UNexusDeveloperSettings>()->HeroClass.LoadSynchronous();
+	if (!TestNotNull(TEXT("Hero class configured"), HeroClass))
+	{
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ANexusCharacter* Hero = W.World->SpawnActor<ANexusCharacter>(HeroClass, FTransform(FVector(0, 0, 200)), Params);
+	ANexusHealthPickup* First = W.Spawn<ANexusHealthPickup>(FVector(5000, 0, 0));
+	ANexusHealthPickup* Second = W.Spawn<ANexusHealthPickup>(FVector(-5000, 0, 0));
+	if (!TestNotNull(TEXT("Hero spawned"), Hero) || !TestNotNull(TEXT("Pickups spawned"), First) || !Second)
+	{
+		return false;
+	}
+	TestTrue(TEXT("Hero has suit lights"), Hero->GetNumSuitLights() > 0);
+
+	const auto Run = [Hero](float Seconds, float& OutMin, float& OutMax)
+	{
+		OutMin = TNumericLimits<float>::Max();
+		OutMax = 0.0f;
+		for (float T = 0.0f; T < Seconds; T += 0.02f)
+		{
+			static_cast<AActor*>(Hero)->Tick(0.02f);
+			OutMin = FMath::Min(OutMin, Hero->GetSuitLightScale());
+			OutMax = FMath::Max(OutMax, Hero->GetSuitLightScale());
+		}
+	};
+	float Min = 0.0f, Max = 0.0f;
+	Hero->ApplyHealing(4.0f, nullptr);
+	Run(1.0f, Min, Max);
+	TestEqual(TEXT("Nothing to heal: no surge"), Max, 1.0f);
+
+	// One hit only: the test world's clock stands still, so the post-hit invulnerability never ends
+	Hero->ApplyDamage(Hero->GetMaxHP() * 0.9f, nullptr, Hero->GetActorLocation(), FVector::ZeroVector);
+	Run(0.1f, Min, Max);
+	TestTrue(TEXT("Hit: the lights stutter"), Min < 0.5f);
+
+	TestTrue(TEXT("Pack used"), First->TryConsume(Hero));
+	Run(0.1f, Min, Max);
+	TestTrue(TEXT("Healed: the surge replaces the stutter"), Min > 1.0f);
+	TestTrue(TEXT("Healed: close to the 1.8x peak, never above"), Max > 1.7f && Max <= 1.8f + KINDA_SMALL_NUMBER);
+	Run(1.0f, Min, Max);
+	TestEqual(TEXT("The surge settles back to normal"), Hero->GetSuitLightScale(), 1.0f);
+	TestTrue(TEXT("It never dips below normal"), Min >= 1.0f);
+
+	TestTrue(TEXT("Second pack used"), Second->TryConsume(Hero));
+	Run(0.1f, Min, Max);
+	TestTrue(TEXT("A second heal surges again"), Max > 1.7f);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Objectives
 // ---------------------------------------------------------------------------

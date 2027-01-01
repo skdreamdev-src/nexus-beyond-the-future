@@ -648,6 +648,7 @@ void ANexusCharacter::ApplyDamage(float Damage, AActor* DamageCauser, const FVec
 
 	SuitFlickerRemaining = 0.3f;
 	SuitFlickerClock = 0.0f;
+	SuitSurgeRemaining = 0.0f;
 	Rumble(bIsDead ? 1.0f : 0.6f, bIsDead ? 0.45f : 0.2f);
 
 	if (const UNexusGameData* Data = UNexusGameData::Get())
@@ -713,7 +714,14 @@ void ANexusCharacter::ApplyHealing(float Healing, AActor* Healer)
 {
 	if (!bIsDead)
 	{
+		const float Before = CurrentHP;
 		CurrentHP = FMath::Min(MaxHP, CurrentHP + Healing);
+		if (CurrentHP > Before)
+		{
+			// The suit takes the charge: this replaces a hit flicker that is still running
+			SuitSurgeRemaining = HealSurgeDuration;
+			SuitFlickerRemaining = 0.0f;
+		}
 		BroadcastHealth();
 	}
 }
@@ -796,8 +804,18 @@ void ANexusCharacter::FindSuitLights()
 	UE_LOG(LogNexus, Log, TEXT("Hero suit lights: %d energy slots"), SuitLights.Num());
 }
 
+float ANexusCharacter::ComputeSuitSurge(float Remaining, float Duration, float PeakScale)
+{
+	if (Remaining <= 0.0f || Duration <= 0.0f)
+	{
+		return 1.0f;
+	}
+	return 1.0f + (PeakScale - 1.0f) * FMath::Square(FMath::Min(1.0f, Remaining / Duration));
+}
+
 void ANexusCharacter::SetSuitLights(float Scale)
 {
+	SuitLightScale = Scale;
 	for (int32 i = 0; i < SuitLights.Num(); ++i)
 	{
 		if (SuitLights[i])
@@ -834,6 +852,19 @@ void ANexusCharacter::UpdateSuitLights(float DeltaSeconds)
 		const float Phase = FMath::Fmod(SuitFlickerClock, 0.1f) / 0.1f;
 		const float Scale = SuitFlickerRemaining <= 0.0f ? 1.0f : (Phase < 0.45f ? 0.12f : 1.35f);
 		SetSuitLights(Scale);
+	}
+	else if (SuitSurgeRemaining > 0.0f)
+	{
+		SetSuitLights(ComputeSuitSurge(SuitSurgeRemaining, HealSurgeDuration, HealSurgeScale));
+		SuitSurgeRemaining -= DeltaSeconds;
+		if (SuitSurgeRemaining <= 0.0f)
+		{
+			SetSuitLights(1.0f);
+		}
+	}
+	else if (SuitLightScale != 1.0f)
+	{
+		SetSuitLights(1.0f);   // a heal with the surge switched off cut a flicker short
 	}
 }
 
