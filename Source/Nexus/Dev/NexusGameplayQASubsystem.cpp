@@ -8,6 +8,7 @@
 #include "NexusInteractable.h"
 #include "NexusPowerNode.h"
 #include "NexusInfoTerminal.h"
+#include "NexusHealthPickup.h"
 #include "NexusObjectiveSubsystem.h"
 #include "NexusWarmupComponent.h"
 #include "NexusGameMode.h"
@@ -21,6 +22,7 @@
 #include "NexusSyntheticInput.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/Engine.h"
@@ -395,6 +397,82 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		FaceHeroTo(Terminal->GetInteractionFocusPoint());
 		return true;
 	}, PromptIs([this]() -> const AActor* { return Terminal.Get(); }));
+
+	// ---- Health pack: the call when the hero is badly hurt, then the heal and the suit surge, walked with the real key ----
+	Add(TEXT("HEAL"), TEXT("the hero at 3/10 integrity, 3.5 m from an unused health pack: its glow beats to over 1.5 times its resting level and sinks back between beats"), [this](FString& Out)
+	{
+		return PrepareHealthPack(Out);
+	}, [this](FString& Out)
+	{
+		const ANexusHealthPickup* HealthPack = Pack.Get();
+		const UPointLightComponent* Glow = HealthPack ? HealthPack->FindComponentByClass<UPointLightComponent>() : nullptr;
+		if (!Glow || HealthPack->IsConsumed())
+		{
+			Out = TEXT("the pack is gone or already used");
+			bFailNow = true;
+			return false;
+		}
+		if (Glow->Intensity > PackGlowPeak)
+		{
+			PackGlowPeak = Glow->Intensity;
+			PackGlowDip = PackGlowPeak;   // the dip that counts comes after the brightest moment
+		}
+		PackGlowDip = FMath::Min(PackGlowDip, Glow->Intensity);
+		Out = FString::Printf(TEXT("integrity %.1f/%.0f, glow at rest %.1f cd, peak %.1f cd, then down to %.1f cd"), Hero()->GetCurrentHP(), Hero()->GetMaxHP(),
+			PackGlowRest, PackGlowPeak, PackGlowDip);
+		return PackGlowPeak > PackGlowRest * 1.5f && PackGlowDip < PackGlowRest * 1.2f;
+	}, 5.0f);
+
+	Add(TEXT("HEAL"), TEXT("walking onto the pack uses it: integrity rises by its heal amount, the suit lights surge and are back to normal within 1.5 s"), [this](FString& Out)
+	{
+		HPBefore = Hero()->GetCurrentHP();
+		HealedAt = -1.0f;
+		HealedBy = SuitPeak = 0.0f;
+		HoldKey(EKeys::W, 0.1f, 1.1f);
+		return true;
+	}, [this](FString& Out)
+	{
+		ANexusCharacter* Player = Hero();
+		const ANexusHealthPickup* HealthPack = Pack.Get();
+		if (!HealthPack)
+		{
+			Out = TEXT("no pack");
+			bFailNow = true;
+			return false;
+		}
+		if (!HealthPack->IsConsumed())
+		{
+			HPBefore = Player->GetCurrentHP();
+			Out = FString::Printf(TEXT("pack not used, player %.0f cm away"), FVector::Dist2D(Player->GetActorLocation(), HealthPack->GetActorLocation()));
+			return false;
+		}
+		if (HealedAt < 0.0f)
+		{
+			HealedAt = Clock;
+			HealedBy = Player->GetCurrentHP() - HPBefore;
+		}
+		const float Scale = Player->GetSuitLightScale();
+		if (Scale > SuitPeak)
+		{
+			SuitPeak = Scale;
+			Shot(TEXT("QA_HEAL_SuitSurge.png"));
+		}
+		const float Since = Clock - HealedAt;
+		Out = FString::Printf(TEXT("integrity %.1f -> %.1f (pack heals %.0f), suit lights (%d) peaked at %.2fx, %.2fx after %.2f s"), HPBefore, HPBefore + HealedBy,
+			HealthPack->HealAmount, Player->GetNumSuitLights(), SuitPeak, Scale, Since);
+		// A slow frame can miss the top of the surge, so the limit is below its 1.8x peak
+		const bool bSurged = Player->GetNumSuitLights() > 0 && SuitPeak > 1.3f && Scale == 1.0f;
+		if (!bSurged && Since < 1.5f)
+		{
+			return false;
+		}
+		const bool bOk = bSurged && FMath::IsNearlyEqual(HealedBy, HealthPack->HealAmount, 0.1f);
+		bFailNow = !bOk;
+		// The later checks expect an unhurt hero who cannot be hurt
+		Player->ApplyHealing(Player->GetMaxHP(), nullptr);
+		Player->SetGodMode(true);
+		return bOk;
+	}, 5.0f);
 
 	// ---- T11 patrols ----------------------------------------------------------------------------------------------------
 	Add(TEXT("setup"), TEXT("player back at the arrival platform, unseen by the AI"), [this](FString& Out)
@@ -1191,6 +1269,59 @@ void UNexusGameplayQASubsystem::BuildSteps()
 		Hero()->SetGodMode(true);
 		return PlaceHero(HeroStart, HeroStartYaw, Out);
 	}, nullptr);
+}
+
+// ---------------------------------------------------------------------------
+// Health pack (HEAL)
+// ---------------------------------------------------------------------------
+
+bool UNexusGameplayQASubsystem::PrepareHealthPack(FString& Out)
+{
+	// The nearest unused pack with open NavMesh ground 3.5 m away on some side
+	constexpr float Distance = 350.0f;
+	TArray<ANexusHealthPickup*> Packs;
+	for (TActorIterator<ANexusHealthPickup> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsConsumed())
+		{
+			Packs.Add(*It);
+		}
+	}
+	Packs.Sort([this](const ANexusHealthPickup& A, const ANexusHealthPickup& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), HeroStart) < FVector::DistSquared(B.GetActorLocation(), HeroStart);
+	});
+	ANexusCharacter* Player = Hero();
+	for (ANexusHealthPickup* Candidate : Packs)
+	{
+		const FVector At = Candidate->GetActorLocation();
+		for (int32 Side = 0; Side < 8; ++Side)
+		{
+			const FVector Dir = FRotator(0.0f, Side * 45.0f, 0.0f).Vector();
+			const FVector Wanted = At - Dir * Distance;
+			FVector Ground;
+			const FVector Knee(0.0f, 0.0f, 50.0f);
+			const FVector Chest(0.0f, 0.0f, 130.0f);
+			if (!NavPoint(Wanted, Ground, 30.0f) || FMath::Abs(Ground.Z - At.Z) > 30.0f || !ClearLine(Ground + Knee, At + Knee, Player, Candidate)
+				|| !ClearLine(Ground + Chest, At + Chest, Player, Candidate))
+			{
+				continue;
+			}
+			const UPointLightComponent* Glow = Candidate->FindComponentByClass<UPointLightComponent>();
+			if (!Glow || !PlaceHero(Ground, Dir.Rotation().Yaw, Out))
+			{
+				return false;
+			}
+			Pack = Candidate;
+			PackGlowRest = PackGlowPeak = PackGlowDip = Glow->Intensity;
+			Player->SetGodMode(false);
+			Player->ApplyDamage(Player->GetCurrentHP() - 0.3f * Player->GetMaxHP(), nullptr, Player->GetActorLocation(), FVector::ZeroVector);
+			Out += FString::Printf(TEXT(", %.0f cm from %s"), FVector::Dist2D(Player->GetActorLocation(), At), *Candidate->GetName());
+			return true;
+		}
+	}
+	Out = FString::Printf(TEXT("%d unused health packs, none with open ground 3.5 m away"), Packs.Num());
+	return false;
 }
 
 // ---------------------------------------------------------------------------

@@ -15,6 +15,7 @@ class ANexusSecurityDrone;
 class ANexusSecurityAIController;
 class ANexusPowerNode;
 class ANexusInfoTerminal;
+class ANexusHealthPickup;
 
 /**
  *  Live gameplay acceptance checks in the real district (ADR-023). The unit tests check the AI state function and the
@@ -23,6 +24,7 @@ class ANexusInfoTerminal;
  *    T05      interaction prompt: shown when the player faces a station in reach with a clear line of sight; hidden when
  *             facing away, behind a wall, out of reach and once the station is used. Also the briefing terminal.
  *    T06/T07  the E key, sent through the game's input route, activates the station once; a second press adds nothing.
+ *    HEAL     a health pack near a badly hurt hero beats; walking onto it heals them and makes the suit lights surge.
  *    T11      patrol: both drones and the patrolling robot visit every waypoint in route order without stalling; the
  *             guard without a route holds its post; a wall dropped on a drone's path is detected and the drone moves on.
  *    T12      detection and fairness: not seen from behind or through a wall, seen in the open, at least 0.9 s of alert
@@ -30,7 +32,8 @@ class ANexusInfoTerminal;
  *             and a chase speed below the player's jog speed.
  *    T13      losing the drone: a wall breaks its line of sight and the player gets away; it searches where it last saw
  *             the player, gives up, returns to its route and patrols.
- *  The player is teleported between set-ups and keeps god mode, except for the one laser hit that checks damage. While
+ *  The player is teleported between set-ups and keeps god mode, except for the hit before the health pack check and
+ *  the one laser hit that checks damage. While
  *  one drone is measured, the other units' sight is switched off so only that drone reacts.
  *
  *  Command line: -NexusGameplayQA [-NexusGameplayQAQuit] [-NexusGameplayQAShots]   (district map, editor game mode)
@@ -229,6 +232,17 @@ private:
 	int32 ReachedAfterStall = INDEX_NONE;
 	float ReachedAt = 0.0f;
 	float StallSince = -1.0f;
+
+	// Health pack (HEAL)
+	/** Places the hero 3.5 m from an unused pack, facing it with open ground between, and hurts them to 30 % integrity */
+	bool PrepareHealthPack(FString& Out);
+	TWeakObjectPtr<ANexusHealthPickup> Pack;
+	float PackGlowRest = 0.0f;
+	float PackGlowPeak = 0.0f;
+	float PackGlowDip = 0.0f;
+	float HealedAt = -1.0f;
+	float HealedBy = 0.0f;
+	float SuitPeak = 0.0f;
 
 	// Movement feel (T04, ADR-031): measured through the game's input route
 	void ResetFeel();
